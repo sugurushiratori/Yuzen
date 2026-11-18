@@ -205,9 +205,18 @@ public:
 		class I_Centrifugal
 		{
 		public:
+			I_Centrifugal() : Enable(false), RotationRate(0), ArmSet(false), Arm(0),
+			                  ArmDirection(0) {}
 			bool Enable;
 			double RotationRate;
 			vector<double> RotationAxis;
+			//  The frozen arm of a patch at radius Arm [m] on the spinning
+			//  substrate (CentrifugalKernel.h). ArmSet: Arm > 0; at 0 (the
+			//  default) the arm is the distance from RotationAxis.
+			bool ArmSet;
+			double Arm;
+			//  The direction of e_r in the x-y plane [rad], 2-D only
+			double ArmDirection;
 		};
 		I_Centrifugal Centrifugal;
 		//  Navier slip at the substrate (Mobility.h)

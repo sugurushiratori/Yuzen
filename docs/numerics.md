@@ -381,7 +381,7 @@ take it from the same values in the same order, so one loses exactly what the ot
 from the entries, which are of order $`D/\Delta x^{4}`$, the sum over the cells would carry
 $`\varepsilon_\mathrm{mach}\Vert A\Vert\vert\varphi\vert`$ per cell — a volume error of
 $`2\times10^{-7}`$ of the film over `nozzle_1d_rotating`. The in-plane body forces, the Marangoni
-stress, the disjoining pressure, the sideways outflow of the 1-D centrifugal term and the rows of
+stress, the disjoining pressure, the sideways outflow of the 1-D centrifugal term (and the spin-off sink of a frozen arm, `Physics.Centrifugal.Arm`) and the rows of
 the boundary conditions keep the product with their entries. **The boundary rows are satisfied
 exactly** after every linear solve (`CRS_Matrix::SatisfyBCRows`), each set of rows that refer to
 one another together, so a `Symmetry` ghost is the exact mirror of the layer inside, a `Periodic`

@@ -343,6 +343,24 @@ balances. A rotating film is not periodic (the arm $`r`$ jumps by the length of
 the domain across a seam), so a `Periodic` edge is refused with this term,
 except in a run with `Numerics.ManufacturedSolution`.
 
+**The frozen arm.** For a patch much smaller than its distance $`r_0`$ from the
+axis (one pitch of a pattern on a wafer, say), `Physics.Centrifugal.Arm` $`= r_0`$
+[m] freezes the arm: the axisymmetric divergence expanded about $`r_0`$ gives a
+uniform body force and the spin-off sink of Emslie, Bonner and Peck,
+
+```math
+\mathbf{Q}_\mathrm{cf} = \frac{\mathrm{Sp}}{3}\,\frac{H^{3}}{\hat{\mu}}\,R_0\,\mathbf{e}_r,
+\qquad
+\partial_t H + \dots = -\frac{2\,\mathrm{Sp}}{3}\,\frac{H^{3}}{\hat{\mu}},
+```
+
+$`R_0 = r_0/L_0`$, $`\mathbf{e}_r = (\cos\phi, \sin\phi)`$ with $`\phi`$ =
+`Physics.Centrifugal.ArmDirection` [rad] in 2-D (+x in 1-D). The term is then
+translation invariant and `Periodic` edges are allowed. The sink takes the
+liquid at the cell's concentration and is counted in `OutflowedVol` and
+`OutflowedResin`, in 1-D and 2-D. `Arm = 0` (the default) is the arm from
+`RotationAxis`; the `CZ` model refuses a positive `Arm`.
+
 ### 3.6 Solutal capillarity (Marangoni)
 
 ```math

@@ -7,6 +7,19 @@
 *  centrifugal force is that its driving field is the distance from the
 *  axis of rotation.
 *
+*  The frozen arm (Physics.Centrifugal.Arm = r0). A patch much smaller than
+*  r0 at radius r0 on the spinning substrate sees the axisymmetric
+*  equation expanded about r0,
+*
+*      h_t + div[ (Sp/3) h^3/mu r0 e_r ] + 2 (Sp/3) h^3/mu = ...,
+*
+*  a uniform body force along e_r and the spin-off sink of Emslie, Bonner
+*  and Peck (the 2 is div r = 2 of the axisymmetric divergence). The arm is
+*  then the constant r0 (cos phi, sin phi), phi = ArmDirection, the term is
+*  translation invariant (Periodic edges are allowed), and the sink is
+*  taken on the diagonal like the 1-D sideways outflow, with factor 2 in
+*  1-D and 2-D. Without Arm nothing here changes.
+*
 *  Copyright 2017-2026 Suguru Shiratori, Tokyo City University
 *  SPDX-License-Identifier: Apache-2.0
 **************************************************************************/
@@ -14,6 +27,7 @@
 #ifndef _CENTRIFUGAL_KERNEL_INCLUDED_
 #define _CENTRIFUGAL_KERNEL_INCLUDED_
 
+#include <cmath>
 #include "BodyForceKernel.h"
 
 #ifdef _DEF_YUZEN_
@@ -38,9 +52,9 @@ public:
 	typedef PhysicsFace::tEdge    tEdge;
 
 	/** @brief Put the rotation center at the origin until Build() reads it. */
-	CentrifugalKernel() : BodyForceKernel<T>()
+	CentrifugalKernel() : BodyForceKernel<T>(), _frozen(false)
 	{
-		for(int a = 0; a < T::nAxis; ++a) _Cnt[a] = 0;
+		for(int a = 0; a < T::nAxis; ++a) { _Cnt[a] = 0; _Arm[a] = 0; }
 	}
 	virtual ~CentrifugalKernel(){}
 
@@ -69,6 +83,17 @@ public:
 			_Cnt[a] /= this->_NonDim->ExtentScale();
 		}
 
+		//  The frozen arm: its components along x (and y), non-dimensional
+		//  like the grid. In 1-D e_r is +x.
+		_frozen = inp_phys.Centrifugal.ArmSet;
+		if(_frozen)
+		{
+			const double r0  = inp_phys.Centrifugal.Arm / this->_NonDim->ExtentScale();
+			const double phi = inp_phys.Centrifugal.ArmDirection;
+			_Arm[0] = (T::nAxis == 1) ? r0 : r0 * std::cos(phi);
+			if(T::nAxis > 1) _Arm[T::nAxis - 1] = r0 * std::sin(phi);
+		}
+
 		this->_Magnitude = this->_NonDim->Sp() / 3.0;
 
 		T::SetExtent(this->_G, this->_Nx, this->_Ny);
@@ -77,6 +102,8 @@ public:
 
 protected:
 	double _Cnt[T::nAxis];		// the center of rotation (non-dimensional)
+	bool   _frozen;				// the arm is frozen (Physics.Centrifugal.Arm)
+	double _Arm[T::nAxis];		// its components along each axis (non-dimensional)
 
 	/**
 	 * @brief The distance of a face from the axis of rotation, as used to
@@ -89,6 +116,7 @@ protected:
 	{
 		const int d = T::DirIndex(te);
 		if(d < 0) return 0.0;
+		if(_frozen) return _Arm[d/2];
 		return T::CellAvgCoord(this->_G, s, te) - _Cnt[d/2];
 	}
 
@@ -104,6 +132,7 @@ protected:
 	{
 		const int d = T::DirIndex(te);
 		if(d < 0) return 0.0;
+		if(_frozen) return _Arm[d/2];
 		return T::FaceCoord(this->_G, s, te) - _Cnt[d/2];
 	}
 
@@ -125,9 +154,13 @@ protected:
 	 *
 	 * The 1-D case does not solve for the Y direction, so the liquid flung
 	 * out that way is added to the diagonal. In 2-D both directions are
-	 * solved for, so this is not needed.
+	 * solved for, so this is not needed -- except with a frozen arm, whose
+	 * spin-off sink (the div r = 2 of the axisymmetric divergence) is not a
+	 * face flux in either dimension.
 	 */
-	virtual bool SideOutflow() const { return T::nAxis == 1; }
+	virtual bool SideOutflow() const { return _frozen || T::nAxis == 1; }
+	/** @brief 2 with a frozen arm (spin-off sink), 1 for the 1-D sideways outflow. */
+	virtual double SideFactor() const { return _frozen ? 2.0 : 1.0; }
 
 	/** @brief Where the centrifugal part of the velocity is written. */
 	virtual VelField& VelocityField(Field &field) const

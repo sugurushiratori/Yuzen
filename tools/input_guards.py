@@ -6,7 +6,9 @@
 Each case below is a shipped case with one thing changed. Without its
 guard every one of them would run to completion -- a misspelled key keeping its
 default, a one-sided Periodic or a CZ Pinning edge taken as Symmetry, a
-Periodic edge on a rotating film (which is not periodic), a
+Periodic edge on a rotating film (which is not periodic; with the arm
+frozen, Physics.Centrifugal.Arm, it is, and runs, while a negative arm,
+a direction in 1-D or without the arm, and the arm with CZ are refused), a
 pinned wall facing a film of full thickness failing only after many cut time
 steps, with nothing in its messages about the wall. Each must stop at once
 and say why; the
@@ -161,6 +163,28 @@ def plan():
         ("periodic_centrifugal_mms",
          spin(bc(bc(flat(lv), "Xmin", "Periodic"), "Xmax", "Periodic")) + mms(), True,
          "Program normally terminated"),
+        #  With the arm frozen (Physics.Centrifugal.Arm) the body force is
+        #  uniform over the patch, and Periodic is allowed; the arm must be a
+        #  positive length, its direction is a 2-D setting that belongs to
+        #  it, and CZ does not implement it.
+        ("periodic_arm",
+         arm(spin(bc(bc(lv, "Xmin", "Periodic"), "Xmax", "Periodic")), "Arm = 0.03"), True,
+         "Program normally terminated"),
+        ("periodic_arm_2d",
+         arm(spin(periodic2d(few_steps(case("leveling_2d_reg")))), "Arm = 0.03\nArmDirection = 2.0"), True,
+         "Program normally terminated"),
+        #  Arm = 0 is its default, the same as leaving it out: the arm
+        #  from the axis again, and a periodic spinning film is refused
+        ("arm_zero", arm(spin(bc(bc(lv, "Xmin", "Periodic"), "Xmax", "Periodic")), "Arm = 0.0"), False,
+         "a rotating film is not periodic"),
+        ("arm_negative", arm(spin(lv), "Arm = -0.03"), False,
+         "Physics.Centrifugal.Arm must be a non-negative finite length"),
+        ("arm_direction_1d", arm(spin(lv), "Arm = 0.03\nArmDirection = 0.5"), False,
+         "is a 2-D setting"),
+        ("arm_direction_alone", arm(spin(lv), "ArmDirection = 0.5"), False,
+         "ArmDirection is given without Physics.Centrifugal.Arm"),
+        ("arm_cz", arm(spin(cz), "Arm = 0.03"), False,
+         "the frozen arm is not implemented for Physics.ConcField.Model = \"CZ\""),
         #  The nozzle's liquid at its own concentration (ConcType =
         #  "supplied") takes Conc as a mass fraction: outside [0, 1] it is
         #  refused; with the default "local" Conc is not used, and runs.
@@ -453,6 +477,20 @@ def flat(s):
 def spin(s):
     """The case with the centrifugal term on."""
     return sub(s, r"^(\[Physics\.Centrifugal\]\n)Enable = false", r"\g<1>Enable = true")
+
+
+def arm(s, keys):
+    """The case with keys (lines) added to [Physics.Centrifugal]."""
+    return sub(s, r"^(\[Physics\.Centrifugal\]\n)", r"\g<1>" + keys.replace("\\", "\\\\") + "\n")
+
+
+def periodic2d(s):
+    """A 2-D case with every edge Periodic and no relief (a flat film on a
+    flat substrate meets itself at the seams)."""
+    for e in ("Xmin", "Xmax", "Ymin", "Ymax"):
+        s = bc(s, e, "Periodic")
+    s = sub(s, r"^\[Initial\.SurfaceShape\.EllipseBump\]\n(?:[^\[\n].*\n|\n)*", "")
+    return flat(s)
 
 
 def mms(**kv):

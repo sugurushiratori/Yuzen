@@ -333,6 +333,7 @@ Central4では\SI{7.7}{\percent}を移す。クーラン数1以下の\val{"Koren
 \textsf{\bfseries ブロック} & \textsf{\bfseries 一度も使われないキー} \\ \midrule
 ルート & \key{LengthScaleType}、\key{LengthScale}。どのケースも毛管長さスケールで実行する。 \\
 \key{Physics.Evaporation} & \key{PowerN}、\key{ConcR}、\key{EndConcType}、\key{EndConcValue}。\val{"PowerN"}濃度則と乾燥しきい値はまったく網羅していない。 \\
+\key{Physics.Centrifugal} & \key{Arm}、\key{ArmDirection}。回転するケースはどれもアームを\key{RotationAxis}から測る。\code{analytic}（\code{spin\_arm\_*}）、\code{mms}（\code{wm\_arm\_*}）、\code{restart\_chain}、\code{input\_guards}、\code{yuzen\_tests}が使う。 \\
 \key{Physics.Slip} & ブロック全体。どのケースもすべりなしで実行する。\code{analytic}（\code{leveling\_slip\_*}、\code{eq\_slip}、\code{wall\_balance\_slip}）、\code{mms}（\code{wm\_slip\_1d}、\code{wm\_all\_slip\_1d}）、\code{yuzen\_tests}が使う。 \\
 \key{Physics.Source} & \key{ConcType}。ノズルのケースはすべて局所濃度で液体を供給する。\val{"supplied"}は\code{analytic}が使う（\code{nozzle\_supplied}、\code{nozzle\_mixing}）。 \\
 \key{Numerics} & \key{SteadyStateCriterion}、\key{SteadyStateSteps}。定常状態判定は常に既定値で動く。 \\

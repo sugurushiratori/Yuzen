@@ -30,7 +30,7 @@ namespace yuzen{
 //  G_f = F_f c_f - K_f (c_hi - c_lo) the solute flux through face f, F_f
 //  the volume flux of the film-height equation through that face, S the
 //  liquid the nozzle (and a manufactured source) supplies and r the
-//  sideways outflow of the 1-D centrifugal term. c_S is the concentration
+//  sideways outflow of the centrifugal term (1-D, or a frozen arm). c_S is the concentration
 //  the supplied liquid arrives at: that of the film where it lands,
 //  theta c1 + (1 - theta) c0 (Physics.Source.ConcType = "local", the
 //  default), or the nozzle's Physics.Source.Conc ("supplied", srcSupplied;

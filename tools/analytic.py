@@ -52,6 +52,14 @@ should fall at a known rate, it is the rate that is checked, from two runs:
     spin_1d         a flat film on a rotating substrate thins as
                     h0 / sqrt(1 + 4 rho w^2 h0^2 t / 3mu) (a strip of it,
                     an Outlet at either end)
+    spin_arm_*      a flat periodic film spinning with the arm frozen
+                    (Physics.Centrifugal.Arm): the spin-off sink thins it as
+                    above (Emslie, Bonner and Peck), second order in dt, in
+                    1-D and 2-D; _evap with Raoult drying and mu(c) against
+                    the ODE of the uniform film integrated here
+    spin_arm_balance  the frozen arm on a patterned periodic substrate,
+                    drying, 1-D and 2-D: |VolErr| and |ResinVolErr| at
+                    rounding, the spin-off counted as outflowed
     evap_wm         a flat film dries, h' = -E (1 - chi(c)) with c h fixed,
                     against the ODE integrated here; second order in dt
     evap_cz         the same with ConcZ, the solute kept uniform through the
@@ -1341,6 +1349,123 @@ def check_spin_balance(workdir, exe, dt=2e-3, steps=50):
     return worst, None
 
 
+ARM_W, ARM_R0, ARM_PHI = 2000.0, 0.03, 0.7    # rad/s, m, rad (2-D)
+
+
+def arm_flat(twoD, extra, nx=10):
+    """A flat film of h0 = 5 um, periodic, spinning with the arm frozen at
+    ARM_R0 (Physics.Centrifugal.Arm; in 2-D along ARM_PHI)."""
+    cf = {"Enable": "true", "RotationRate": repr(ARM_W), "Arm": repr(ARM_R0)}
+    if twoD:
+        cf["ArmDirection"] = repr(ARM_PHI)
+        s = quiet(case("leveling_2d_reg"), twoD=True)
+        s = wave_film(s, 0.5, 0.0, 1.0, 1.0)
+        s = edit_toml(s, {}, dict({"Grid": {"Nx": str(nx), "Ny": str(nx - 2)}}, **extra))
+    else:
+        s = flat(case("leveling_1d_reg"), extra, nx=nx)
+    return edit_toml(s, {}, {"Physics.Centrifugal": cf})
+
+
+def spin_arm_ode(T, E0=0.0, c0=0.5, mr=20.0, mue=0.0, c0m=0.5, n=20000):
+    """The uniform film of the frozen-arm model by RK4 in n steps:
+    h' = -2 rho w^2 h^3 / (3 mu(c)) - E0 (1 - chi(c)), c' = c E0 (1 - chi(c)) / h
+    (the spin-off sink takes the liquid at the film's c, so only the
+    evaporation moves c). Returns (h/h0, c) at T."""
+    def rhs(y):
+        h, c = y
+        mu = MU * math.exp(mue * (c - c0m))
+        chi = (c / mr) / (c / mr + (1.0 - c))
+        e = E0 * (1.0 - chi) / H0
+        return (-2.0 * RHO * ARM_W ** 2 * (h * H0) ** 3 / (3.0 * mu) / H0 - e, c * e / h)
+    y, dt = (1.0, c0), T / n
+    for _ in range(n):
+        k1 = rhs(y)
+        k2 = rhs(tuple(a + 0.5 * dt * b for a, b in zip(y, k1)))
+        k3 = rhs(tuple(a + 0.5 * dt * b for a, b in zip(y, k2)))
+        k4_ = rhs(tuple(a + dt * b for a, b in zip(y, k3)))
+        y = tuple(a + dt * (b1 + 2 * b2 + 2 * b3 + b4) / 6.0 for a, b1, b2, b3, b4 in zip(y, k1, k2, k3, k4_))
+    return y
+
+
+def check_spin_arm(workdir, exe, dt=1e-2, steps=30, twoD=False, evap=False):
+    """A uniform periodic film spinning with the arm frozen (Physics.
+    Centrifugal.Arm): the body force moves nothing, and the spin-off sink
+    thins it as h0 / sqrt(1 + 4 rho w^2 h0^2 t / 3mu) (Emslie, Bonner and
+    Peck); with evap, Raoult drying and mu(c) as well, against spin_arm_ode.
+    The largest error over the cells and the outputs, relative to the change
+    of h (and of c); in 2-D the arm along ARM_PHI."""
+    extra = {}
+    mue = 0.0
+    if evap:
+        E0, mue = 5e-6, 3.0
+        extra = {"Physics.Evaporation": {"Enable": "true", "Coef": repr(E0),
+                                         "ConcFunc": '"Raoult"', "SpatialFunc": '"uniform"'},
+                 "Fluid.Viscosity": {"Exponent": repr(mue), "BaseConc": "0.5"},
+                 "Fluid.Diffusivity": {"BaseValue": "1e-6", "Exponent": "0.0"}}
+    s = arm_flat(twoD, extra)
+    interval = dt * steps / 3
+    s = fixed_steps(s, dt, steps, interval)
+    d = os.path.join(workdir, "spin_arm_%s%s_%g" % ("2d" if twoD else "1d", "_evap" if evap else "", dt))
+    rc, log = run(exe, d, "a", s, 900)
+    if rc != 0:
+        return None, "run failed: " + log[-400:]
+    worst = 0.0
+    for t, (f, nx, ny, nz) in fields(os.path.join(d, "a"), interval):
+        if t == 0:
+            continue
+        if evap:
+            hr, cr = spin_arm_ode(t, E0=5e-6, mue=mue)
+        else:
+            hr, cr = 1.0 / math.sqrt(1.0 + 4.0 * RHO * ARM_W ** 2 * H0 * H0 * t / (3.0 * MU)), 0.5
+        for k in range(len(f["HH"])):
+            if f["HH"][k] <= 0:
+                continue                # ghost cells of the 2-D output, if any
+            worst = max(worst, abs(f["HH"][k] * 1e-6 / H0 - hr) / (1.0 - hr))
+            if evap:
+                worst = max(worst, abs(f["CC"][k] - cr) / (cr - 0.5))
+    return worst, None
+
+
+def check_spin_arm_balance(workdir, exe):
+    """A film over a patterned substrate, periodic, spinning with the arm
+    frozen, drying (Raoult) with mu(c) and the Marangoni flux: the liquid of
+    the spin-off sink is counted in OutflowedVol and its solute in
+    OutflowedResin, so |VolErr| and |ResinVolErr| are at rounding; 1-D
+    (periodic_1d_reg, adaptive dt) and 2-D (a plateau on a plateau)."""
+    cf = {"Enable": "true", "RotationRate": "3000.0", "Arm": "0.03"}
+    one = edit_toml(case("periodic_1d_reg"), {}, {
+        "Physics.Centrifugal": cf, "Grid": {"Nx": "100"},
+        "Numerics": {"EndTime": "0.05"}})
+    two = quiet(case("leveling_2d_reg"), twoD=True)
+    for sec in ("Initial.SurfaceShape.EllipseBump", "Substrate.EllipseBump"):
+        two = drop_section(two, sec)
+    bump = {"Order": "2", "Base": "0.0", "Height": "0.5", "Center": arr(0.0, 0.0),
+            "Width": arr(0.5e-3, 0.4e-3), "SlopeWidth": "0.2"}
+    two = add_section(two, "Initial.SurfaceShape.EllipseBump", dict(bump, CreateType='"stack"'),
+                      "Initial.SurfaceShape")
+    two = add_section(two, "Substrate.EllipseBump", dict(bump, CreateType='"add"'), "Substrate")
+    two = edit_toml(two, {}, {
+        "Physics.Centrifugal": dict(cf, RotationRate="1500.0", ArmDirection="2.2"),
+        "Grid": {"Nx": "24", "Ny": "20"},
+        "Initial.SurfaceShape": {"PrecursorRatio": "0.5"},
+        "Physics.SolutoCapillarity": {"Enable": "true"},
+        "Fluid.Viscosity": {"Exponent": "10.0"}, "Fluid.SurfaceTension": {"Coef": "10e-3"},
+        "Physics.Evaporation": {"Enable": "true", "Coef": "1e-6",
+                                "ConcFunc": '"Raoult"', "SpatialFunc": '"uniform"'}})
+    two = fixed_steps(two, 1e-3, 50, 2.5e-2)
+    worst = 0.0
+    for tag, src in (("1d", one), ("2d", two)):
+        d = os.path.join(workdir, "spin_arm_balance_%s" % tag)
+        rc, log = run(exe, d, "a", src, 900)
+        if rc != 0:
+            return None, "run failed: " + log[-400:]
+        if max_volerr(os.path.join(d, "a"), "OutflowedVol") <= 0:
+            return None, "%s: nothing was flung off" % tag
+        worst = max(worst, max_volerr(os.path.join(d, "a")),
+                    max_volerr(os.path.join(d, "a"), "ResinVolErr"))
+    return worst, None
+
+
 def check_wall_balance(workdir, exe, twoD, pinned=None, schemes=("Koren", "KK", "UTOPIA", "QUICK"),
                        dt=2e-3, steps=50, slip=None):
     """closed_box() for each scheme, a fixed dt; the largest |VolErr|.
@@ -2000,6 +2125,13 @@ def plan():
     def wvczph():
         a, _ = check_wave_cz(W, X, nx=32)
         return a[1]
+    def arm(twoD, evap):
+        def f():
+            T = 0.3
+            a, _ = check_spin_arm(W, X, dt=1e-2, steps=int(round(T / 1e-2)), twoD=twoD, evap=evap)
+            b, _ = check_spin_arm(W, X, dt=5e-3, steps=int(round(T / 5e-3)), twoD=twoD, evap=evap)
+            return order(a, b)
+        return f
     def evo(fn):
         def f():
             T = 0.4
@@ -2060,6 +2192,15 @@ def plan():
         ("wave_cz_speed", "ConcZ wave speed, error at 32 cells", wvczph, 0.0, 1e-2),
         ("spin_1d", "spin-off thinning h0/sqrt(1 + 4 rho w^2 h0^2 t/3mu)",
          lambda: check_spin_1d(W, X)[0], 0.0, 1e-5),
+        ("spin_arm_1d", "frozen arm, periodic: EBP thinning h0/sqrt(1 + 4 rho w^2 h0^2 t/3mu), order in dt",
+         arm(False, False), 1.9, 2.1),
+        ("spin_arm_1d_err", "... its error at dt = 5 ms, relative to h0 - h",
+         lambda: check_spin_arm(W, X, dt=5e-3, steps=60)[0], 0.0, 2e-5),
+        ("spin_arm_2d", "the same in 2-D, the arm along 0.7 rad, order in dt",
+         arm(True, False), 1.9, 2.1),
+        ("spin_arm_evap_1d", "frozen arm with Raoult drying and mu(c), against the ODE, order in dt",
+         arm(False, True), 1.9, 2.1),
+        ("spin_arm_evap_2d", "the same in 2-D, order in dt", arm(True, True), 1.9, 2.1),
         ("evap_wm", "drying flat film against the ODE, order in dt (10, 5 ms)",
          evo(check_evap_wm), 1.9, 2.3),
         ("evap_cz", "the same with ConcZ, order in dt",
@@ -2142,6 +2283,8 @@ def plan():
          lambda: conc_undershoot([("UTOPIA", 0.4, False)], cz=True), 0.0, 1e-12),
         ("spin_balance", "1-D closed box spinning: |VolErr|, |ResinVolErr| count the outflow into y",
          lambda: check_spin_balance(W, X)[0], 0.0, 1e-12),
+        ("spin_arm_balance", "frozen arm on a patterned periodic substrate, drying, 1-D and 2-D: |VolErr|, |ResinVolErr|",
+         lambda: check_spin_arm_balance(W, X)[0], 0.0, 1e-12),
         ("nozzle_balance", "a nozzle in a closed box, adaptive dt, and on a turning arm thickening the film 100x: |VolErr|",
          lambda: max(nozzle_balance(False)[0], nozzle_balance(True)[0], nozzle_balance("thick")[0]), 0.0, 1e-12),
         ("nozzle_solute", "... |ResinVolErr| counts the solute that came with it",

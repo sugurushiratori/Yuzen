@@ -646,6 +646,21 @@ void Input::ReadPhysics()
 			if(CheckVectorSize( Physics.Centrifugal.RotationAxis, 2) == false )
 			{ Error("RotationAxis must be an array of exactly 2 numbers.");}
 
+			// Get Variable [Arm]: the arm frozen at this radius; 0 (the
+			// default, and the same as leaving the key out): the arm is the
+			// distance from RotationAxis
+			sb->getin("Arm", Physics.Centrifugal.Arm, 0);
+			if(!(Physics.Centrifugal.Arm >= 0 && std::isfinite(Physics.Centrifugal.Arm)))
+				Error("Invalid value. Physics.Centrifugal.Arm must be a non-negative finite length in meters: the radius of the patch, or 0 (the default) for the arm measured from RotationAxis. ");
+			Physics.Centrifugal.ArmSet = (Physics.Centrifugal.Arm > 0);
+
+			// Get Variable [ArmDirection] (2-D, with Arm): the direction of e_r
+			sb->getin("ArmDirection", Physics.Centrifugal.ArmDirection, 0);
+			if(!std::isfinite(Physics.Centrifugal.ArmDirection))
+				Error("Invalid value. Physics.Centrifugal.ArmDirection must be a finite angle in radians. ");
+			if(Physics.Centrifugal.ArmDirection != 0 && !Physics.Centrifugal.ArmSet)
+				Error("Physics.Centrifugal.ArmDirection is given without Physics.Centrifugal.Arm: the direction belongs to the frozen arm. Give Arm too, or leave ArmDirection out. ");
+
 		}
 		// ####### END: block [Centrifugal] #####
 

@@ -248,6 +248,21 @@ static bool CheckMeaningful(Input &inp)
 	if(inp.Physics.Source.Enable && inp.Physics.ConcField.Model.compare("CZ") == 0)
 		r.Refuse("Physics.Source.Enable", 1,
 		         "Physics.Source is not implemented for Physics.ConcField.Model = \"CZ\"");
+	//  The frozen arm (CentrifugalKernel.h). CZ builds its centrifugal flux
+	//  across the film from the arm of each face and has no spin-off sink in
+	//  2-D: not implemented, so refused by name. The direction of e_r is a
+	//  2-D setting; in 1-D e_r is +x.
+	{
+		const Input::I_Physics::I_Centrifugal &cf = inp.Physics.Centrifugal;
+		if(cf.ArmSet && cf.Enable && inp.Physics.ConcField.Model.compare("CZ") == 0)
+			r.Refuse("Physics.Centrifugal.Arm", cf.Arm,
+			         "the frozen arm is not implemented for Physics.ConcField.Model = \"CZ\" (use \"WM\")");
+		if(cf.ArmDirection != 0 && inp.Grid.Dimension.compare("xyh") != 0)
+			r.Refuse("Physics.Centrifugal.ArmDirection", cf.ArmDirection,
+			         "is a 2-D setting (Grid.Dimension = \"xyh\"); in 1-D the arm points along +x");
+		if(cf.ArmSet && !cf.Enable)
+			Global::Warning<<"Physics.Centrifugal.Arm is given with Physics.Centrifugal.Enable = false: the centrifugal term is off and the arm is not used."<<nl;
+	}
 	if(inp.Physics.Slip.Enable && inp.Physics.Slip.Length == 0)
 		Global::Warning<<"Physics.Slip.Enable = true with Physics.Slip.Length = 0: no slip, the run is the same as without the block."<<nl;
 	if(inp.Physics.Source.Enable)
@@ -318,9 +333,11 @@ bool CheckParameters::Check(Input& inp)
 	//  cz_all_*: a periodic domain with every term; the seam is then a
 	//  consistent discretization of the manufactured problem). A strip of a
 	//  film wider than the domain is an Outlet at each end (tools/analytic.py
-	//  spin_1d).
+	//  spin_1d). With a frozen arm (Physics.Centrifugal.Arm) the body force
+	//  is uniform over the patch and the term is translation invariant, so
+	//  Periodic is allowed.
 	if(inp.Physics.Centrifugal.Enable && inp.Physics.Centrifugal.RotationRate != 0
-	   && !inp.Numerics.ManufacturedSolution.Enable)
+	   && !inp.Numerics.ManufacturedSolution.Enable && !inp.Physics.Centrifugal.ArmSet)
 	{
 		for(int k = 0; k < nEdges; ++k)
 		{
@@ -330,7 +347,8 @@ bool CheckParameters::Check(Input& inp)
 			    <<" rotation axis, so a rotating film is not periodic (across the seam the"
 			    <<" arm jumps by the length of the domain, and liquid is created or lost"
 			    <<" there). Use Symmetry or Pinning for a wall, Outlet for a film that"
-			    <<" goes on beyond the edge."<<nl;
+			    <<" goes on beyond the edge, or Physics.Centrifugal.Arm for a small patch at"
+			    <<" a given radius (the arm frozen there; Periodic is allowed then)."<<nl;
 			ch = false;
 			break;
 		}

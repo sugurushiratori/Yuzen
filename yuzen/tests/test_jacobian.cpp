@@ -75,6 +75,16 @@ struct SlipScope
 	~SlipScope() { gSlipLength = 0.0; }
 };
 
+//  The frozen arm [m] MakeInput gives the centrifugal term
+//  (Physics.Centrifugal.Arm, along 0.6 rad in 2-D); 0: the arm from the
+//  axis. Set through ArmScope, for the duration of one case.
+double gArm = 0.0;
+struct ArmScope
+{
+	explicit ArmScope(double r0) { gArm = r0; }
+	~ArmScope() { gArm = 0.0; }
+};
+
 //  One term on; the fluid properties depend on the concentration.
 Input MakeInput(Term t)
 {
@@ -124,6 +134,9 @@ Input MakeInput(Term t)
 	inp.Physics.Centrifugal.RotationAxis.assign(2, 0.0);
 	inp.Physics.Centrifugal.RotationAxis[0] = 0.13e-3;
 	inp.Physics.Centrifugal.RotationAxis[1] = -0.07e-3;
+	inp.Physics.Centrifugal.ArmSet          = gArm > 0;
+	inp.Physics.Centrifugal.Arm             = gArm;
+	inp.Physics.Centrifugal.ArmDirection    = 0.6;
 	inp.Physics.Evaporation.Enable         = false;
 	inp.Physics.Evaporation.Coef           = 0.0;
 	inp.Physics.DisjoiningPressure.Enable       = (t == tDisjoining);
@@ -295,6 +308,14 @@ double WallLeak(TermT &term, FieldT &field, const Shapes &sh)
 	term.SetMatrixA(A, field);
 	Vector<double> R(n);
 	A.MatVec(R, h);
+	//  The sink on the diagonal that is not a face flux (SideRate: the 1-D
+	//  sideways outflow and the spin-off sink of a frozen arm) is taken off:
+	//  what is left is the sum of the face fluxes, zero in a closed box.
+	for(Site s = G->template First<Site>(); s != G->template Last<Site>(); ++s)
+	{
+		const int i = Tr::Index(G, s);
+		if(inside[i]) R[i] -= term.SideRate(s, field);
+	}
 	double sum = 0, mag = 0;
 	for(int i = 0; i < n; ++i)
 		if(inside[i]) { sum += R[i]; mag += std::fabs(R[i]); }
@@ -484,8 +505,8 @@ double Leak(bool twoD, Term t, BoundaryCondition::tBoundaryCondition e, IB::t_Sc
 	{
 	case tParallel:    { WM1D_Traits::ParallelGravity   k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); return WallLeak<WM1D_Grid>(k, field, sh); }
 	//  The 1-D centrifugal term also flings the film out in y (SideOutflow),
-	//  by design: not a closed problem
-	case tCentrifugal: return 0.0;
+	//  which WallLeak takes off as the sink it is
+	case tCentrifugal: { WM1D_Traits::Centrifugal       k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); return WallLeak<WM1D_Grid>(k, field, sh); }
 	default:           { WM1D_Traits::SolutoCapillarity k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); return WallLeak<WM1D_Grid>(k, field, sh); }
 	}
 }
@@ -848,5 +869,50 @@ TEST_CASE("Slip: no flux through a wall, A h face by face, one flux per face")
 					CHECK(share < 1e-13);
 				}
 			}
+	}
+}
+
+
+//--------------------------------------------------------------------------
+//  The centrifugal term with the arm frozen (Physics.Centrifugal.Arm): a
+//  uniform body force and the spin-off sink 2 Mag h^3/mu on the diagonal,
+//  in 1-D and 2-D. The arm, 0.4 mm, is of the size of the arm x - x0 of
+//  the cases above, so that the flux weighs the same.
+//--------------------------------------------------------------------------
+TEST_CASE("Frozen arm: Jacobian, walls, one flux per face (sink in SideRate), with and without slip")
+{
+	ArmScope arm(0.4e-3);
+	const IB::t_Scheme all[] = {IB::KK, IB::Upwind_3rd, IB::Central_4th, IB::QUICK,
+	                            IB::Upwind_1st, IB::Koren, IB::VanLeer};
+	const BoundaryCondition::tBoundaryCondition walls[] = {BoundaryCondition::Symmetry, BoundaryCondition::Pinning};
+	for(int sl = 0; sl < 2; ++sl)
+	{
+		SlipScope slip(sl ? kSlips[0] : 0.0);
+		CAPTURE(sl);
+		CHECK(Error1D(tCentrifugal) < kTol);
+		CHECK(Error2D(tCentrifugal) < kTol);
+		for(IB::t_Scheme sc : all)
+		{
+			CAPTURE(IB::Key(sc));
+			const double eps = LimitedScheme(sc) ? 1e-7 : 1e-6;
+			CHECK(Error1D(tCentrifugal, false, eps, sc) < kTol);
+			CHECK(Error2D(tCentrifugal, false, eps, sc) < kTol);
+			CHECK(Error1D(tCentrifugal, true, eps, sc) < kTol);
+			CHECK(Error2D(tCentrifugal, true, eps, sc) < kTol);
+			for(BoundaryCondition::tBoundaryCondition e : walls)
+			{
+				CAPTURE((int)e);
+				CHECK(Leak(false, tCentrifugal, e, sc) < 1e-13);
+				CHECK(Leak(true,  tCentrifugal, e, sc) < 1e-13);
+			}
+			for(int twoD = 0; twoD < 2; ++twoD)
+			{
+				CAPTURE(twoD);
+				double agree = 1, share = 1;
+				FaceFlux(twoD == 1, tCentrifugal, sc, agree, share);
+				CHECK(agree < 1e-13);
+				CHECK(share < 1e-13);
+			}
+		}
 	}
 }

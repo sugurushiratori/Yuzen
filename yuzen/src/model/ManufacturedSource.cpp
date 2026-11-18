@@ -136,6 +136,10 @@ void C_ManufacturedSource::Build(const Input &inp, const NonDimensionalNumbers &
 	p.Om2 = ph.Centrifugal.Enable ? ph.Centrifugal.RotationRate * ph.Centrifugal.RotationRate : 0.0;
 	p.ax  = ph.Centrifugal.RotationAxis.size() > 0 ? ph.Centrifugal.RotationAxis[0] : 0.0;
 	p.ay  = ph.Centrifugal.RotationAxis.size() > 1 ? ph.Centrifugal.RotationAxis[1] : 0.0;
+	//  The frozen arm (CentrifugalKernel.h): in 1-D along +x
+	p.fz  = ph.Centrifugal.Enable && ph.Centrifugal.ArmSet;
+	p.r0x = p.fz ? (twoD ? ph.Centrifugal.Arm * std::cos(ph.Centrifugal.ArmDirection) : ph.Centrifugal.Arm) : 0.0;
+	p.r0y = (p.fz && twoD) ? ph.Centrifugal.Arm * std::sin(ph.Centrifugal.ArmDirection) : 0.0;
 
 	_L0 = nd.ExtentScale();
 	_H0 = nd.HeightScale();
@@ -260,6 +264,9 @@ double C_ManufacturedSource::S(double x, double y, double t) const
 			q += g.w[i] * (1.0 - g.x[i]) * MmsCZDv(_p, x, yy, g.x[i], t);
 		return MmsCZHt(_p, x, yy, t) + q;
 	}
+	if(_p.fz)
+		return (_p.lam > 0 ? MmsHeightResidualArmSlip(_p, x, yy, t) : MmsHeightResidualArm(_p, x, yy, t))
+		       + Evap(H(x, yy, t), C(x, yy, t), x, yy);
 	if(_p.lam > 0) return MmsHeightResidualSlip(_p, x, yy, t) + Evap(H(x, yy, t), C(x, yy, t), x, yy);
 	return MmsHeightResidual(_p, x, yy, t) + Evap(H(x, yy, t), C(x, yy, t), x, yy);
 }
@@ -268,6 +275,9 @@ double C_ManufacturedSource::SC(double x, double y, double t) const
 	if(!_enabled) return 0.0;
 	const double yy = Y(y);
 	const double h = H(x, yy, t), c = C(x, yy, t);
+	if(_p.fz)
+		return (_p.lam > 0 ? MmsConcResidualArmSlip(_p, x, yy, t) : MmsConcResidualArm(_p, x, yy, t))
+		       - Evap(h, c, x, yy) * c / h;
 	if(_p.lam > 0) return MmsConcResidualSlip(_p, x, yy, t) - Evap(h, c, x, yy) * c / h;
 	return MmsConcResidual(_p, x, yy, t) - Evap(h, c, x, yy) * c / h;
 }

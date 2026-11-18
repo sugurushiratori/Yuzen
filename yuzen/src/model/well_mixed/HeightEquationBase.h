@@ -373,8 +373,10 @@ public:
 	 *        film-height equation took it out: its theta-weighted average of
 	 *        the rate at the start of the step and at the film the step
 	 *        ended on, times the cell measure and that step's dt (StepDt).
-	 *        *resin receives the solute that liquid carried. 0 in 2-D and
-	 *        without the centrifugal term.
+	 *        *resin receives the solute that liquid carried. With a frozen
+	 *        arm (Physics.Centrifugal.Arm) the spin-off sink, in 1-D and
+	 *        2-D. 0 in 2-D without a frozen arm and without the centrifugal
+	 *        term.
 	 */
 	double SideOutflowVolume(double cellMeasure, double *resin) const
 	{
@@ -452,7 +454,7 @@ protected:
 	//  last solved, which is DT().now until the clock advances (++) and
 	//  DT().old after it.
 	double _stepDt;
-	//  The sideways outflow of the 1-D centrifugal term (SideOutflowVolume):
+	//  The sideways outflow of the centrifugal term (SideOutflowVolume; 1-D, or a frozen arm):
 	//  its rate (and that of the solute) at the start of the step, the
 	//  explicit half A(h^n) h^n takes, and the theta-weighted rate of the
 	//  step last solved

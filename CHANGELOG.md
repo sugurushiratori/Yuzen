@@ -8,6 +8,38 @@ moved a number, the case and the size of the difference) is set out there.
 The section of a release is used as the text of its GitHub release, so it is
 written for someone deciding whether to download it.
 
+## [Unreleased]
+
+Toward 1.1. Every input that 1.0.2 accepts runs unchanged, with
+bit-identical output (the shipped cases compared file by file).
+
+### Added
+
+- **The centrifugal term with a frozen arm: a small patch far from the
+  axis.** `Physics.Centrifugal.Arm` = r0 (m) freezes the arm of the
+  centrifugal force at the radius r0, the local model of a patch much
+  smaller than r0 (one pitch of a pattern on a wafer, say): a uniform body
+  force rho w^2 r0 along e_r and the spin-off sink 2 rho w^2 h^3/(3 mu) of
+  Emslie, Bonner and Peck, in 1-D and 2-D; `ArmDirection` (rad) sets e_r in
+  2-D. The term is then translation invariant, so `Periodic` edges are
+  allowed with it. The sink takes the liquid at the cell's concentration
+  and is counted in `OutflowedVol` and `OutflowedResin`, so `VolErr` and
+  `ResinVolErr` balance. `Arm = 0`, the default, is the arm from
+  `RotationAxis` as before; a negative `Arm`, an `ArmDirection` in 1-D or
+  without `Arm`, and a positive `Arm` with the CZ model are refused.
+  Verified against the closed-form thinning of a uniform film (second
+  order in dt, 1-D and 2-D), against the ODE of a drying uniform film with
+  mu(c), by the volume and solute balance on a patterned periodic substrate
+  (4e-15), by new manufactured solutions with every term (`wm_arm_1d`,
+  `wm_arm_2d`, `wm_arm_slip_1d`: second order in dx and dt), by the
+  Jacobian against finite differences, and by restart chains, bit for bit.
+
+### Changed
+
+- The `yuzen_tests` check that an upwinded term puts no liquid through a
+  wall now takes the diagonal sink of the centrifugal term off first, so it
+  covers the 1-D centrifugal term too (it was skipped).
+
 ## [1.0.2]
 
 A patch release. A run with the AMGCL linear solver no longer stops when

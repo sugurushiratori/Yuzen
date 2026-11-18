@@ -82,6 +82,8 @@ struct MmsParams
 	double P, hs, pn, pm;				// disjoining pressure: coefficient [Pa], H* [m], exponents
 	double cap, ms, conv, diff;
 	double lam;							// Navier slip length [m] (Physics.Slip); 0: none
+	double r0x, r0y;					// the frozen arm [m] (Physics.Centrifugal.Arm)
+	bool   fz;							// the arm is frozen: the *Arm residuals
 };
 
 class C_ManufacturedSource

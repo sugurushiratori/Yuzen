@@ -40,6 +40,9 @@ checked: second in dx and second in dt.
     cz_strat_1d_koren    cz_strat_1d with the limited scheme Koren for the
                          concentration (the default is UTOPIA)
     cz_strat_1d_central4 cz_strat_1d with the central scheme Central4
+    wm_arm_1d, wm_arm_2d, wm_arm_slip_1d   wm_all_* (and with slip) with the
+                         centrifugal arm frozen (Physics.Centrifugal.Arm,
+                         arm_terms): uniform body force and spin-off sink
     wm_slip_1d, wm_all_slip_1d   wm_1d and wm_all_1d with Navier slip
                          (Physics.Slip, lam = 2.5 um, half the mean film):
                          mobility h^3/3 + lam h^2, h^2/2 + lam h for the
@@ -143,6 +146,21 @@ def full_terms(twoD, law):
         #  (KK for the concentration, Koren for the film height).
         t["Fluid.Diffusivity"]["BaseValue"] = "3.0e-9"
         t["Numerics.ManufacturedSolution"]["SubstrateAmplitude"] = "1.0e-6"
+    return t
+
+
+def arm_terms(twoD, law):
+    """full_terms with the centrifugal arm frozen (Physics.Centrifugal.Arm):
+    the body force rho Om^2 r0 (cos phi, sin phi) and the spin-off sink
+    2 rho Om^2 h^3/(3 mu) (MmsHeightResidualArm). The arm is of the size of
+    the arm x - x0 of full_terms over the domain, so that the two cases
+    weigh the term alike."""
+    t = full_terms(twoD, law)
+    cf = dict(t["Physics.Centrifugal"], Arm="0.4e-3")
+    del cf["RotationAxis"]
+    if twoD:
+        cf["ArmDirection"] = "0.6"
+    t["Physics.Centrifugal"] = cf
     return t
 
 
@@ -428,6 +446,11 @@ PLAN = [("wm_1d", "WM", False, (32, 64), 2.5e-5, 128, (1e-3, 5e-4), None),
         ("wm_slip_1d", "WM", False, (32, 64), 2.5e-5, 128, (1e-3, 5e-4), dict(SLIP)),
         ("wm_all_slip_1d", "WM", False, (64, 128), 2.5e-5, 128, (1e-3, 5e-4),
          dict(full_terms(False, "PowerN"), **SLIP)),
+        #  wm_arm_*: wm_all_* with the arm frozen (arm_terms)
+        ("wm_arm_1d", "WM", False, (64, 128), 2.5e-5, 128, (1e-3, 5e-4), arm_terms(False, "PowerN")),
+        ("wm_arm_2d", "WM", True, (24, 48), 2.5e-4, 32, (2e-3, 1e-3), arm_terms(True, "Raoult")),
+        ("wm_arm_slip_1d", "WM", False, (64, 128), 2.5e-5, 128, (1e-3, 5e-4),
+         dict(arm_terms(False, "PowerN"), **SLIP)),
         ("cz_all_1d", "CZ", False, (32, 64), 2.5e-5, 128, (1e-3, 5e-4), cz_terms(False)),
         ("cz_all_2d", "CZ", True, (16, 32), 1e-4, 32, (2e-3, 1e-3), cz_terms(True)),
         ("cz_conc_1d", "CZ", False, (32, 64), 2.5e-5, 128, (1e-3, 5e-4), cz_conc_terms(False)),
@@ -568,7 +591,8 @@ def main():
         each = ""
         if len(rx[0][2]) > 1:
             po = {k: math.log(rx[0][2][k] / rx[1][2][k]) / math.log(grids[1] / grids[0]) for k in rx[0][2]}
-            if "u" in po or name in ("wm_all_1d", "wm_all_2d", "wm_all_slip_1d"):
+            if "u" in po or name in ("wm_all_1d", "wm_all_2d", "wm_all_slip_1d",
+                                     "wm_arm_1d", "wm_arm_2d", "wm_arm_slip_1d"):
                 ok = ok and min(po.values()) >= args.lo
             each = "  [%s]" % ", ".join("%s %.2e -> %.2e: %.2f" % (k, rx[0][2][k], rx[1][2][k], po[k])
                                         for k in sorted(po))

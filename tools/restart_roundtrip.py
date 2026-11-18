@@ -383,6 +383,16 @@ CHAIN = {
     #  adaptive dt. What crossed them is summed step by step from the face
     #  fluxes the step put through them (OutflowedVol, OutflowedResin): the
     #  sums go on from the state, and the balance is the straight run's
+    #  the centrifugal arm frozen (Physics.Centrifugal.Arm): periodic, over
+    #  the plateau of periodic_1d_reg, drying; in 2-D along a direction
+    "wm1d_arm": chain_case("periodic_1d_reg", {
+        "Grid": {"Nx": 60},
+        "Physics.Centrifugal": {"Enable": "true", "RotationRate": "3000.0", "Arm": "0.03"}},
+        "0.03", "0.01", "0.002", [20, 30]),
+    "wm2d_arm": chain_case("allphys_2d_reg", {
+        "Grid": {"Nx": 16, "Ny": 16},
+        "Physics.Centrifugal": {"Arm": "0.03", "ArmDirection": "2.0"}},
+        "0.03", "0.01", "0.005", [13, 11]),
     "wm1d_open": chain_case("allphys_1d_reg", {
         "Grid": {"Nx": 60}, "Boundary.XminBC": {"Type": '"FreshInlet"'},
         "Boundary.XmaxBC": {"Type": '"Outlet"'}}, "0.03", "0.01", "0.002", [97, 89]),

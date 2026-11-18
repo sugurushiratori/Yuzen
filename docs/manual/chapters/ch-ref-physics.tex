@@ -176,9 +176,19 @@ counted in \code{OutflowedVol} of \file{History.dat}. A rotating film is not
 periodic, and a \val{"Periodic"} edge is refused with this term (except under
 \key{Numerics.ManufacturedSolution}). See \cref{sec:terms:centrifugal}.
 
+With a positive \key{Arm} the arm is frozen at that radius: the domain is a small patch
+at $r = r_0$, the body force is uniform over it, and the spin-off sink of the
+axisymmetric film is taken out of every cell (\cref{sec:terms:frozen-arm}).
+\val{"Periodic"} edges are then allowed, \key{RotationAxis} is not used, and
+the sink is counted in \code{OutflowedVol} and \code{OutflowedResin} in 1-D
+and 2-D alike. The \val{"CZ"} model refuses \key{Arm}. Without \key{Arm}
+nothing changes, bit for bit.
+
 \begin{keytable}{Keys of \key{Physics.Centrifugal}\label{tab:physics-centrifugal-keys}}\key{Enable} & bool & \val{false} & Switch on the centrifugal (spin-coating) term. When false, $\Spn$ is forced to 0. \\
 \key{RotationRate} & double & \val{0} & Angular velocity $\omega$ of the substrate in \si{\radian\per\second}, any value; $\Spn = \rho\omega^2 L_0^4/(\sigma_0 h_0)$. \\
-\key{RotationAxis} & array & \val{[0, 0]} & In-plane position $(x,y)$ of the rotation axis, in meters. Length must be exactly~2. \\
+\key{RotationAxis} & array & \val{[0, 0]} & In-plane position $(x,y)$ of the rotation axis, in meters. Length must be exactly~2. Not used with \key{Arm}. \\
+\key{Arm} & double & \val{0} & The radius $r_0$ of the patch, in meters, at least 0: above 0 the arm is frozen at $r_0$ (\cref{sec:terms:frozen-arm}); at 0, the same as leaving the key out, the arm is the distance from \key{RotationAxis}. A positive \key{Arm} is refused with \key{Physics.ConcField.Model = "CZ"}. \\
+\key{ArmDirection} & double & \val{0} & With \key{Arm}, 2-D only: the angle $\phi$ of the outward direction $\er = (\cos\phi, \sin\phi)$ from the $x$ axis, in radians, any finite value. A value other than 0 is refused without \key{Arm} and in 1-D, where $\er$ is $+x$. \\
 \end{keytable}
 
 \section{\key{Physics.Slip}}

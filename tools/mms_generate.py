@@ -24,7 +24,10 @@ Everything is dimensional (SI). The equations:
         + ms h^2/(2 mu) sigma_c grad c
 
 (and with a Navier slip length lam, MmsHeightResidualSlip and
-MmsConcResidualSlip: h^3/3 + lam h^2 for h^3/3 and h^2/2 + lam h for h^2/2)
+MmsConcResidualSlip: h^3/3 + lam h^2 for h^3/3 and h^2/2 + lam h for h^2/2;
+with the arm frozen at (r0x, r0y), MmsHeightResidualArm[Slip] and
+MmsConcResidualArm[Slip]: r - axis -> (r0x, r0y) and the spin-off sink
+2 rho Om^2 h^3/(3 mu) added to h_t + div Q)
     c_t + conv (Q/h) . grad c - diff (1/h) div(D h grad c) = S_c + E c / h
 
     sigma = sig0 + ms sigma_c (c - c0s),   mu = mu0 exp(mue (c - c0m)),
@@ -58,14 +61,21 @@ OUT = os.path.join(os.path.dirname(HERE), "yuzen", "src", "model", "Manufactured
 
 PARAMS = ("M A w kx ky CM CA cw ckx cky cph CB bw bkx bky SB SA skx sky "
           "rho sig0 sigc c0s mu0 mue c0m D0 De c0D g gx gy Om2 ax ay "
-          "P hs pn pm cap ms conv diff lam").split()
+          "P hs pn pm cap ms conv diff lam r0x r0y").split()
 
 
-def build(slip=False):
+def build(slip=False, frozen=False):
     """The well-mixed model; slip: with the Navier slip length lam [m] at
     the substrate (mobility h^3/3 + lam h^2, shear mobility h^2/2 + lam h).
     The no-slip expressions are generated without lam, so that they stay
-    what they were."""
+    what they were.
+
+    frozen: the centrifugal arm frozen at (r0x, r0y) (Physics.Centrifugal.Arm,
+    the local model of a patch at radius r0): the body force is
+    rho Om^2 (r0x, r0y) and the spin-off sink 2 rho Om^2 m, m the mobility
+    (h^3/(3 mu), or with slip), is added to h_t + div Q, in 1-D and 2-D
+    alike. The sink takes the liquid at the cell's concentration, so the
+    concentration residual has no term of it (only u = Q/h changes)."""
     x, y, t = sp.symbols("x y t", real=True)
     p = {n: sp.Symbol("p." + n, real=True) for n in PARAMS}
     h = p["M"] + p["A"] * sp.cos(p["kx"] * x - p["w"] * t) * sp.cos(p["ky"] * y)
@@ -80,16 +90,20 @@ def build(slip=False):
     f = h + s
     lap = sp.diff(f, x, 2) + sp.diff(f, y, 2)
     mob = (h ** 3 / 3 + p["lam"] * h ** 2) / mu if slip else h ** 3 / (3 * mu)
+    armx = p["r0x"] if frozen else (x - p["ax"])
+    army = p["r0y"] if frozen else (y - p["ay"])
     bx = (p["cap"] * sig * sp.diff(lap, x) - p["rho"] * p["g"] * sp.diff(f, x)
-          + p["P"] * sp.diff(Pi, x) + p["rho"] * p["gx"] + p["rho"] * p["Om2"] * (x - p["ax"]))
+          + p["P"] * sp.diff(Pi, x) + p["rho"] * p["gx"] + p["rho"] * p["Om2"] * armx)
     by = (p["cap"] * sig * sp.diff(lap, y) - p["rho"] * p["g"] * sp.diff(f, y)
-          + p["P"] * sp.diff(Pi, y) + p["rho"] * p["gy"] + p["rho"] * p["Om2"] * (y - p["ay"]))
+          + p["P"] * sp.diff(Pi, y) + p["rho"] * p["gy"] + p["rho"] * p["Om2"] * army)
     mar = (p["ms"] * (h ** 2 / 2 + p["lam"] * h) / mu * p["sigc"] if slip
            else p["ms"] * h ** 2 / (2 * mu) * p["sigc"])
     Qx = mob * bx + mar * sp.diff(c, x)
     Qy = mob * by + mar * sp.diff(c, y)
 
     Sh = sp.diff(h, t) + sp.diff(Qx, x) + sp.diff(Qy, y)
+    if frozen:
+        Sh = Sh + 2 * p["rho"] * p["Om2"] * mob
     #  In 1-D the flux in y is not part of the velocity (it is the sideways
     #  outflow); with ky = cky = 0, grad c has no y component, so u_y . c_y
     #  vanishes by itself.
@@ -193,6 +207,8 @@ def ccode(name, expr, args="double x, double y, double t"):
 def text():
     x, y, t, Sh, Sc = build()
     _, _, _, ShS, ScS = build(slip=True)
+    _, _, _, ShF, ScF = build(frozen=True)
+    _, _, _, ShFS, ScFS = build(slip=True, frozen=True)
     z = build_cz()
     # The head of the generated file, license header included. The SPDX tag
     # below is text written to that file, not a tag of this one, so `reuse
@@ -212,7 +228,9 @@ def text():
              ccode("MmsCZKx", z["Kx"], fs), ccode("MmsCZKy", z["Ky"], fs), ccode("MmsCZDv", z["Dv"], fs),
              ccode("MmsCZHt", z["Ht"]), ccode("MmsCZLocal", z["Loc"], zs),
              ccode("MmsCZcx", z["cx"], zs), ccode("MmsCZcy", z["cy"], zs), ccode("MmsCZcz", z["cz"], zs),
-             ccode("MmsHeightResidualSlip", ShS), ccode("MmsConcResidualSlip", ScS)]
+             ccode("MmsHeightResidualSlip", ShS), ccode("MmsConcResidualSlip", ScS),
+             ccode("MmsHeightResidualArm", ShF), ccode("MmsConcResidualArm", ScF),
+             ccode("MmsHeightResidualArmSlip", ShFS), ccode("MmsConcResidualArmSlip", ScFS)]
     return head + "\n" + "\n\n".join(parts) + "\n"
 
 

@@ -178,6 +178,44 @@ manufactured solution (\key{Numerics.ManufacturedSolution}), whose source is
 formed for the arm of each cell: the periodic domains of \file{tools/mms.py}
 carry every term at once.
 
+\subsection{A small patch far from the axis: the frozen arm}
+\label{sec:terms:frozen-arm}
+
+To follow the film over a feature much smaller than its distance $r_0$ from
+the axis --- one pitch of a line-and-space pattern on a wafer, say --- you do
+not need the whole wafer. Over a patch of size $\ell \ll r_0$ the arm changes
+by $\ell/r_0$ only, and the axisymmetric equation expanded about $r_0$ gives
+the frozen-arm model. The divergence of \cref{eq:q-cf} in axisymmetric form
+is $\frac{\Spn}{3}[\,r\,\partial_r(H^3/\hat\mu) + 2H^3/\hat\mu\,]$, the 2
+being the divergence of $r\,\er$. With $r$ frozen at $R_0 = r_0/L_0$ the
+first part is the divergence of a flux driven by a uniform body force, and
+the second a sink that is not a flux at all:
+%
+\begin{equation}\label{eq:q-cf-arm}
+  \Qvec_{\mathrm{cf}} = \frac{\Spn}{3}\,\frac{H^{3}}{\hat{\mu}}\,R_0\,\er,
+  \qquad
+  \partial_t H + \dots = -\frac{2\Spn}{3}\,\frac{H^{3}}{\hat{\mu}} .
+\end{equation}
+%
+In dimensional terms that is a body force $\rho\omega^2 r_0$ along $\er$ and
+the spin-off of Emslie, Bonner and Peck (1958), $2\rho\omega^2h^3/(3\mu)$,
+which on a uniform film gives $1/h^2 = 1/h_0^2 + 4\rho\omega^2 t/(3\mu)$.
+Set \key{Physics.Centrifugal.Arm} to $r_0$ in meters, and in 2-D
+\key{Physics.Centrifugal.ArmDirection} to $\phi$, $\er = (\cos\phi, \sin\phi)$
+(\cref{sec:ref-physics:centrifugal}). The term is then the same everywhere in
+the patch, and \val{"Periodic"} edges are allowed: the patch can be one
+period of a pattern. In 1-D the factor 2 replaces the 1 of the sideways
+outflow above; it is the same model, with the arm of every cell frozen at
+$r_0$ and the derivative of the arm moved into the sink. The liquid of the
+sink leaves at the concentration of its cell, so it does not change $C$ by
+itself, and it is counted in \code{OutflowedVol} and \code{OutflowedResin}
+(\cref{sec:output:history}). The \val{"CZ"} model refuses \key{Arm}.
+
+The frozen arm is an approximation of order $\ell/r_0$: for a pitch of
+\SI{20}{\micro\metre} at \SI{30}{\milli\metre} from the axis that is
+$7\times10^{-4}$. Whatever varies over distances of order $r_0$ is outside
+the model: a patch at another radius is another run, with its own $r_0$.
+
 \section{Solutal capillarity (Marangoni)}
 \label{sec:terms:marangoni}
 

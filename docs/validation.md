@@ -698,6 +698,8 @@ wavelength (0.25 mm) long. Selected results (the manual lists every check):
 | `wave_cz` | `CZ` decay rate with in-plane gravity | order 2.10 in Δx |
 | `spin_1d` | $`h_0/\sqrt{1 + 4\rho\omega^2 h_0^2 t/3\mu}`$ on a strip | 4e-7 |
 | `spin_balance` | a spinning closed 1-D box, the sideways outflow counted | ≤ 1e-12 |
+| `spin_arm_1d`, `_2d`, `spin_arm_evap_1d`, `_2d` | the arm frozen (`Physics.Centrifugal.Arm`), a flat periodic film: the spin-off thinning above; with Raoult drying and $`\mu(c)`$ against the ODE of the uniform film | order 2.00 in Δt (1.1e-5 at 5 ms) |
+| `spin_arm_balance` | the arm frozen over a patterned periodic substrate, drying, 1-D and 2-D: the sink counted | ≤ 1e-12 |
 | `evap_wm`, `evap_cz` | drying flat film against the ODE | order 2.00 and 2.16 in Δt |
 | `slab_cz` | `CZ` profile against the slab series, Nz = 20 | 3e-4 (second order in Nz) |
 | `dry_cz` | `CZ` drying at Eh/D ≈ 1 with D(c), against a reference | order 1.81 in Nz |
@@ -754,6 +756,7 @@ current); the evaporation is written out by hand.
 | `CZ`, c(x) / c(x,y) | 2.00 / 1.97 | 2.22 / 2.32 |
 | `CZ`, c(x,ζ) / c(x,y,ζ), stratified | 2.01 / 1.96 | 2.30 / 2.02 |
 | `WM`, 1-D, Navier slip / every term with slip | 2.90 / 2.03 | 2.12 / 2.07 |
+| `WM`, 1-D / 2-D / 1-D with slip, every term, arm frozen | 1.99 / 2.12 / 2.03 | 2.07 / 2.07 / 2.07 |
 
 "Every term" means capillary pressure, both gravities and the centrifugal term
 about an off-center axis over a 2 µm relief, and in the well-mixed model also
@@ -764,6 +767,10 @@ the pre-asymptotic mixture of second-order capillary and third-order upwinded
 terms. The stratified `CZ` cases add $`0.1\cos(\cdot)\cos\pi\zeta`$ through the
 film and check $`h`$, $`c`$ and $`\mathbf{u}`$ at every level; evaporation and the
 disjoining pressure stay out of `CZ`, and the nozzle out of both models.
+
+The frozen-arm rows (`wm_arm_1d`, `wm_arm_2d`, `wm_arm_slip_1d`) are the
+every-term cases with `Physics.Centrifugal.Arm` = 0.4 mm (along 0.6 rad in
+2-D): the uniform body force and the spin-off sink $`2\,\mathrm{Sp}\,H^3/(3\hat\mu)`$.
 
 The slip rows (`wm_slip_1d`, `wm_all_slip_1d`) take a slip length of half the
 mean film, so that $`\lambda h^2`$ is as large as $`h^3/3`$; their source is

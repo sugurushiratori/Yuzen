@@ -86,6 +86,21 @@ $S$は$H+S$の形でしか式に入らず、それも\cref{eq:q-cap,eq:q-vg}に�
 
 回転する膜は周期的ではない。アームの長さ$r$は領域内で増加し、周期境界の継ぎ目では領域長だけ跳ぶので、そこで液が生じたり失われたりする。そのため、ソルバーは遠心力項と\val{"Periodic"}境界の組み合わせを受け付けない（\cref{sec:ref-bcout:boundary}）。領域の外まで続く帯状の膜を扱うには、両端を\val{"Outlet"}とする。唯一の例外は製造解を用いる計算（\key{Numerics.ManufacturedSolution}）で、この場合の供給項は各セルのアーム長に合わせて作る。\file{tools/mms.py}の周期領域では、すべての項を同時に含めている。
 
+\subsection{軸から遠い小さな区画：アームの固定}
+\label{sec:terms:frozen-arm}
+
+軸からの距離$r_0$に比べてずっと小さい形状、たとえばウェーハ上のライン・アンド・スペースの1周期の上で膜を追うのに、ウェーハ全体を解く必要はない。大きさ$\ell \ll r_0$の区画ではアームは$\ell/r_0$しか変わらないので、軸対称な式を$r_0$のまわりで展開すれば、アームを固定したモデルが得られる。\cref{eq:q-cf}の発散を軸対称形で書くと$\frac{\Spn}{3}[\,r\,\partial_r(H^3/\hat\mu) + 2H^3/\hat\mu\,]$となる。2は$r\,\er$の発散である。$r$を$R_0 = r_0/L_0$に固定すると、第1項は一様な体積力で駆動される流束の発散に、第2項は流束ではない吸い込みになる。
+%
+\begin{equation}\label{eq:q-cf-arm}
+  \Qvec_{\mathrm{cf}} = \frac{\Spn}{3}\,\frac{H^{3}}{\hat{\mu}}\,R_0\,\er,
+  \qquad
+  \partial_t H + \dots = -\frac{2\Spn}{3}\,\frac{H^{3}}{\hat{\mu}} .
+\end{equation}
+%
+有次元で書けば、$\er$方向の体積力$\rho\omega^2 r_0$と、Emslie、Bonner、Peck（1958）のスピンオフ$2\rho\omega^2h^3/(3\mu)$である。一様な膜では$1/h^2 = 1/h_0^2 + 4\rho\omega^2 t/(3\mu)$となる。\key{Physics.Centrifugal.Arm}に$r_0$をメートル単位で、2次元ではさらに\key{Physics.Centrifugal.ArmDirection}に$\phi$を与える。$\er = (\cos\phi, \sin\phi)$である（\cref{sec:ref-physics:centrifugal}）。こうすると項は区画内のどこでも同じになり、\val{"Periodic"}の辺を使える。区画をパターンの1周期にとることができる。1次元では、上に述べた側方流出の係数1が2に置き換わる。各セルのアームを$r_0$に固定し、アームの微分を吸い込みに移した、同じモデルである。吸い込みで出ていく液はそのセルの濃度をもつので、それだけでは$C$を変えない。出ていった量は\code{OutflowedVol}と\code{OutflowedResin}に計上する（\cref{sec:output:history}）。\val{"CZ"}モデルでは\key{Arm}を指定できない。
+
+アームの固定は$\ell/r_0$の次数の近似である。軸から\SI{30}{\milli\metre}の位置にある\SI{20}{\micro\metre}のピッチなら、$7\times10^{-4}$となる。$r_0$程度の距離にわたって変わるものはモデルの外にある。別の半径の区画は、その$r_0$による別の計算になる。
+
 \section{溶質マランゴニ効果}
 \label{sec:terms:marangoni}
 

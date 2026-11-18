@@ -85,7 +85,7 @@ public:
 	/**
 	 * @brief The sideways outflow (SideOutflow) of the film in the state
 	 *        given, as the diagonal of A takes it: the sum over the rows that
-	 *        are not boundary rows of Mag h^3/mu(c), a rate per unit cell
+	 *        are not boundary rows of SideMag h^3/mu(c), a rate per unit cell
 	 *        measure; *resin, if given, receives the same sum weighted by c
 	 *        (the solute the liquid carries away). 0 when there is none.
 	 */
@@ -99,8 +99,8 @@ public:
 				Site st = this->_G->template Of<Site>(ii);
 				if( crs.IsBC(T::Index(this->_G, st)) ) continue;
 				const double hoo = field.HH(st), coo = field.CC(st);
-				const double r = this->_NonDim->Mob().Slip() ? Mag(0)*(this->_NonDim->Mob().D(hoo)/this->_NonDim->Viscosity(coo))
-				                                : Mag(0)*(hoo*hoo/this->_NonDim->Viscosity(coo))*hoo;
+				const double r = this->_NonDim->Mob().Slip() ? SideMag()*(this->_NonDim->Mob().D(hoo)/this->_NonDim->Viscosity(coo))
+				                                : SideMag()*(hoo*hoo/this->_NonDim->Viscosity(coo))*hoo;
 				q  += r;
 				qr += r*coo;
 			}
@@ -149,13 +149,13 @@ public:
 		}
 		return Mag(j/2) * (w * hs * D);
 	}
-	/** @brief The sideways outflow Mag h^3/mu of the cell (1-D centrifugal term), as SideOutflowRate takes it. */
+	/** @brief The sideways outflow SideMag h^3/mu of the cell (centrifugal term), as SideOutflowRate takes it. */
 	virtual double SideRate(Site &st, const Field &field) const
 	{
 		if(!(this->_enabled && SideOutflow())) return 0;
 		const double hoo = field.HH(st), coo = field.CC(st);
-		if(this->_NonDim->Mob().Slip()) return Mag(0)*(this->_NonDim->Mob().D(hoo)/this->_NonDim->Viscosity(coo));
-		return Mag(0)*(hoo*hoo/this->_NonDim->Viscosity(coo))*hoo;
+		if(this->_NonDim->Mob().Slip()) return SideMag()*(this->_NonDim->Mob().D(hoo)/this->_NonDim->Viscosity(coo));
+		return SideMag()*(hoo*hoo/this->_NonDim->Viscosity(coo))*hoo;
 	}
 
 protected:
@@ -183,10 +183,20 @@ protected:
 	/** @brief The coefficient of the given axis. */
 	virtual double Mag(int axis) const = 0;
 	/**
-	 * @brief Whether the outflow in Y is added to the diagonal; only the 1-D
-	 *        centrifugal force does this.
+	 * @brief Whether the outflow in Y is added to the diagonal: the 1-D
+	 *        centrifugal force, and the centrifugal force with a frozen arm
+	 *        in 1-D and 2-D (the spin-off sink).
 	 */
 	virtual bool SideOutflow() const { return false; }
+	/**
+	 * @brief The factor of the sideways outflow: Mag h^3/mu times it is
+	 *        taken out on the diagonal. 1 for the 1-D centrifugal force
+	 *        measured from the axis (the y part of div(r h^3)); 2 with a
+	 *        frozen arm, in 1-D and 2-D alike (CentrifugalKernel.h).
+	 */
+	virtual double SideFactor() const { return 1.0; }
+	/** @brief The coefficient of the sideways outflow, Mag(0) SideFactor(); Mag(0) itself at factor 1. */
+	double SideMag() const { return Mag(0) * SideFactor(); }
 
 	/**
 	 * @brief The slot of the velocity field this term writes its velocity into.
@@ -392,7 +402,7 @@ void BodyForceKernel<T>::SetMatrixA(CRS_Matrix &crsA, const Field &field)
 			hoo = field.HH(st);
 			coo = field.CC(st);
 			visco = this->_NonDim->Viscosity(coo);
-			crsA.Diag(irow) += this->_NonDim->Mob().Slip() ? Mag(0)*(this->_NonDim->Mob().DperH(hoo)/visco) : Mag(0)*(hoo*hoo/visco);
+			crsA.Diag(irow) += this->_NonDim->Mob().Slip() ? SideMag()*(this->_NonDim->Mob().DperH(hoo)/visco) : SideMag()*(hoo*hoo/visco);
 		}
 	}
 }
@@ -477,8 +487,8 @@ void BodyForceKernel<T>::SetJacobiMatrix(CRS_Matrix &crsJ, const Field &field)
 				visco = this->_NonDim->Viscosity(coo);
 				//  A holds Mag h^2/mu here, so A h = Mag h^3/mu and the
 				//  Jacobian needs 2 Mag h^2/mu on top.
-				crsJ.Diag(irow) += this->_NonDim->Mob().Slip() ? Mag(0)*((this->_NonDim->Mob().dD(hoo) - this->_NonDim->Mob().DperH(hoo))/visco)
-				                                 : Mag(0)*(2.0*hoo*hoo/visco);
+				crsJ.Diag(irow) += this->_NonDim->Mob().Slip() ? SideMag()*((this->_NonDim->Mob().dD(hoo) - this->_NonDim->Mob().DperH(hoo))/visco)
+				                                 : SideMag()*(2.0*hoo*hoo/visco);
 			}
 		}
 #if defined(_OPENMP) || defined(OMP)
@@ -624,8 +634,8 @@ void BodyForceKernel<T>::SetMatrixA_Limited(CRS_Matrix &crsA, const Field &field
 			if(side)
 			{
 				const double hoo = field.HH(st);
-				crsA.Diag(irow) += this->_NonDim->Mob().Slip() ? Mag(0)*(this->_NonDim->Mob().DperH(hoo)/this->_NonDim->Viscosity(field.CC(st)))
-				                                : Mag(0)*(hoo*hoo/this->_NonDim->Viscosity(field.CC(st)));
+				crsA.Diag(irow) += this->_NonDim->Mob().Slip() ? SideMag()*(this->_NonDim->Mob().DperH(hoo)/this->_NonDim->Viscosity(field.CC(st)))
+				                                : SideMag()*(hoo*hoo/this->_NonDim->Viscosity(field.CC(st)));
 			}
 		}
 #if defined(_OPENMP) || defined(OMP)
@@ -681,8 +691,8 @@ void BodyForceKernel<T>::SetJacobiMatrix_Limited(CRS_Matrix &crsJ, const Field &
 			if(side)
 			{
 				const double hoo = field.HH(st);
-				crsJ.Diag(irow) += this->_NonDim->Mob().Slip() ? Mag(0)*((this->_NonDim->Mob().dD(hoo) - this->_NonDim->Mob().DperH(hoo))/this->_NonDim->Viscosity(field.CC(st)))
-				                                : Mag(0)*(2.0*hoo*hoo/this->_NonDim->Viscosity(field.CC(st)));
+				crsJ.Diag(irow) += this->_NonDim->Mob().Slip() ? SideMag()*((this->_NonDim->Mob().dD(hoo) - this->_NonDim->Mob().DperH(hoo))/this->_NonDim->Viscosity(field.CC(st)))
+				                                : SideMag()*(2.0*hoo*hoo/this->_NonDim->Viscosity(field.CC(st)));
 			}
 		}
 #if defined(_OPENMP) || defined(OMP)

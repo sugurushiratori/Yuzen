@@ -1393,7 +1393,8 @@ void WellMixed_ModelBase<T>::Run()
 		}
 		//  In 1-D, the liquid (and the solute) the centrifugal term flung
 		//  sideways into the y that is not solved for: it has left the
-		//  strip, through its long sides, and is counted as outflowed
+		//  strip, through its long sides, and is counted as outflowed.
+		//  With a frozen arm (1-D and 2-D) the spin-off sink, the same way.
 		{
 			double sideResin = 0;
 			_outflowedVolume += _heightEq.SideOutflowVolume(CellMeasure(_field.GetGridPtr()), &sideResin);

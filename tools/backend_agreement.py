@@ -22,11 +22,12 @@ registers it as backend_agreement only then.
 Then a breakdown of AMGCL's BiCGStab, which AMGCL reports by throwing
 ("Zero rho in BiCGStab"), is made to happen (YUZEN_FAULT_AMGCL=k:m: m solves
 from the k-th throw) in a well-mixed and a CZ case (FAULTS). The run must not
-stop: the solves count as not converged, the steps are solved again, and the
-run reaches EndTime, its balances within
-ABS_BALANCE and its fields within FAULT_TOL of the run without it (a step
-solved again at a shorter step moves the result by the truncation error).
-Warnings.txt must name the breakdown.
+stop: each system that broke down is solved with the eigen backend instead,
+and amgcl is skipped for the solves after it, so no step is cut. The run
+reaches EndTime with its balances within ABS_BALANCE and its fields within
+FAULT_TOL of the run without the breakdowns (they differ only by what the two
+backends leave within the solver tolerance), and Warnings.txt names the
+breakdown and the eigen backend that took over.
 
 Copyright 2017-2026 Suguru Shiratori, Tokyo City University
 SPDX-License-Identifier: Apache-2.0
@@ -51,10 +52,13 @@ PLAN = [("leveling_1d_reg", None),
         ("concz_2d", "5e-4")]
 
 TOL = 1e-7              # physical columns, relative to the column's scale
-FAULT_TOL = 1e-2        # the same, a run with breakdowns against one without
+FAULT_TOL = 1e-5        # the same, a run with breakdowns against one without
 #  (case, YUZEN_FAULT_AMGCL): the breakdowns made to happen
 FAULTS = [("allphys_2d_reg", "30:2"),
-          ("concz_1d_reg", "40:3")]
+          ("concz_1d_reg", "40:3"),
+          #  breakdowns again after amgcl was tried again: the back-off
+          #  doubles (16, then 32 solves on eigen)
+          ("allphys_2d_reg", "30:40")]
 ABS_BALANCE = 1e-11     # VolErr, ResinVolErr: absolute, both runs
 BALANCE = {"VolErr", "ResinVolErr"}
 #  How the solve went, not what it found: reported, not judged
@@ -125,7 +129,7 @@ def check_fault(args, case, fault, ref):
     """The case with breakdowns made to happen, against ref (without)."""
     end = dict(PLAN)[case]
     src = open(os.path.join(CASES, case + ".toml"), encoding="utf-8").read()
-    d = os.path.join(args.workdir, case, "amgcl-fault")
+    d = os.path.join(args.workdir, case, "amgcl-fault-" + fault.replace(":", "_"))
     shutil.rmtree(d, ignore_errors=True)
     tag = "%s breakdown %s" % (case, fault)
     try:
@@ -140,6 +144,8 @@ def check_fault(args, case, fault, ref):
         warn = ""
     if 'LinearSolver (amgcl): "Zero rho in BiCGStab' not in warn:
         problems.append("Warnings.txt does not name the breakdown")
+    if "solved with the eigen backend instead" not in warn:
+        problems.append("Warnings.txt does not say that eigen took over")
     #  The last field file both runs wrote (the run without may write one
     #  more, at the end of a step that passed EndTime after an output time)
     fa = sorted(glob.glob(os.path.join(ref, "field*.dat")))

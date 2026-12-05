@@ -545,6 +545,10 @@ public:
 		const int n   = crs.RowSize();
 		const int nnz = crs.NonZero();
 
+		//  After a breakdown amgcl is skipped for a while (_offAmg, the
+		//  back-off of TryBackoff) and the system goes to eigen directly
+		if(!_offAmg.Try()) return SolveEigen(s, crs, rhs, x, iter, resid, 0);
+
 		YUZEN_PROF("lin.amgcl");
 		//  The row pointers and column indices are handed over in place
 		//  (AMGCL copies the matrix into its own storage while it builds the
@@ -619,11 +623,14 @@ public:
 			}
 		}
 		//  AMGCL reports a breakdown of BiCGStab (rho or omega exactly zero)
-		//  and a failure to build the preconditioner by throwing. Either is a
-		//  solve that did not converge (return 2), so that the caller cuts
-		//  the step and solves it again as after a residual that went NaN;
-		//  uncaught, it ended the run. What x holds when it threw is kept if
-		//  it already meets the tolerance.
+		//  and a failure to build the preconditioner by throwing; uncaught,
+		//  it ended the run. What x holds when it threw is kept if it already
+		//  meets the tolerance. Otherwise the same system is solved with the
+		//  eigen backend from the same initial guess (x is not touched until
+		//  a solve succeeds), and amgcl is skipped for the next solves
+		//  (_offAmg). Only if eigen does not converge either is the solve
+		//  one that did not converge (return 2 or 1), and the caller cuts the
+		//  step and solves it again as after a residual that went NaN.
 		std::string broke;
 		try
 		{
@@ -700,15 +707,15 @@ public:
 			{
 				if(!_warnedBreak)
 				{
-					Global::Warning<<"LinearSolver (amgcl): \""<<broke<<"\"; the solve is counted as not"
-					                 " converged, and the step is cut and solved again (with a fixed step the"
-					                 " run stops). Later breakdowns are not reported here; each still appears"
-					                 " as a solve that did not converge."<<nl;
+					Global::Warning<<"LinearSolver (amgcl): \""<<broke<<"\"; this system is solved with the"
+					                 " eigen backend instead, and amgcl is skipped for the next 16 solves"
+					                 " (twice as many after each further breakdown, up to 1024). If eigen"
+					                 " does not converge either, the step is cut and solved again (with a"
+					                 " fixed step the run stops). Later breakdowns are not reported here."<<nl;
 					_warnedBreak = true;
 				}
-				iter  = (int)itTried;
-				resid = rel;
-				return 2;
+				_offAmg.Failed();
+				return SolveEigen(s, crs, rhs, x, iter, resid, (int)itTried);
 			}
 		}
 
@@ -722,21 +729,39 @@ public:
 		}
 		iter  = (int)(it + itTried);
 		resid = err;
-		if(err <= s.epsilon) return 0;
+		if(err <= s.epsilon) { _offAmg.Converged(); return 0; }
 		if(!(err == err))    return 2;
 		return 1;
 	}
 
+	//  The SPAI0 back-off; then, only once a breakdown has changed them
+	//  from their initial state, the back-off of amgcl and the memory of
+	//  the eigen backend that stands in for it. A run without a breakdown
+	//  writes the same two numbers to field*.state as 1.0.2 did, and a
+	//  .state of 1.0.2 still reads.
 	virtual std::vector<double> Memory() const
 	{
 		std::vector<double> m;
 		_offSpai.Put(m);
+		std::vector<double> extra;
+		_offAmg.Put(extra);
+		const std::vector<double> e = _eigen.Memory();
+		extra.insert(extra.end(), e.begin(), e.end());
+		static const double initial[6] = {0, 16, 0, 16, 0, 16};
+		bool changed = (extra.size() != 6);
+		for(size_t k = 0; !changed && k < 6; ++k) changed = (extra[k] != initial[k]);
+		if(changed) m.insert(m.end(), extra.begin(), extra.end());
 		return m;
 	}
 	virtual void SetMemory(const std::vector<double> &m)
 	{
-		if(m.size() != 2) return;
+		if(m.size() != 2 && m.size() != 8) return;
 		_offSpai.Take(m, 0);
+		if(m.size() == 8)
+		{
+			_offAmg.Take(m, 2);
+			_eigen.SetMemory(std::vector<double>(m.begin() + 4, m.end()));
+		}
 	}
 
 private:
@@ -747,6 +772,22 @@ private:
 	std::vector<double> _b, _x;
 	TryBackoff _offSpai;		// opt concpc: SPAI0 tried first
 	bool _warnedBreak = false;	// a breakdown reported to Warnings.txt
+	TryBackoff _offAmg;			// amgcl skipped after a breakdown
+	EigenBackend _eigen;		// solves the system meanwhile
+	bool _eigenBuilt = false;
+
+	//  The system solved with the eigen backend from the initial guess x
+	//  (x is written only by a solve that went through); itBefore: the
+	//  iterations amgcl spent on it before it broke down
+	int SolveEigen(const LinearSolverSettings &s, CRS_Matrix &crs, Vector<double> &rhs,
+	               Vector<double> &x, int &iter, double &resid, int itBefore)
+	{
+		YUZEN_PROF("lin.fallback.eigen");
+		if(!_eigenBuilt) { _eigen.Build(crs.RowSize(), crs.NonZero(), 0, 0); _eigenBuilt = true; }
+		const int r = _eigen.Solve(s, crs, rhs, x, iter, resid);
+		iter += itBefore;
+		return r;
+	}
 };
 #endif //YUZEN_WITH_AMGCL
 

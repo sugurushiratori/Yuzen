@@ -20,6 +20,7 @@
 #include "LinearSolverBackend.h"
 
 #include <memory>
+#include <string>
 
 #include <cmath>
 
@@ -226,4 +227,22 @@ TEST_CASE("Linear solver: Solve restores the matrix and the right-hand side it w
 		CHECK(p.mat.Diag(i) == mat_before.Diag(i));
 		CHECK(p.mat.NonZero(i) == mat_before.NonZero(i));
 	}
+}
+
+TEST_CASE("Linear solver: the amgcl back-off memory round-trips, and stays two numbers until a breakdown")
+{
+	//  The memory of the amgcl backend is the SPAI0 back-off (2 numbers);
+	//  after a breakdown also the back-off of amgcl itself and the memory
+	//  of the eigen backend that stands in for it (6 more). A run without
+	//  a breakdown keeps writing the two numbers of 1.0.2 to field*.state.
+	std::unique_ptr<ILinearSolverBackend> a(MakeLinearSolverBackend("amgcl"));
+	if(std::string(a->Name()) != "amgcl") return;	// a build without AMGCL
+	CHECK(a->Memory().size() == 2);
+	const std::vector<double> m8 = {3, 32, 5, 64, 0, 16, 7, 128};
+	a->SetMemory(m8);
+	CHECK(a->Memory() == m8);
+	//  a .state of 1.0.2 (two numbers) still reads
+	std::unique_ptr<ILinearSolverBackend> b(MakeLinearSolverBackend("amgcl"));
+	b->SetMemory(std::vector<double>{4, 64});
+	CHECK(b->Memory() == std::vector<double>{4, 64});
 }

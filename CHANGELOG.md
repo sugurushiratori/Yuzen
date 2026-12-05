@@ -36,6 +36,17 @@ bit-identical output (the shipped cases compared file by file).
 
 ### Changed
 
+- **After a breakdown of AMGCL's BiCGStab the system is solved with the
+  eigen backend.** In 1.0.2 such a solve counted as not converged and the
+  step was cut and solved again. Now the same system goes to `eigen` from
+  the same initial guess, and `amgcl` is skipped for the next 16 solves of
+  that equation (doubling after each further breakdown, up to 1024; back to
+  16 after an `amgcl` solve that converged), so no step is cut. Only if
+  `eigen` does not converge either is the step cut as before. The back-off
+  is kept in `field*.state`; a run without a breakdown writes the same state
+  file as 1.0.2, and a state file of 1.0.2 still reads. The breakdown tests
+  of `backend_agreement` now match the run without breakdowns to 1e-5 (0, 0
+  and 2.6e-13), where they allowed 1e-2 for the steps solved again.
 - The `yuzen_tests` check that an upwinded term puts no liquid through a
   wall now takes the diagonal sink of the centrifugal term off first, so it
   covers the 1-D centrifugal term too (it was skipped).

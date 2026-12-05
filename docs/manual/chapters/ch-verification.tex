@@ -109,8 +109,8 @@ Calling the executable directly prints the counts.
 
 \begin{plain}
 $ ./build/bin/yuzen_tests
-[doctest] test cases:    129 |    129 passed | 0 failed | 0 skipped
-[doctest] assertions: 183469 | 183469 passed | 0 failed |
+[doctest] test cases:    130 |    130 passed | 0 failed | 0 skipped
+[doctest] assertions: 183472 | 183472 passed | 0 failed |
 \end{plain}
 
 \Cref{tab:testfiles} breaks that down by file.
@@ -320,11 +320,15 @@ different machine while catching a backend that solved a different system.
 The script then makes AMGCL's BiCGStab break down (\cref{sec:linsolve:amgcl}).
 With \env{YUZEN\_FAULT\_AMGCL} set to \val{30:2} in \file{allphys\_2d\_reg}
 and to \val{40:3} in \file{concz\_1d\_reg}, two and three solves throw as
-AMGCL does at a breakdown. Both runs must end normally at \key{EndTime}, the
-last field file they share with the run without the breakdowns within
-$10^{-2}$ of it (1.8e-3 and 2.9e-3, the truncation error of the steps solved
-again at a shorter step), \code{VolErr} and \code{ResinVolErr} below
-$10^{-11}$, and \file{Warnings.txt} naming the breakdown.
+AMGCL does at a breakdown; with \val{30:40} in \file{allphys\_2d\_reg} the
+breakdowns go on after \val{"amgcl"} is tried again, so that the back-off
+doubles. Each system that broke down is solved by \val{"eigen"}, and no step
+is cut. The runs must end normally at \key{EndTime}, the last field file they
+share with the run without the breakdowns within $10^{-5}$ of it (0, 0 and
+$2.6\times10^{-13}$: the Newton iteration of the film height takes the
+correction of either backend to the same answer), \code{VolErr} and
+\code{ResinVolErr} below $10^{-11}$, and \file{Warnings.txt} naming the
+breakdown and the \val{"eigen"} backend that took over.
 
 \subsection{\val{"amgcl"} is not thread-invariant}
 \label{sec:verification:amgclthreads}

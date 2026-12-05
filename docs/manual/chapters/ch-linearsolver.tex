@@ -92,12 +92,19 @@ one iteration; coarsened to 500, the fourth-order 1-D film of 2000 cells took
 
 BiCGStab can break down: an inner product it divides by comes out exactly
 zero, and AMGCL throws (\code{Zero rho in BiCGStab}, \code{Zero omega in
-BiCGStab}). Such a solve, and one whose preconditioner could not be built,
-returns \val{2} (\cref{sec:linsolve:contract}) unless what it reached already
-meets the tolerance, and the step is solved again as after any linear solve
-that did not converge (\cref{sec:time:newton}); the first breakdown of a run
-is written to \file{Warnings.txt}. Up to 1.0.1 it ended the run with
-\code{FATAL ERROR}.
+BiCGStab}). Unless what it reached already meets the tolerance, such a
+system, and one whose preconditioner could not be built, is solved again with
+the \val{"eigen"} backend from the same initial guess, and \val{"amgcl"} is
+skipped for the next 16 solves of that equation (32 after a further
+breakdown, doubling up to 1024; back to 16 after a solve of \val{"amgcl"}
+that converged), as a cheaper preconditioner is after it fails
+(\cref{sec:linsolve:conc}). Only if \val{"eigen"} does not converge either
+does the solve return \val{2} (\cref{sec:linsolve:contract}), and the step is
+solved again as after any linear solve that did not converge
+(\cref{sec:time:newton}). The first breakdown of a run is written to
+\file{Warnings.txt}, and the back-off is kept in \file{field*.state} for a
+restart. Up to 1.0.1 a breakdown ended the run with \code{FATAL ERROR}; in
+1.0.2 the step was cut and solved again.
 
 \subsection{The concentration equation}
 \label{sec:linsolve:conc}

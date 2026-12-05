@@ -109,6 +109,26 @@ public:
 		if(!this->_enabled) return;
 		Size();
 		Grid *G = this->_G;
+		//  The factors depend on h, s and c and on the rate of the moment
+		//  (the body forces of a schedule): with all of those as they were at
+		//  the last update, the table stands (Update is asked for at every
+		//  assembly and before each pass over the face fluxes, often of the
+		//  same field)
+		{
+			const size_t n = (size_t)(G->imax() + 1);
+			bool same = (_key.size() == 3*n + 2);
+			if(!same) _key.assign(3*n + 2, 0.0);
+			auto put = [&](size_t i, double v) { if(same && !(_key[i] == v) && !(std::isnan(v) && std::isnan(_key[i]))) same = false; _key[i] = v; };
+			for(int ii = G->imin(); ii <= G->imax(); ii++)
+			{
+				Site st = G->template Of<Site>(ii);
+				const size_t i = 3*(size_t)ii;
+				put(i, field.HH(st)); put(i + 1, field.SS(st)); put(i + 2, field.CC(st));
+			}
+			put(3*n, this->_NonDim->SpinF2()); put(3*n + 1, this->_NonDim->SpinF1());
+			if(same && _keyValid) return;
+			_keyValid = true;
+		}
 #if defined(_OPENMP) || defined(OMP)
 #pragma omp parallel for
 #endif
@@ -211,6 +231,10 @@ private:
 	std::vector<PhysicsTermBase<T>*> _gTerms;
 	PhysicsTermBase<T> *_tTerm = nullptr, *_cfTerm = nullptr;
 	bool _fullK = false;	// the full curvature (Curvature.h) in the potential
+	//  The state the table was last updated for (Update): h, s, c of every
+	//  site and the rate factors of the schedule
+	mutable std::vector<double> _key;
+	mutable bool _keyValid = false;
 	bool _cap = false, _grav = false, _dis = false, _par = false, _cf = false, _mar = false;
 	bool _frozen = false;
 	double _n = 3, _m = 2;

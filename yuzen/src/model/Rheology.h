@@ -45,6 +45,7 @@
 #ifndef YUZEN_RHEOLOGY_H
 #define YUZEN_RHEOLOGY_H
 
+#include <algorithm>
 #include <cmath>
 #include <string>
 
@@ -182,8 +183,7 @@ public:
 		if(_kind == Carreau)
 		{
 			const S y = s / mu0hat;		// the Newtonian shear rate
-			const S gd = ShearRate(y);
-			return 1.0 / M(gd);
+			return CarreauG(y);
 		}
 		return S(1.0);
 	}
@@ -260,41 +260,102 @@ private:
 		const S w = _Wi * gd;
 		return (1.0 - _beta) * (_n - 1.0) * (_Wi * w) * Pow(1.0 + w*w, 0.5*(_n - 3.0));
 	}
+	//  m(gd) and its logarithmic slope k = d ln m / d ln gd, with one pow
+	void MK(double gd, double &m, double &k) const
+	{
+		const double w2 = (_Wi * gd) * (_Wi * gd);
+		const double q = std::pow(1.0 + w2, 0.5*(_n - 1.0));	// (1 + w^2)^((n-1)/2)
+		m = _beta + (1.0 - _beta) * q;
+		k = (1.0 - _beta) * q * (_n - 1.0) * w2 / ((1.0 + w2) * m);
+	}
+	//  m(gd) gd = y for gd: a prediction, then Newton in t = ln gd.
+	//
+	//  The prediction inverts the Carreau law without mu_inf exactly in its
+	//  two limits, gd = y below the knee and (Wi^(1-n) y)^(1/n) far above
+	//  it, Wi y (1 + (Wi y)^2)^((1/n - 1)/2) in between; with mu_inf the
+	//  law turns back to gd = y / beta at the highest rates, and the
+	//  prediction is the smaller of the two. In t the function
+	//  F(t) = ln(m gd) - ln y rises with slope 1 + k, between n and 1
+	//  (between min(n, ...) and 1 with mu_inf), so Newton from a prediction
+	//  within a factor of two converges in a few steps; each takes one
+	//  pow. The steps are kept inside the bracket the signs of F give.
+	//  The result does not depend on anything but y: the same y gives the
+	//  same gd, whatever came before.
 	double Solve(double y) const
 	{
-		//  m(gd) gd = y, increasing in gd for n > 0: Newton in t = ln gd,
-		//  kept inside a bracket
 		if(!(y > 0)) return 0.0;
-		double lo = 0, hi = 0;
+		if(_Wi == 0 || _n == 1.0) return y / (_beta + (1.0 - _beta));
+		const double Y = _Wi * y;
+		double gd = y * std::pow(1.0 + Y*Y, 0.5*(1.0/_n - 1.0));
+		if(_beta > 0) gd = std::min(gd, y / _beta);
+		const double ly = std::log(y);
+		double t = std::log(gd), lo = -HUGE_VAL, hi = HUGE_VAL;
+		//  Until a step is below 1e-8 (the error then about 1e-16, Newton
+		//  being quadratic), and one step more: a fixed end, never a test
+		//  at the level of rounding
+		bool last = false;
+		for(int it = 0; it < 100; ++it)
 		{
-			//  m >= min(1, beta + (1 - beta) ...) : bracket by doubling
-			double g = y;
-			while(M(g) * g < y) { lo = g; g *= 2.0; }
-			hi = g;
-			if(lo == 0) { lo = 0.5 * hi; while(lo > 0 && M(lo) * lo > y) { hi = lo; lo *= 0.5; } }
-		}
-		double gd = 0.5 * (lo + hi);
-		for(int it = 0; it < 200; ++it)
-		{
-			const double P = M(gd) * gd - y;
-			if(P > 0) hi = gd; else lo = gd;
-			const double dP = M(gd) + dM(gd) * gd;
-			double nx = gd - P / dP;
-			if(!(nx > lo && nx < hi)) nx = 0.5 * (lo + hi);
-			if(std::fabs(nx - gd) <= 1e-15 * gd) { gd = nx; break; }
-			gd = nx;
+			double m, k;
+			MK(gd, m, k);
+			const double F = std::log(m) + t - ly;
+			if(F == 0) break;
+			if(F > 0) hi = std::min(hi, t); else lo = std::max(lo, t);
+			if(last)
+			{
+				//  the last step in gd itself, not in t: exp(t) would cost
+				//  |t| ulps of gd
+				const double r = (m * gd - y) / (m * gd);
+				gd = gd * (1.0 - r / (1.0 + k));
+				break;
+			}
+			double tn = t - F / (1.0 + k);
+			if(!(tn >= lo && tn <= hi))		// outside the bracket: halve it
+				tn = (std::isfinite(lo) && std::isfinite(hi)) ? 0.5*(lo + hi) : (F > 0 ? t - 1.0 : t + 1.0);
+			const bool small = std::fabs(tn - t) <= 1e-8;
+			t = tn;
+			gd = std::exp(t);
+			if(small) last = true;
 		}
 		return gd;
 	}
-	//  The shear rate as a function of the number type: the converged
-	//  value, then two Newton steps in S (exact first and second
-	//  derivatives by the implicit function)
+	//  The shear rate as a function of the number type: the converged value,
+	//  then as many Newton steps in S as S has orders of derivatives (one
+	//  step from the converged value gives the first derivatives exactly by
+	//  the implicit function, a second the second derivatives); none for a
+	//  plain double.
+	template<class S> struct Order { enum { value = 0 }; };
+	template<class V, int N> struct Order<Dual<V, N> > { enum { value = 1 + Order<V>::value }; };
+	//  Carreau: the fluidity 1/m at the shear rate of the Newtonian rate y.
+	//  With first derivatives (Dual<double, N>) they come from the implicit
+	//  function: dgd/dy = 1/(m (1 + k)), d(1/m)/dgd = -k/(m gd), k the
+	//  logarithmic slope of m, at the converged gd (one pow); otherwise
+	//  through ShearRate.
+	template<class S>
+	S CarreauG(const S &y) const
+	{
+		const S gd = ShearRate(y);
+		return 1.0 / M(gd);
+	}
+	template<int N>
+	Dual<double, N> CarreauG(const Dual<double, N> &y) const
+	{
+		const double gd = Solve(y.v);
+		Dual<double, N> g;
+		if(!(gd > 0)) { g.v = 1.0 / (_beta + (1.0 - _beta)); return g; }	// at rest: m(0), derivative 0
+		double m, k;
+		MK(gd, m, k);
+		g.v = 1.0 / m;
+		const double c = (-k / (m * gd)) / (m * (1.0 + k));		// d(1/m)/dy
+		for(int i = 0; i < N; ++i) g.d[i] = c * y.d[i];
+		return g;
+	}
 	template<class S>
 	S ShearRate(const S &y) const
 	{
 		using namespace rheo;
 		S gd(Solve(Val(y)));
-		for(int k = 0; k < 2; ++k)
+		for(int k = 0; k < (int)Order<S>::value; ++k)
 			gd = gd - (M(gd) * gd - y) / (M(gd) + dM(gd) * gd);
 		return gd;
 	}

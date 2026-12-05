@@ -35,8 +35,56 @@ into the problem at all.
 Its mobility contains $\hat{\sigma}(C)$ as well as $\hat{\mu}(C)$, so as a film
 dries and its surface tension changes, the rate at which it levels changes too.
 
-The only key is \key{Physics.LaplacePressure.Enable}
-(\cref{sec:ref-physics:laplace}).
+The keys are \key{Physics.LaplacePressure.Enable} and \key{Curvature}
+(\cref{sec:ref-physics:laplace}); the second is the subject of the next
+subsection.
+
+\subsection{The full curvature}
+\label{sec:terms:fullcurv}
+
+$\nabla^2(H+S)$ is the curvature of a surface whose slope is small. Where
+it is not --- a drop at a contact angle of tens of degrees, a film over a
+steep relief --- \key{Curvature}~$=$~\val{"full"} takes the curvature of
+the surface itself,
+%
+\begin{equation}\label{eq:fullcurv}
+  K = \nabla\cdot\frac{\nabla F}{\sqrt{1 + \varepsilon^{2}|\nabla F|^{2}}},
+  \qquad F = H + S,\quad \varepsilon = h_0/L_0
+\end{equation}
+%
+in place of $\nabla^{2}(H+S)$ in \cref{eq:q-cap} (with $\varepsilon\to0$ it
+is that again). It is the variation of the surface energy
+$\sigma\!\int\!\sqrt{1 + \varepsilon^{2}|\nabla F|^{2}}\,\mathrm{d}A/\varepsilon^{2}$,
+so the film still runs down that energy, and a drop at rest is a circular
+cap (a spherical one in 2-D) meeting the substrate at $\thetae$. The
+mobility stays that of the lubrication approximation: the shapes at rest
+are those of the surface energy at any slope, the motion toward them is
+still that of a thin film. The disjoining pressure is calibrated for it:
+the balance at the contact line is $\sigma(1-\cos\thetae) = -\int\Pi$ as it
+stands, so $\Dpn$ takes $1-\cos\thetae$ where the linear curvature takes
+$\thetae^{2}/2$ (\cref{sec:terms:disjoining}).
+
+At a cell $K$ is formed from the four faces,
+$K = (F_{x+} - F_{x-})/\Delta x + (F_{y+} - F_{y-})/\Delta y$, with
+$F = w\,g_n$ and the weight of each face
+$w = 1/\sqrt{1 + \varepsilon^{2}(g_n^{2} + g_t^{2})}$: $g_n$ the difference
+across the face, $g_t$ the derivative along it, the mean of the central
+differences of the two cells. $K$ of a cell is a function of its own
+$3\times3$ block, the same whichever face asks for it, so the flux
+$\propto(K_b - K_a)$ of a face is taken out of one cell exactly as it is
+put into the other. The coefficient matrix holds the five-point operator
+of the weights as they stand, applied to $H$ (and to $S$, on the diagonal
+over $H$), so that its product with $H$ is the term itself; the Jacobian
+adds the derivative of the weights, which reaches the $3\times3$ blocks
+of the two cells: a row then has the 21 points of the $5\times5$ block
+without its corners (5 in 1-D). The Coriolis flux across the gradient
+(\cref{sec:terms:coriolis}) and the factors of a generalized Newtonian
+viscosity (\cref{sec:terms:rheology}) take the same $K$ in their
+potential; with the Coriolis factors in 2-D a row has the whole
+$5\times5$ block. \key{Output.Energy} and \key{WritePotential} follow: the
+energy of a face is $\sigma_f g_n^{2}/\bigl(1 + \sqrt{1 + \varepsilon^{2}(g_n^{2} + g_t^{2})}\bigr)$,
+whose derivative is $-K$ exactly in 1-D and to $O(\Delta x^{2})$ in 2-D.
+The \val{"CZ"} model does not have it.
 
 \section{Disjoining pressure}
 \label{sec:terms:disjoining}

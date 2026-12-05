@@ -522,9 +522,12 @@ $1.5\hstar$, in the linear range (the unstable one grows 1.85 times).
 \code{energy\_\bk leveling}, \code{\_slip}, \code{\_box}, \code{\_2d} & \key{Output.Energy} on a 30\,\% sinusoid leveling (periodic; with slip; between \val{"Symmetry"} walls with vertical gravity; 2-D): the balance of the run $|\mathcal F(T)-\mathcal F(0)+\int_0^T\mathcal D\,\mathrm dt|$ relative to $\int_0^T\mathcal D\,\mathrm dt$ (the steps' balances summed), and $\mathcal F$ never rising from step to step & order 2.00 in $\Delta t$ ($2\times10^{-4}$ to $5\times10^{-5}$ at \SI{2}{\milli\second} and \SI{1}{\milli\second}, leveling); no rise \\
 \code{energy\_\bk dewetting} & the same on a film $5.5\hstar$ thick, spinodally unstable, ruptured onto its precursor at about \SI{10}{\second} and gathered into a drop by \SI{40}{\second}, 128 cells, $\Delta t$ = 0.125 and \SI{0.0625}{\second} & order 1.97 in $\Delta t$; no rise \\
 \code{energy\_\bk saturate\_mono} & capillary and disjoining pressure on the film of \code{spinodal\_1d\_unstable}, a 30\,\% sinusoid grown into a steady film over \SI{40}{\second}: $\mathcal F$ never rises and $\mathcal D \ge 0$ (with the mean face mobility the disjoining pressure once took, $\mathcal D$ went negative, $5.9\times10^{-5}$ of its largest value) & 0 \\
+\code{energy\_\bk full}, \code{\_full2d\_mono} & the same with the full curvature (\key{Physics.LaplacePressure.Curvature}~$=$~\val{"full"}) on a film of $60 \pm 40$~\si{\micro\metre} over \SI{0.25}{\milli\metre}, slopes up to 1, periodic, $\Delta t$ = 1 and \SI{0.5}{\milli\second}; in 2-D, where the energy of a face takes the derivative along it and is the variation of $K$ only to $O(\Delta x^2)$, no rise & order 2.00 in $\Delta t$; no rise \\
+\code{curv\_drop\_1d} & the full curvature: a ridge on a precursor of \SI{1}{\micro\metre} at $\thetae = \ang{60}$ relaxed from an elliptic bump to rest (400 cells over \SI{0.2}{\milli\metre}), against the exact equilibrium of its area with the disjoining pressure (the first integral $\sigma/\sqrt{1+F'^2} = \sigma - \lambda(F - F_f) + B\int_{F_f}^{F}\Pi$, a circular cap above the precursor): apex, half-width at half height, steepest slope; the linear curvature's drop of that area would be 19\,\% less steep & $2.3\times10^{-4}$, $2.2\times10^{-4}$, $4\times10^{-6}$ \\
 \code{eq\_slip} & the equilibrium droplet of \cref{sec:verification:disjoining} ($N_x = 2000$) advanced \SI{0.01}{\second} with slip of \SI{1}{\micro\metre}, five times the precursor film: $\max|\Delta h|/\max h$ & $9.5\times10^{-6}$ ($6.5\times10^{-6}$ without slip) \\
 \code{gravity\_1d} & decay rate with vertical gravity, 32 cells & $6\times10^{-3}$ \\
 \code{potential\_1d} & \key{WritePotential}: the \code{PHI} column of the initial field (a sinusoid under capillary and disjoining pressure and vertical gravity) against $\sigma\nabla^2 h + \Pi(h) - \rho g h$ & $1.5\times10^{-15}$ \\
+\code{potential\_full\_1d} & the same with the full curvature on a film of $60 \pm 40$~\si{\micro\metre}: the face weights $1/\sqrt{1 + h'^2}$ in the difference, $B$ from $1 - \cos\thetae$ & $2.3\times10^{-14}$ \\
 \code{leveling\_logout\_\bk times} & \file{leveling\_1d\_logout}: 141 field outputs from $10^{-7}$ to \SI{1}{\second}, 20 a decade, \key{ExactTimes}: $|t - t_i|/t_i$ & $0$ \\
 \code{leveling\_logout} & the same: the decay rate at each output, 64 cells & $1.6\times10^{-3}$, as at a fixed step \\
 \code{spinodal\_1d\_\bk unstable} & disjoining pressure ($\thetae = \ang{10}$, $(n,m) = (3,2)$) on a film $h_0 = 2\hstar$, a sinusoid \SI{1}{\milli\metre} long: growth rate against \cref{eq:spinodal}, 16 and 32 cells & order 2.00 in $\Delta x$ ($2.3\times10^{-3}$ at 32) \\
@@ -837,6 +840,10 @@ from the solver's own code.
 \val{"WM"}, 1-D, all, arm, schedule, Ellis & $1.2\times10^{-3} \to 3.2\times10^{-4}$ (64, 128): 1.85 ($h$ 1.85, $c$ 1.89) & $8.2\times10^{-4} \to 1.9\times10^{-4}$ (1, \SI{0.5}{\milli\second}): 2.08 \\
 \val{"WM"}, 2-D, all, Ellis$^{*}$ & $1.1\times10^{-2} \to 2.9\times10^{-3}$ (24, 48): 1.92 ($h$ 1.99, $c$ 1.92) & $4.9\times10^{-3} \to 1.2\times10^{-3}$ (2, \SI{1}{\milli\second}): 2.10 \\
 \val{"WM"}, 2-D, all, arm, schedule, Carreau$^{*}$ & $8.6\times10^{-3} \to 2.1\times10^{-3}$ (24, 48): 2.06 ($h$ 2.15, $c$ 2.06) & $3.7\times10^{-3} \to 8.8\times10^{-4}$ (2, \SI{1}{\milli\second}): 2.07 \\
+\val{"WM"}, 1-D, full curvature & $3.1\times10^{-2} \to 7.8\times10^{-3}$ (64, 128): 2.00 ($h$ 1.99, $c$ 2.00) & $2.0\times10^{-2} \to 4.6\times10^{-3}$ (1, \SI{0.5}{\milli\second}): 2.12 \\
+\val{"WM"}, 2-D, full curvature & $1.8\times10^{-1} \to 4.3\times10^{-2}$ (24, 48): 2.05 ($h$ 1.98, $c$ 2.05) & $7.2\times10^{-2} \to 1.6\times10^{-2}$ (2, \SI{1}{\milli\second}): 2.20 \\
+\val{"WM"}, 1-D, full curvature, Ellis & $5.2\times10^{-2} \to 1.3\times10^{-2}$ (64, 128): 1.95 ($h$ 1.95, $c$ 1.95) & $3.3\times10^{-2} \to 7.9\times10^{-3}$ (1, \SI{0.5}{\milli\second}): 2.09 \\
+\val{"WM"}, 2-D, full curvature, Coriolis & $2.8\times10^{-2} \to 7.5\times10^{-3}$ (32, 64): 1.93 ($h$ 1.81, $c$ 1.93) & $2.1\times10^{-3} \to 5.0\times10^{-4}$ (0.5, \SI{0.25}{\milli\second}): 2.07 \\
 \end{yzntable}
 \noindent$^{*}$\,With a tenth of the diffusivity and half the relief of the 1-D case (see below).
 The rows marked ``slip'' are \code{wm\_slip\_1d} and \code{wm\_all\_slip\_1d}: the
@@ -889,6 +896,24 @@ as symbols, which the solver's own \file{Rheology.h} supplies at the point
 (its integrals are checked against references apart, in
 \file{test\_positivity\_mobility.cpp}). With the factors left out of the
 solver, the 1-D Ellis case misses by 3.3 times the amplitude.
+The rows marked ``full curvature'' are \code{wm\_curv\_1d}, \code{wm\_curv\_2d},
+\code{wm\_curv\_ellis\_1d} and \code{wm\_curv\_cor\_2d}, with
+\key{Physics.LaplacePressure.Curvature}~$=$~\val{"full"} on a film where it
+matters: $60 \pm 40$~\si{\micro\metre} over the wavelength of
+\SI{0.25}{\milli\metre} and a relief of \SI{10}{\micro\metre}, slopes up to 1,
+the face weights of \cref{eq:fullcurv} down to 0.5, with a viscosity of
+\SI{10}{\pascal\second} that puts the capillary rate at the film's own, the
+gravities, the Marangoni flux and the transport of $c$; Ellis with
+$\tau_{1/2} = \SI{3}{\kilo\pascal}$ against wall stresses of up to
+\SI{5}{\kilo\pascal}; the Coriolis case with the schedule of the ``Coriolis''
+rows, a film an Ekman depth thick (\SI{1}{\milli\pascal\second}) and the
+surface tension scaled to it. \file{tools/mms\_generate.py} writes the
+curvature of \cref{eq:fullcurv} in place of the Laplacian for each of the
+sources. With the linear curvature left in the source, in the Coriolis flux
+across the gradient or in the factors of the Ellis viscosity, the solver
+diverges or the order falls to $-0.06$ and 0.15. In the Coriolis case $h$
+comes toward 2 from below (1.78, 1.81 and 1.85 on 24, 32, 48 to twice
+those cells).
 
 The well-mixed orders above two in $\Delta x$ are the pre-asymptotic mixture
 of a second-order capillary term and a third-order upwinded in-plane gravity,
@@ -1122,7 +1147,7 @@ periodic patterned substrate, so that the spin-off counted goes on as well;
 three (\code{wm1d\_sched}, \code{wm2d\_sched}, \code{cz1d\_sched}) follow a
 rotation schedule and are restarted in the middle of its ramps, and two
 (\code{wm1d\_cor}, \code{wm2d\_cor}) do so with the Coriolis factors, and two
-(\code{wm1d\_ellis}, \code{wm2d\_carreau}) with a generalized Newtonian viscosity. Every field file, every row of
+(\code{wm1d\_ellis}, \code{wm2d\_carreau}) with a generalized Newtonian viscosity, and two (\code{wm1d\_curv}, \code{wm2d\_curv}) with the full curvature. Every field file, every row of
 \file{History.dat}, \file{CalcInfo.dat} and the probes, and the step counts
 summed over the parts must be identical, bit for bit. Without the state file
 (\cref{sec:ref-numerics:restart}) two fixed-step cases must keep the output

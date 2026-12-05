@@ -249,6 +249,28 @@ def plan():
          "Fluid.Rheology.PowerIndex must be a positive finite number"),
         ("rheology_infinite", lv + rheo('Model = "Carreau"\nInfiniteViscosity = 1.0'), False,
          "Fluid.Rheology.InfiniteViscosity = 1: must be below Fluid.Viscosity.BaseValue"),
+        #  Physics.LaplacePressure.Curvature: "full" runs in 1-D and 2-D
+        #  (with the disjoining pressure, the Coriolis factors and a
+        #  generalized Newtonian viscosity too); CZ is refused, so is any
+        #  other value; with the capillary pressure off it is warned about.
+        ("curvature_full_1d", curv(case_dis(lv), "full"), True,
+         "Program normally terminated"),
+        ("curvature_full_2d", curv(few_steps(case("leveling_2d_reg")), "full"), True,
+         "Program normally terminated"),
+        ("curvature_full_coriolis_2d",
+         curv(arm(spin(mu_const(few_steps(case("leveling_2d_reg")))), "Coriolis = true"), "full"), True,
+         "Program normally terminated"),
+        ("curvature_full_ellis_1d", curv(lv, "full") + rheo('Model = "Ellis"\nHalfStress = 50.0\nAlpha = 2.5'), True,
+         "Program normally terminated"),
+        ("curvature_linear", curv(lv, "linear"), True,
+         "Program normally terminated"),
+        ("curvature_cz", curv(cz, "full"), False,
+         "Physics.LaplacePressure.Curvature = \"full\": is not implemented for Physics.ConcField.Model = \"CZ\""),
+        ("curvature_value", curv(lv, "cubic"), False,
+         "Physics.LaplacePressure.Curvature must be one of"),
+        ("curvature_no_capillary", sub(curv(lv, "full"), r"^(\[Physics\.LaplacePressure\]\n)Enable = true$",
+                                       r"\g<1>Enable = false"), True,
+         "with the capillary pressure off: the curvature is not used"),
         #  The nozzle's liquid at its own concentration (ConcType =
         #  "supplied") takes Conc as a mass fraction: outside [0, 1] it is
         #  refused; with the default "local" Conc is not used, and runs.
@@ -546,6 +568,16 @@ def spin(s):
 def zero_rate(s):
     """The case with Physics.Centrifugal.RotationRate = 0."""
     return sub(s, r"^(\[Physics\.Centrifugal\]\n(?:[^\[\n].*\n)*?)RotationRate = [^\n]*$", r"\g<1>RotationRate = 0.0")
+
+
+def curv(s, value):
+    """The case with Physics.LaplacePressure.Curvature = value."""
+    return sub(s, r"^(\[Physics\.LaplacePressure\]\nEnable = [a-z]+)$", r'\g<1>\nCurvature = "%s"' % value)
+
+
+def case_dis(s):
+    """The case with the disjoining pressure on (60 deg, the precursor of the case)."""
+    return s + "\n[Physics.DisjoiningPressure]\nEnable = true\nContactAngle = 60.0\nExponentN = 3.0\nExponentM = 2.0\n"
 
 
 def rheo(keys):

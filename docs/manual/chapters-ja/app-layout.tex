@@ -48,7 +48,7 @@ CoriolisCrossKernel.h       CoriolisParallelKernel.h
 RheologyKernel.h            RheoFaceTable.h
 \end{plain}
 
-各カーネルはトレイトクラスを引数とするテンプレートであり、一つの実装で両方の次元に対応する。
+各カーネルはトレイトクラスを引数とするテンプレートであり、一つの実装で両方の次元に対応する。\file{model/\bk Curvature.h}は、毛管圧・Coriolis・レオロジーの各カーネルと出力のために、セルの完全な曲率（\cref{sec:terms:fullcurv}）を作る。
 
 項を追加するには、カーネルを一つ書いて\code{RegisterPhysics()}に登録すれば十分である。手順は分離圧を例として\Cref{sec:extending:term}に順を追って示す。
 

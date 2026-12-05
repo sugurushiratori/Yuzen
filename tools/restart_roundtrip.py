@@ -424,6 +424,13 @@ CHAIN = {
         "Grid": {"Nx": 16, "Ny": 16},
         "Fluid.Rheology": {"Model": '"Carreau"', "TimeConstant": "1e-2", "PowerIndex": "0.5"}},
         "0.03", "0.01", "0.005", [13, 11]),
+    #  the full curvature of the free surface
+    "wm1d_curv": chain_case("allphys_1d_reg", {
+        "Grid": {"Nx": 60}, "Physics.LaplacePressure": {"Curvature": '"full"'}},
+        "0.03", "0.01", "0.002", [97, 89]),
+    "wm2d_curv": chain_case("allphys_2d_reg", {
+        "Grid": {"Nx": 16, "Ny": 16}, "Physics.LaplacePressure": {"Curvature": '"full"'}},
+        "0.03", "0.01", "0.005", [13, 11]),
     "cz1d_sched": chain_case("concz_1d_reg", {"Physics.Centrifugal": {"Enable": "true", "RotationRate": "0.0"}},
         "0.03", "0.01", "0.002", [23, 41],
         append="\n\n[Physics.Centrifugal.Schedule]\nTimes = [0.0, 0.013, 0.02]\nRates = [10.0, 300.0, 120.0]\n"),

@@ -31,7 +31,9 @@ MmsConcResidualArm[Slip]: r - axis -> (r0x, r0y) and the spin-off sink
 2 rho Om^2 h^3/(3 mu) added to h_t + div Q; with the Coriolis factors,
 MmsHeightResidual[Arm]Cor and MmsConcResidual[Arm]Cor, see build_cor();
 with a generalized Newtonian viscosity, MmsHeightResidual[Arm]Rheo and
-MmsConcResidual[Arm]Rheo, see build_rheo())
+MmsConcResidual[Arm]Rheo, see build_rheo(); with the full curvature of
+the free surface, div(grad f / sqrt(1 + |grad f|^2)) for lap f, the same
+names with Full appended, see curvature())
     c_t + conv (Q/h) . grad c - diff (1/h) div(D h grad c) = S_c + E c / h
 
     sigma = sig0 + ms sigma_c (c - c0s),   mu = mu0 exp(mue (c - c0m)),
@@ -68,7 +70,18 @@ PARAMS = ("M A w kx ky CM CA cw ckx cky cph CB bw bkx bky SB SA skx sky "
           "P hs pn pm cap ms conv diff lam r0x r0y dOm").split()
 
 
-def build(slip=False, frozen=False):
+def curvature(f, x, y, full):
+    """The curvature of the surface z = f(x, y): lap f, or with full the
+    curvature of the surface itself, div(grad f / sqrt(1 + |grad f|^2))
+    (Physics.LaplacePressure.Curvature = "full"; dimensional, so no eps)."""
+    if not full:
+        return sp.diff(f, x, 2) + sp.diff(f, y, 2)
+    fx, fy = sp.diff(f, x), sp.diff(f, y)
+    w = 1 / sp.sqrt(1 + fx ** 2 + fy ** 2)
+    return sp.diff(fx * w, x) + sp.diff(fy * w, y)
+
+
+def build(slip=False, frozen=False, full=False):
     """The well-mixed model; slip: with the Navier slip length lam [m] at
     the substrate (mobility h^3/3 + lam h^2, shear mobility h^2/2 + lam h).
     The no-slip expressions are generated without lam, so that they stay
@@ -92,7 +105,7 @@ def build(slip=False, frozen=False):
     Pi = (p["hs"] / h) ** p["pn"] - (p["hs"] / h) ** p["pm"]
 
     f = h + s
-    lap = sp.diff(f, x, 2) + sp.diff(f, y, 2)
+    lap = curvature(f, x, y, full)
     mob = (h ** 3 / 3 + p["lam"] * h ** 2) / mu if slip else h ** 3 / (3 * mu)
     armx = p["r0x"] if frozen else (x - p["ax"])
     army = p["r0y"] if frozen else (y - p["ay"])
@@ -123,7 +136,7 @@ def build(slip=False, frozen=False):
 
 
 
-def build_cor(frozen=False, explicit=None):
+def build_cor(frozen=False, explicit=None, full=False):
     """The well-mixed model with the Coriolis factors (Physics.Centrifugal.
     Coriolis; CoriolisProfile.h, Mobility.h). The flux is
 
@@ -155,7 +168,7 @@ def build_cor(frozen=False, explicit=None):
     F = {n: sp.Function(n) for n in ("Mr", "Mi", "Sr", "Si")}
 
     f = h + s
-    lap = sp.diff(f, x, 2) + sp.diff(f, y, 2)
+    lap = curvature(f, x, y, full)
     armx = p["r0x"] if frozen else (x - p["ax"])
     army = p["r0y"] if frozen else (y - p["ay"])
     bx = (p["cap"] * sig * sp.diff(lap, x) - p["rho"] * p["g"] * sp.diff(f, x)
@@ -199,7 +212,7 @@ def build_cor(frozen=False, explicit=None):
     return x, y, t, at_point(Sh), at_point(Sc)
 
 
-def build_rheo(frozen=False):
+def build_rheo(frozen=False, full=False):
     """The well-mixed model with a generalized Newtonian viscosity
     ([Fluid.Rheology]; Rheology.h). With the stress across the film
     tau = T + G zeta, G the bracket b of build() and T = ms sigc grad c, the
@@ -229,7 +242,7 @@ def build_rheo(frozen=False):
     D = p["D0"] * sp.exp(p["De"] * (c - p["c0D"]))
     Pi = (p["hs"] / h) ** p["pn"] - (p["hs"] / h) ** p["pm"]
     f = h + s
-    lap = sp.diff(f, x, 2) + sp.diff(f, y, 2)
+    lap = curvature(f, x, y, full)
     armx = p["r0x"] if frozen else (x - p["ax"])
     army = p["r0y"] if frozen else (y - p["ay"])
     Gx = (p["cap"] * sig * sp.diff(lap, x) - p["rho"] * p["g"] * sp.diff(f, x)
@@ -399,6 +412,22 @@ def text():
              ccode("MmsRheoGxArm", GTF[0]), ccode("MmsRheoGyArm", GTF[1]),
              ccode("MmsHeightResidualRheo", ShR, rs), ccode("MmsConcResidualRheo", ScR, rs),
              ccode("MmsHeightResidualArmRheo", ShRF, rs), ccode("MmsConcResidualArmRheo", ScRF, rs)]
+    #  The same with the full curvature (Physics.LaplacePressure.Curvature)
+    for slip in (False, True):
+        for frozen in (False, True):
+            _, _, _, a, b = build(slip=slip, frozen=frozen, full=True)
+            tag = ("Arm" if frozen else "") + ("Slip" if slip else "") + "Full"
+            parts += [ccode("MmsHeightResidual" + tag, a), ccode("MmsConcResidual" + tag, b)]
+    for frozen in (False, True):
+        _, _, _, a, b = build_cor(frozen=frozen, full=True)
+        tag = ("Arm" if frozen else "") + "CorFull"
+        parts += [ccode("MmsHeightResidual" + tag, a, cs), ccode("MmsConcResidual" + tag, b, cs)]
+    for frozen in (False, True):
+        _, _, _, a, b, g = build_rheo(frozen=frozen, full=True)
+        arm = "Arm" if frozen else ""
+        parts += [ccode("MmsRheoGx" + arm + "Full", g[0]), ccode("MmsRheoGy" + arm + "Full", g[1]),
+                  ccode("MmsHeightResidual" + arm + "RheoFull", a, rs),
+                  ccode("MmsConcResidual" + arm + "RheoFull", b, rs)]
     return head + "\n" + "\n\n".join(parts) + "\n"
 
 

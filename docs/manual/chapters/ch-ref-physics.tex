@@ -67,6 +67,7 @@ surface $h+s$, not on the film thickness, which is how the substrate shape
 enters. See \cref{sec:terms:laplace}.
 
 \begin{keytable}{Keys of \key{Physics.LaplacePressure}\label{tab:physics-laplace-keys}}\key{Enable} & bool & \val{true} & Switch on the capillary (Laplace) pressure term of the height equation. \\
+\key{Curvature} & string & \val{"linear"} & \val{"linear"} = the curvature of the lubrication approximation, $\nabla^2(h+s)$; \val{"full"} = the curvature of the surface itself, $\nabla\cdot\bigl(\nabla f/\sqrt{1+|\nabla f|^2}\bigr)$, $f=h+s$, for slopes that are not small (\cref{sec:terms:fullcurv}). With \val{"full"} the disjoining pressure is calibrated with $1-\cos\thetae$ in place of $\thetae^2/2$. Well-mixed models only. \\
 \end{keytable}
 
 \section{\key{Physics.SolutoCapillarity}}
@@ -105,7 +106,7 @@ width of the transition region. Because $\Pihat \sim H^{-n}$, this is by a wide
 margin the stiffest term in the model. See \cref{sec:terms:disjoining}.
 
 \begin{keytable}{Keys of \key{Physics.DisjoiningPressure}\label{tab:physics-disjoining-keys}}\key{Enable} & bool & \val{false} & Switch on the disjoining pressure, i.e.\ partial wetting with a finite contact angle. Requires \key{Initial.SurfaceShape.PrecursorRatio} $>0$. \\
-\key{ContactAngle} & double & \val{0} & Equilibrium contact angle $\thetae$ in \textbf{degrees}, range $[0:90]$, checked only when \key{Enable} is true. \val{0} gives zero disjoining pressure. \\
+\key{ContactAngle} & double & \val{0} & Equilibrium contact angle $\thetae$ in \textbf{degrees}, range $[0:90]$, checked only when \key{Enable} is true. \val{0} gives zero disjoining pressure. With \key{Physics.LaplacePressure.Curvature}~$=$~\val{"full"} it is the angle the surface makes with the substrate, $\tan\thetae$ the slope; with the linear curvature the slope is $\thetae$ itself. \\
 \key{ExponentN} & double & \val{3} & Exponent $n$ of the repulsive branch, non-dimensional. Must satisfy $n>m>1$, checked only when \key{Enable} is true. \\
 \key{ExponentM} & double & \val{2} & Exponent $m$ of the attractive branch, non-dimensional, subject to the same constraint. \\
 \end{keytable}

@@ -705,6 +705,8 @@ wavelength (0.25 mm) long. Selected results (the manual lists every check):
 | `spin_cor_1d`, `spin_cor_sched_1d` | the Coriolis factors, a frozen-arm water film of 1.6 Ekman depths: the sink with $`\mathrm{Re}\,\varphi`$, and under a schedule reversed through rest the Euler force turned by $`\mathrm{Im}\,\varphi`$, against the ODE; the reference without the factors misses by 0.61 and 7.5 | order 2.00 and 2.04 in Δt |
 | `spin_cor_radial_*` | the Coriolis factors, a steady film fed over r < 1 mm from the axis, no capillary pressure: $`r q = S\min(r,R)^2/2`$; without the factors the reference misses by 0.23 | 1.6e-15 under the nozzle; order 1.02 in Δx beyond |
 | `spin_rheo_*` | a generalized Newtonian viscosity (Ellis, Carreau), the uniform film on the frozen arm against $`q/r_0 + \rho\omega^2\,dq/dG`$ integrated by the script, with and without the schedule, 1-D and 2-D; the Newtonian thinning misses by 2.05 | order 2.00–2.01 in Δt |
+| `curv_drop_1d` | the full curvature, a ridge at 60° on a 1 µm precursor relaxed to rest against the exact equilibrium of its area with the disjoining pressure: apex, half-width, steepest slope (the linear curvature's drop of that area would be 19 % less steep) | 2.3e-4, 2.2e-4, 4e-6 |
+| `energy_full`, `energy_full2d_mono` | `Output.Energy` with the full curvature on a film with slopes up to 1 | order 2.00 in Δt; F never rises |
 | `spin_cor_radial_2d_*` | the same in 2-D on the square about the axis (the film also flows round it), 40 × 40 cells | 1.1e-15 under the nozzle; 9.0e-3 beyond |
 | `evap_wm`, `evap_cz` | drying flat film against the ODE | order 2.00 and 2.16 in Δt |
 | `slab_cz` | `CZ` profile against the slab series, Nz = 20 | 3e-4 (second order in Nz) |
@@ -769,6 +771,7 @@ current); the evaporation is written out by hand.
 | `WM`, 2-D, Coriolis factors under a schedule / arm frozen | 2.11 / 1.88 | 2.09 / 1.97 |
 | `WM`, 1-D, every term, Ellis / Carreau / Ellis arm frozen with schedule | 1.89 / 1.88 / 1.85 | 2.07 / 2.07 / 2.08 |
 | `WM`, 2-D, every term, Ellis / Carreau arm frozen with schedule | 1.92 / 2.06 | 2.10 / 2.07 |
+| `WM`, 1-D / 2-D / 1-D Ellis / 2-D Coriolis, full curvature on a steep film | 2.00 / 2.05 / 1.95 / 1.93 | 2.12 / 2.20 / 2.09 / 2.07 |
 
 "Every term" means capillary pressure, both gravities and the centrifugal term
 about an off-center axis over a 2 µm relief, and in the well-mixed model also

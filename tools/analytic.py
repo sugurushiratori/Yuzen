@@ -15,6 +15,14 @@ should fall at a known rate, it is the rate that is checked, from two runs:
     leveling_2d    the same in plan view, cos(kx x) cos(ky y)
     leveling_dt    the same rate, second order in dt (Crank-Nicolson)
     leveling_cz    ConcZ gives the rate well-mixed gives
+    curv_drop_1d   the full curvature (Physics.LaplacePressure.Curvature =
+                    "full"): a ridge at 60 deg comes to rest as the exact
+                    equilibrium of its area with the disjoining pressure
+                    (a circular cap above the precursor): apex, half-width
+                    and steepest slope; _linear how far the drop of the
+                    linear curvature would be
+    energy_full    Output.Energy with the full curvature on a steep film
+    potential_full_1d  potential_1d with the full curvature
     eq_slip        the equilibrium droplet of validation.md section 5.3 with
                     Navier slip of 1 um (5 times the precursor film): it
                     stays where it is (slip changes the dynamics only)
@@ -428,8 +436,11 @@ def energy_src(kind, nx, dt, steps):
     saturate   the same on a film 2 h* thick (the unstable one of
                spinodal_1d), which does not rupture: the sinusoid grows
                into a steady film, where the dissipation goes to zero
-    2d         capillary pressure and vertical gravity in 2-D, periodic"""
-    twoD = kind == "2d"
+    2d         capillary pressure and vertical gravity in 2-D, periodic
+    full       the full curvature (Physics.LaplacePressure.Curvature) on a
+               film of 60 +- 40 um over 0.25 mm, periodic: slopes up to 1
+    full2d     the same in 2-D"""
+    twoD = kind in ("2d", "full2d")
     L = SPIN_L if kind in ("dewetting", "saturate") else 0.25e-3
     s = quiet(case("leveling_2d_reg" if twoD else "leveling_1d_reg"), twoD=twoD, periodic=(kind != "box"))
     if kind in ("dewetting", "saturate"):
@@ -442,7 +453,14 @@ def energy_src(kind, nx, dt, steps):
         Ly = 1.5 * L
         s = edit_toml(s, {}, {"Grid": {"Dimension": '"xyh"', "Ny": str(int(round(1.5 * nx))),
                                        "Ymin": repr(-Ly / 2), "Ymax": repr(Ly / 2)}})
-    s = wave_film(s, 0.5, 0.15, L, Ly)
+    if kind in ("full", "full2d"):
+        #  the full curvature on a steep film: 60 +- 40 um over 0.25 mm,
+        #  slopes up to 1
+        s = wave_film(s, 6.0, 4.0, L, Ly)
+        s = edit_toml(s, {}, {"Physics.LaplacePressure": {"Enable": "true", "Curvature": '"full"'},
+                              "Fluid.Viscosity": {"BaseValue": "100.0"}})
+    else:
+        s = wave_film(s, 0.5, 0.15, L, Ly)
     if kind in ("box", "2d"):
         s = edit_toml(s, {}, {"Physics.VerticalGravity": {"Enable": "true", "Acceleration": "5000.0"}})
     if kind == "slip":
@@ -500,6 +518,174 @@ def _energy_order(kind, nx, dt, steps):
     return a, b, order(a[1], b[1])
 
 
+#--------------------------------------------------------------------------
+#  The full curvature (Physics.LaplacePressure.Curvature = "full"): the
+#  equilibrium drop at a large contact angle. With the disjoining pressure
+#  B Pi(F), Pi = (h*/F)^3 - (h*/F)^2, the equilibrium sigma kappa + B Pi = lam
+#  has the first integral
+#      Q(F) = [lam (F - Ff) - B int_Ff^F Pi ds] / sigma,   lam = B Pi(Ff),
+#  F'^2 = 1/(1 - Q)^2 - 1 with the full curvature (Q = 1 - cos of the slope
+#  angle) and 2 Q with the linear one; Q(Fmax) = 0 at the apex fixes Ff. The
+#  calibration of B: sigma (1 - cos theta) = B h*/2 (full), sigma theta^2/2
+#  (linear), so that far above the precursor Q -> 1 - cos theta (theta^2/2):
+#  a circular cap meeting the substrate at theta, or a parabola of slope
+#  theta. The drop of a given volume is found from x(F) = int_F^Fmax dF/F'.
+#--------------------------------------------------------------------------
+CURV_HS, CURV_H0, CURV_L = 1.0e-6, 30.0e-6, 0.2e-3
+
+
+def _curv_w(F, hs):
+    """int_hs^F Pi ds for n = 3, m = 2."""
+    return hs ** 3 * (F ** -2 - hs ** -2) / -2.0 - hs ** 2 * (F ** -1 - hs ** -1) / -1.0
+
+
+def _curv_ff(Fmax, hs):
+    """The precursor film Ff of the drop of apex Fmax (Q(Fmax) = 0)."""
+    Pi = lambda F: (hs / F) ** 3 - (hs / F) ** 2
+    g = lambda Ff: Pi(Ff) * (Fmax - Ff) - (_curv_w(Fmax, hs) - _curv_w(Ff, hs))
+    lo, hi = hs * (1 + 1e-12), hs * 1.5
+    for _ in range(200):
+        mid = 0.5 * (lo + hi)
+        if g(lo) * g(mid) <= 0:
+            hi = mid
+        else:
+            lo = mid
+    return 0.5 * (lo + hi)
+
+
+def curv_drop_1d(Fmax, theta, full, hs=CURV_HS, N=20000, want_slope=False):
+    """The equilibrium ridge of apex Fmax [m]: (Ff, excess area [m^2], the
+    half-width at half the height above Ff [m][, the steepest slope])."""
+    th = math.radians(theta)
+    Bs = 2.0 * (1.0 - math.cos(th)) / hs if full else th * th / hs    # B / sigma
+    Ff = _curv_ff(Fmax, hs)
+    lam = Bs * ((hs / Ff) ** 3 - (hs / Ff) ** 2)
+
+    def slope2(F):
+        Q = lam * (F - Ff) - Bs * (_curv_w(F, hs) - _curv_w(Ff, hs))
+        return (1.0 / (1.0 - Q) ** 2 - 1.0) if full else 2.0 * Q
+    #  F = Fmax - u^2, u = U sin(pi s / 2): dx/du = 2u / F', finite at the
+    #  apex, logarithmic at the foot (cut at 1e-7 of U)
+    U = math.sqrt(Fmax - Ff)
+    xs, Fs = [0.0], [Fmax]
+    x, prev = 0.0, None
+    for k in range(1, N + 1):
+        sk = (k / N) * (1.0 - 1e-7)
+        u = U * math.sin(0.5 * math.pi * sk)
+        du = U * 0.5 * math.pi * math.cos(0.5 * math.pi * sk) / N * (1.0 - 1e-7)
+        F = Fmax - u * u
+        S = slope2(F)
+        g = 2.0 * u / math.sqrt(S) if S > 0 else 0.0
+        if prev is None:
+            #  at the apex 2u/F' tends to its limit: take the first point's
+            prev = g
+        x += 0.5 * (prev + g) * du
+        prev = g
+        xs.append(x)
+        Fs.append(F)
+    #  the steepest slope of the profile (the contact angle the drop shows)
+    smax = max(math.sqrt(max(slope2(F), 0.0)) for F in Fs[1:])
+    area = 0.0
+    for k in range(1, len(xs)):
+        area += 0.5 * (xs[k] + xs[k - 1]) * (Fs[k - 1] - Fs[k])
+    half = Ff + 0.5 * (Fmax - Ff)
+    for k in range(1, len(xs)):
+        if Fs[k] <= half:
+            t = (Fs[k - 1] - half) / (Fs[k - 1] - Fs[k])
+            hw = xs[k - 1] + t * (xs[k] - xs[k - 1])
+            break
+    if want_slope:
+        return Ff, 2.0 * area, hw, smax
+    return Ff, 2.0 * area, hw
+
+
+def curv_drop_of_volume(V, L, theta, full, hs=CURV_HS):
+    """The ridge of total area V over a domain of length L: (Fmax, Ff,
+    half-width, steepest slope)."""
+    lo, hi = 2.0 * hs, V / L * 50.0
+    for _ in range(80):
+        mid = 0.5 * (lo + hi)
+        Ff, a, _ = curv_drop_1d(mid, theta, full, hs, N=4000)
+        if Ff * L + a > V:
+            hi = mid
+        else:
+            lo = mid
+    Fmax = 0.5 * (lo + hi)
+    Ff, a, hw, smax = curv_drop_1d(Fmax, theta, full, hs, want_slope=True)
+    return Fmax, Ff, hw, smax
+
+
+def curv_drop_src(nx, theta, full, twoD=False, T=0.5):
+    """A drop on its precursor (1 um, ContactAngle theta) relaxing to rest
+    from an elliptic bump, capillary and disjoining pressure only, between
+    Symmetry walls; 2-D: a quarter drop on [0, L/2]^2 about the corner."""
+    s = quiet(case("leveling_2d_reg" if twoD else "leveling_1d_reg"), twoD=twoD, periodic=False)
+    for sec in ("Initial.SurfaceShape.PeriodicWave", "Initial.SurfaceShape.EllipseBump", "Substrate.EllipseBump"):
+        s = drop_section(s, sec)
+    s = edit_toml(s, {}, {
+        "Initial.SurfaceShape": {"TotalHeight": repr(CURV_H0), "PrecursorRatio": repr(CURV_HS / CURV_H0)},
+        "Substrate": {"TotalHeight": "0.0"},
+        "Physics.LaplacePressure": {"Enable": "true", "Curvature": '"full"' if full else '"linear"'},
+        "Physics.DisjoiningPressure": {"Enable": "true", "ContactAngle": repr(theta),
+                                       "ExponentN": "3.0", "ExponentM": "2.0"},
+        "Numerics": {"EndTime": repr(T), "InitialDt": "1e-7"},
+        "Output.FieldData": {"TimeInterval": repr(T), "VTKFile": "false"},
+        "Output.GeneralHistory": {"TimeInterval": repr(T / 10)},
+        "Output.CalcInfo": {"TimeInterval": repr(T / 10)},
+        "Output.ProbeList": {"TimeInterval": repr(T / 10)}})
+    if twoD:
+        s = edit_toml(s, {}, {"Grid": {"Nx": str(nx), "Ny": str(nx), "Xmin": "0.0", "Xmax": repr(CURV_L / 2),
+                                       "Ymin": "0.0", "Ymax": repr(CURV_L / 2)}})
+        s = add_section(s, "Initial.SurfaceShape.EllipseBump", {
+            "Order": "2", "CreateType": '"stack"', "Base": "0.0", "Height": "0.8",
+            "Center": arr(0.0, 0.0), "Width": arr(0.12e-3, 0.12e-3), "SlopeWidth": "30e-6"}, "Initial.SurfaceShape")
+    else:
+        s = edit_toml(s, {}, {"Grid": {"Nx": str(nx), "Xmin": repr(-CURV_L / 2), "Xmax": repr(CURV_L / 2)}})
+        s = add_section(s, "Initial.SurfaceShape.EllipseBump", {
+            "Order": "2", "CreateType": '"stack"', "Base": "0.0", "Height": "0.8",
+            "Center": arr(0.0, 0.0), "Width": arr(0.12e-3, 1.0), "SlopeWidth": "30e-6"}, "Initial.SurfaceShape")
+    return s
+
+
+_CURV = {}
+
+
+def check_curv_drop_1d(workdir, exe, nx=400, theta=60.0, full=True):
+    """check_curv_drop_1d_run, made once for each set of arguments."""
+    key = (workdir, exe, nx, theta, full)
+    if key not in _CURV:
+        _CURV[key] = check_curv_drop_1d_run(workdir, exe, nx, theta, full)
+    return _CURV[key]
+
+
+def check_curv_drop_1d_run(workdir, exe, nx=400, theta=60.0, full=True):
+    """The ridge at rest against curv_drop_1d of the same area: (|Hmax -
+    Fmax| / Fmax, |half-width - hw| / hw, the steepest slope of the cells
+    against that of the profile, and how far the other model's drop of that
+    area is: its apex and its steepest slope)."""
+    d = os.path.join(workdir, "curv_drop_1d_%s_n%d_t%g" % ("full" if full else "lin", nx, theta))
+    rc, log = run(exe, d, "a", curv_drop_src(nx, theta, full), 3600)
+    if rc != 0:
+        return None, "run failed: " + log[-400:]
+    f = read_field(sorted(glob.glob(os.path.join(d, "a", "field*.dat")))[-1])[0]
+    x = [v * 1e-3 for v in f["xx"]]
+    h = [v * 1e-6 for v in f["HH"]]
+    dx = CURV_L / nx
+    V = sum(h) * dx
+    Fmax, Ff, hw, sm = curv_drop_of_volume(V, CURV_L, theta, full)
+    Fo, _, _, so = curv_drop_of_volume(V, CURV_L, theta, not full)
+    smax = max(abs(h[i + 1] - h[i]) / dx for i in range(len(h) - 1))
+    hmax = max(h)
+    half = Ff + 0.5 * (hmax - Ff)
+    #  the half-width from the right flank, interpolated
+    k = max(i for i in range(len(h)) if h[i] >= half)
+    xr = x[k] + (h[k] - half) / (h[k] - h[k + 1]) * (x[k + 1] - x[k])
+    kl = min(i for i in range(len(h)) if h[i] >= half)
+    xl = x[kl] - (h[kl] - half) / (h[kl] - h[kl - 1]) * (x[kl] - x[kl - 1])
+    return (abs(hmax - Fmax) / Fmax, abs(0.5 * (xr - xl) - hw) / hw, abs(smax - sm) / sm,
+            abs(Fo - Fmax) / Fmax, abs(so - sm) / sm), None
+
+
 def check_leveling_2d(workdir, exe, nx=24, dt=2e-5, steps=100):
     kk4, kk2 = k4(0.25e-3, 0.25e-3 * 1.5)
     rate = SIG * H0 ** 3 * kk4 / (3 * MU)
@@ -553,22 +739,27 @@ def check_spinodal(workdir, exe, p, nx=32, dt=1e-3, steps=4000):
                        extra, rate, L=SPIN_L, precursor=p)
 
 
-def check_potential(workdir, exe, nx=32, p=1.0 / 3.0, g=500.0):
+def check_potential(workdir, exe, nx=32, p=1.0 / 3.0, g=500.0, full=False):
     """Output.FieldData.WritePotential: the PHI column of the initial field
     (a 1 mm sinusoid on a film under capillary and disjoining pressure and
     vertical gravity) against sigma lap(h) + Pi(h) - rho g h at the cell
-    centers, lap the second difference: the relative error over the cells."""
+    centers, lap the second difference: the relative error over the cells.
+    full: the full curvature (Curvature.h) on a sinusoid of 60 +- 40 um over
+    0.25 mm, the face weights 1/sqrt(1 + slope^2) in the difference, and
+    the disjoining pressure calibrated with 1 - cos theta."""
     src = case("leveling_1d_reg")
     s = quiet(src)
+    L = 0.25e-3 if full else SPIN_L
     s = edit_toml(s, {}, {"Initial.SurfaceShape": {"PrecursorRatio": repr(p)},
-                          "Grid": {"Nx": str(nx), "Xmin": repr(-SPIN_L / 2), "Xmax": repr(SPIN_L / 2)},
+                          "Physics.LaplacePressure": {"Enable": "true", "Curvature": '"full"' if full else '"linear"'},
+                          "Grid": {"Nx": str(nx), "Xmin": repr(-L / 2), "Xmax": repr(L / 2)},
                           "Physics.DisjoiningPressure": {"Enable": "true", "ContactAngle": repr(SPIN_THETA),
                                                          "ExponentN": "3.0", "ExponentM": "2.0"},
                           "Physics.VerticalGravity": {"Enable": "true", "Acceleration": repr(g)},
                           "Output.FieldData": {"WritePotential": "true"}})
-    s = wave_film(s, 0.5, 1e-2, SPIN_L)
+    s = wave_film(s, 6.0, 4.0, L) if full else wave_film(s, 0.5, 1e-2, SPIN_L)
     s = fixed_steps(s, 1e-6, 1, 1e-6)
-    d = os.path.join(workdir, "potential_1d")
+    d = os.path.join(workdir, "potential_full_1d" if full else "potential_1d")
     rc, log = run(exe, d, "a", s, 300)
     if rc != 0:
         return None, "run failed: " + log[-400:]
@@ -582,13 +773,18 @@ def check_potential(workdir, exe, nx=32, p=1.0 / 3.0, g=500.0):
     hstar = p * total
     th = SPIN_THETA * math.pi / 180.0
     B = 2.0 * SIG * th * th / (2.0 * hstar)     # (n-1)(m-1)/(n-m) = 2 for (3, 2)
+    if full:
+        B = 2.0 * SIG * (1.0 - math.cos(th)) / hstar
     xs = [x * 1e-3 for x in f0["xx"]]
     hs = [h * 1e-6 for h in f0["HH"]]
     phi = f0["PHI"]
     err, scale = 0.0, 0.0
     for i in range(2, len(xs) - 2):
         dxl, dxr = xs[i] - xs[i - 1], xs[i + 1] - xs[i]
-        lap = 2.0 * ((hs[i + 1] - hs[i]) / dxr - (hs[i] - hs[i - 1]) / dxl) / (dxl + dxr)
+        gr, gl = (hs[i + 1] - hs[i]) / dxr, (hs[i] - hs[i - 1]) / dxl
+        if full:
+            gr, gl = gr / math.sqrt(1.0 + gr * gr), gl / math.sqrt(1.0 + gl * gl)
+        lap = 2.0 * (gr - gl) / (dxl + dxr)
         r = hstar / hs[i]
         want = SIG * lap + B * (r ** 3 - r ** 2) - RHO * g * hs[i]
         err = max(err, abs(phi[i] - want))
@@ -2723,6 +2919,20 @@ def plan():
          0.0, 1e-12),
         ("energy_saturate_mono", "capillary + disjoining, h0 = 2 h*, grown to a steady film over 40 s: F never rises, D >= 0",
          lambda: check_energy(W, X, "saturate", 64, 1.0, 40)[0][0], 0.0, 1e-12),
+        ("energy_full", "the full curvature on a steep film (slopes up to 1), periodic: order in dt",
+         lambda: energy_order("full", 32, 1e-3, 80)[2], 1.9, 2.1),
+        ("energy_full_mono", "... F never rises (both dt)",
+         lambda: max(energy_order("full", 32, 1e-3, 80)[0][0], energy_order("full", 32, 1e-3, 80)[1][0]), 0.0, 1e-12),
+        ("energy_full2d_mono", "the same in 2-D: F never rises, D >= 0",
+         lambda: check_energy(W, X, "full2d", 16, 2e-3, 40)[0][0], 0.0, 1e-12),
+        ("curv_drop_1d", "full curvature, 60 deg: the ridge at rest against the exact one of its area, apex",
+         lambda: check_curv_drop_1d(W, X)[0][0], 0.0, 1e-3),
+        ("curv_drop_1d_width", "... its half-width at half height",
+         lambda: check_curv_drop_1d(W, X)[0][1], 0.0, 1e-3),
+        ("curv_drop_1d_slope", "... its steepest slope (the contact angle it shows)",
+         lambda: check_curv_drop_1d(W, X)[0][2], 0.0, 1e-3),
+        ("curv_drop_1d_linear", "... the steepest slope the linear curvature's drop of that area would have",
+         lambda: check_curv_drop_1d(W, X)[0][4], 0.1, 1.0),
         ("eq_slip", "the equilibrium droplet (section 5.3) with slip 1 um, to 0.01 s: max|dh| / max h",
          lambda: check_eq_slip(W, X)[0][0], 0.0, 1e-4),
         ("leveling_slip_1d_err", "... its error at 32 cells (no slip: the rate is 2.5 times smaller)",
@@ -2731,6 +2941,8 @@ def plan():
          lambda: check_gravity_1d(W, X)[0][0], 0.0, 1e-2),
         ("potential_1d", "WritePotential: PHI against sigma lap h + Pi(h) - rho g h, initial field",
          lambda: check_potential(W, X)[0], 0.0, 1e-12),
+        ("potential_full_1d", "... with the full curvature on a steep film, the weights 1/sqrt(1 + slope^2)",
+         lambda: check_potential(W, X, full=True)[0], 0.0, 1e-12),
         ("spinodal_1d_unstable", "disjoining pressure, h0 = 2 h*: growth rate, order in dx (16, 32)",
          spin(1.0 / 3.0), 1.9, 2.1),
         ("spinodal_1d_unstable_dt", "the same, order in dt", spin_dt(1.0 / 3.0), 1.9, 2.1),

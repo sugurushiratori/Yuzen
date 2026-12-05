@@ -109,6 +109,7 @@ void NonDimensionalNumbers::Build(Input& inp, double H0)
 	//  quantity as _As.
 	//------------------------------------------------------------------
 	_HStar = inp.Initial.SurfaceShape.PrecursorRatio;
+	_fullCurv = inp.Physics.LaplacePressure.Enable && inp.Physics.LaplacePressure.Curvature == "full";
 	_Dp = 0;
 	if(inp.Physics.DisjoiningPressure.Enable)
 	{
@@ -123,6 +124,11 @@ void NonDimensionalNumbers::Build(Input& inp, double H0)
 		}
 
 		_Dp = _As * (nn-1.0)*(mm-1.0) / (2.0*_HStar*(nn-mm)) * th*th;
+		//  With the full curvature (Physics.LaplacePressure.Curvature) the
+		//  surface energy is sigma sqrt(1 + |grad f|^2) and the balance at
+		//  the contact line is sigma(1-cos(theta_e)) as it stands, the slope
+		//  of the drop tan(theta_e): theta_e^2/2 becomes 1-cos(theta_e)
+		if(_fullCurv) _Dp = _As * (nn-1.0)*(mm-1.0) / (_HStar*(nn-mm)) * (1.0 - std::cos(th));
 	}
 	_Pe = E0 * _h0 / D0;
 	_Mr = inp.Fluid.MolarMass.Resin / inp.Fluid.MolarMass.Solvent;
@@ -234,6 +240,7 @@ std::string NonDimensionalNumbers::ToString() const
 	if(_rheology.Model() == Rheology::Carreau)
 		oss<<" Wi = "<< _rheology.Wi() << "  (Carreau: lambda L0/(h0 T0)), n = " << _rheology.PowerN()
 		   << ", mu_inf/mu0 = " << _rheology.Beta() << std::endl;
+	if(_fullCurv)   oss<<" Curvature: full, eps^2 = (h0/L0)^2 = "<< 1.0/_As << std::endl;
 	if(_coriolis)   oss<<" E = "<< _ekmanScale*std::sqrt(std::fabs(_omegaRef))
 	                   << "  (h0 / Ekman depth sqrt(mu0/(rho w)), Coriolis; at the reference rate)" << std::endl;
 	oss<<"#####################################################"<<std::endl;

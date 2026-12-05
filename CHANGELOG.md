@@ -91,6 +91,29 @@ bit-identical output (the shipped cases compared file by file).
   factor integrals against references computed apart, and by restart chains,
   bit for bit.
 
+- **The full curvature of the free surface** (`Physics.LaplacePressure.Curvature
+  = "full"`, well-mixed model, 1-D and 2-D). The capillary pressure takes the
+  curvature of the surface itself, div(grad f / sqrt(1 + |grad f|^2)),
+  f = h + s, in place of lap f, for slopes that are not small: a drop at
+  rest is a circular (spherical) cap at the contact angle, and the
+  disjoining pressure is calibrated with 1 − cos(theta) in place of
+  theta^2/2. The mobility stays that of the thin film. The curvature of a
+  cell comes from its 3 x 3 block, so the face fluxes stay conservative;
+  the Jacobian carries the derivative of the face weights (rows of 21
+  points, 25 with the Coriolis factors in 2-D). The Coriolis flux across the
+  gradient, the factors of a generalized Newtonian viscosity,
+  `WritePotential` and `Output.Energy` take the same curvature. Refused with
+  CZ; `"linear"`, the default, is bit-identical to before. Verified against
+  the exact equilibrium ridge of the disjoining pressure at 60 degrees (apex
+  and half-width to 2e-4, steepest slope to 4e-6; the linear curvature's
+  drop of that area would be 19 % less steep), by manufactured solutions on
+  films with slopes up to 1 (`wm_curv_*`, with the Coriolis factors and with
+  Ellis: second order in dx and dt; with the linear curvature in the source,
+  in the Coriolis flux or in the factors the order falls to 0.15 or below),
+  by the energy balance (second order in dt, the energy never rising), by
+  the Jacobian against finite differences on such films, and by restart
+  chains, bit for bit.
+
 ### Changed
 
 - **After a breakdown of AMGCL's BiCGStab the system is solved with the

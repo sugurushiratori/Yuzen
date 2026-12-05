@@ -90,7 +90,7 @@ $\mu = \mu(c)$と$\sigma = \sigma(c)$はどちらも溶質濃度に依存する�
 90 & 23 \% \\
 \end{yzntable}
 
-\key{Physics.DisjoiningPressure.ContactAngle}には$[0:90]$度の任意の値を指定できるが、角度を定量的に扱うなら小さな値にとどめること。
+\key{Physics.DisjoiningPressure.ContactAngle}には$[0:90]$度の任意の値を指定できるが、角度を定量的に扱うなら小さな値にとどめるか、完全な曲率（\key{Physics.LaplacePressure.Curvature}~$=$~\val{"full"}、\cref{sec:terms:fullcurv}）を用いること。完全な曲率では、静止形状から二つの誤差がともになくなる。曲率は厳密となり、$\Dpn$は$1-\cos\thetae$で較正される。ただし移動度は薄膜のものであり、傾きの大きいところでの運動もそれに従う。
 
 \paragraph{慣性} 回転速度が高い場合や粘度が低い場合、速度分布は導出で仮定した放物線から外れる。ソルバーにはこれを検出する仕組みがない。方程式は問題なく解け続けるが、実際とは別の問題を解いていることになる。
 

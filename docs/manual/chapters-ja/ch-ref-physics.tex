@@ -32,6 +32,7 @@
 表面張力の項であり、自由表面が平らになろうとする性質を表す。膜のレベリング、液滴が球冠になること、粗い基板のくぼみに液体が引き込まれることは、いずれもこの項による。空間四階微分を含み、膜厚の式が四階になるのもこの項のためである。そのため、ほぼすべての計算で有効にしておく。曲率は膜厚ではなく自由表面$h+s$で測る。基板形状はこれを通じて式に入る。\cref{sec:terms:laplace}を参照されたい。
 
 \begin{keytable}{\key{Physics.LaplacePressure}のキー\label{tab:physics-laplace-keys}}\key{Enable} & bool & \val{true} & 膜厚の式の毛管圧（ラプラス圧）項を有効にする。 \\
+\key{Curvature} & string & \val{"linear"} & \val{"linear"}＝潤滑近似の曲率$\nabla^2(h+s)$。\val{"full"}＝表面そのものの曲率$\nabla\cdot\bigl(\nabla f/\sqrt{1+|\nabla f|^2}\bigr)$（$f=h+s$）。傾きが小さくない場合に使う（\cref{sec:terms:fullcurv}）。\val{"full"}のとき、分離圧の校正には$\thetae^2/2$の代わりに$1-\cos\thetae$を用いる。鉛直一様モデルに限る。 \\
 \end{keytable}
 
 \section{\key{Physics.SolutoCapillarity}}
@@ -52,7 +53,7 @@
 分離圧$\Pihat = (\Hstar/H)^n - (\Hstar/H)^m$は、膜がごく薄くなったときに基板と自由表面の間に働く相互作用を表す。部分濡れ、すなわち有限の平衡接触角、移動する接触線、液滴の外側に残る厚さ$\Hstar$の前駆膜は、この項によってモデルに入る。係数は、指定した接触角が潤滑近似の極限で再現されるように決めてある。したがって指数や前駆膜の比を変えても目標の接触角は変わらず、変わるのは前駆膜の厚さと遷移領域の幅である。$\Pihat \sim H^{-n}$であるため、モデルの中では際立って硬い項となる。\cref{sec:terms:disjoining}を参照されたい。
 
 \begin{keytable}{\key{Physics.DisjoiningPressure}のキー\label{tab:physics-disjoining-keys}}\key{Enable} & bool & \val{false} & 分離圧、すなわち有限の接触角を持つ部分濡れを有効にする。\key{Initial.SurfaceShape.PrecursorRatio} $>0$が必要。 \\
-\key{ContactAngle} & double & \val{0} & 平衡接触角$\thetae$。単位は\textbf{度}、範囲は$[0:90]$。範囲のチェックは\key{Enable}がtrueのときに限る。\val{0}では分離圧はゼロになる。 \\
+\key{ContactAngle} & double & \val{0} & 平衡接触角$\thetae$。単位は\textbf{度}、範囲は$[0:90]$。範囲のチェックは\key{Enable}がtrueのときに限る。\val{0}では分離圧はゼロになる。\key{Physics.LaplacePressure.Curvature}~$=$~\val{"full"}では表面が基板となす角であり、傾きは$\tan\thetae$となる。線形の曲率では傾きが$\thetae$そのものとなる。 \\
 \key{ExponentN} & double & \val{3} & 斥力側の指数$n$（無次元）。$n>m>1$を満たす必要がある。チェックは\key{Enable}がtrueのときに限る。 \\
 \key{ExponentM} & double & \val{2} & 引力側の指数$m$（無次元）。制約は上と同じ。 \\
 \end{keytable}

@@ -73,6 +73,24 @@ flux, its viscosity divided by $`f_G`$ ($`f_T`$ for the Marangoni flux), the
 factors those of the face's stress state (RheologyKernel.h). Well-mixed
 model only; not with slip or the Coriolis factors.
 
+**The full curvature.** The capillary pressure is $`-\sigma`$ times the
+curvature of the free surface $`f = h + s`$. The lubrication approximation
+takes $`\nabla^2 f`$; with `Physics.LaplacePressure.Curvature = "full"` the
+curvature of the surface itself is taken,
+
+```math
+\kappa = \nabla\cdot\frac{\nabla f}{\sqrt{1 + |\nabla f|^{2}}},
+```
+
+the variation of the surface energy $`\sigma\int\sqrt{1+|\nabla f|^2}\,dA`$, for
+slopes that are not small. The mobility stays $`h^3/(3\mu)`$: the shapes at
+rest are those of the surface energy at any slope (a drop is a circular cap
+at the contact angle), the motion toward them that of a thin film. The
+disjoining pressure is then calibrated with $`1-\cos\theta_e`$ rather than
+$`\theta_e^2/2`$ (§4.1), and the Coriolis flux across the gradient and the
+generalized Newtonian factors take the same curvature in their potential.
+Well-mixed model only.
+
 ### 1.2 The dimensional form
 
 ```math
@@ -550,6 +568,11 @@ builds,
 ```math
 \mathrm{Dp} = \frac{\mathrm{As}\,(n-1)(m-1)}{2\,H_*\,(n-m)}\;\theta_e^{2}
 ```
+
+With the full curvature (`Physics.LaplacePressure.Curvature = "full"`, §1.1)
+the surface energy is $`\sigma\sqrt{1+|\nabla f|^2}`$, the balance holds as
+it stands, and $`2(1-\cos\theta_e)`$ takes the place of $`\theta_e^{2}`$: the
+drop meets the substrate at $`\theta_e`$, its slope $`\tan\theta_e`$.
 
 Changing `ContactAngle` moves $`\mathrm{Dp}`$ as $`\theta_e^{2}`$. Changing `ExponentN` /
 `ExponentM` or `PrecursorRatio` is compensated on the side of $`\mathrm{Dp}`$, so **the

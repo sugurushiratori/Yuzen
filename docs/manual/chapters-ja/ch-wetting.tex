@@ -51,6 +51,8 @@ Yuzenは、潤滑近似モデルで一般的な方法でこれに対処する。
   \Dpn = \frac{\As\,(n-1)(m-1)}{2\,\Hstar\,(n-m)}\;\thetae^{2}.
 \end{equation}
 
+完全な曲率（\key{Physics.LaplacePressure.Curvature}~$=$~\val{"full"}、\cref{sec:terms:fullcurv}）では、表面エネルギーは$\sigma\sqrt{1+|\nabla f|^{2}}$となり、接触線での釣り合いは\cref{eq:B-coef}そのものとなる。このときコードは$\thetae^{2}$の代わりに$2(1-\cos\thetae)$を用いて$\Dpn$を作り、液滴は角度$\thetae$、すなわち傾き$\tan\thetae$で基板と交わる。
+
 \cref{eq:dp-def}からは、どの設定が何に効くかが明らかになる。角度\key{ContactAngle}は
 $\Dpn$を$\thetae^{2}$に比例して変えるので、濡れの挙動を決めるキーになる。他の三つ、つまり
 \key{ExponentN}、\key{ExponentM}、前駆膜の比$\Hstar$も\cref{eq:dp-def}に現れる。これは、

@@ -170,6 +170,7 @@ public:
 		{
 		public:
 			bool Enable;
+			std::string Curvature;	// "linear" (default) or "full"
 		};
 		I_LaplacePressure LaplacePressure;
 		class I_SolutoCapillarity

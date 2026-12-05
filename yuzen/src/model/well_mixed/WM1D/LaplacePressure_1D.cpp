@@ -96,6 +96,8 @@ void LaplacePressure_WM1D::CalVelocity(Field_WM1D &field)
 	double sp, so, sm, sM;
 
 	int ix;
+	//  The full curvature: the difference of K across the face
+	if(_full) FillKOf(field);
 	//  Per-thread workspace. It is created outside the parallel region and
 	//  handed out with firstprivate (declaring it inside would take the
 	//  whole scope with it in a build without OpenMP).
@@ -125,6 +127,7 @@ void LaplacePressure_WM1D::CalVelocity(Field_WM1D &field)
 			Qhx = ( (hp-2.0*ho+hm)  -(ho-2.0*hm+hM) ) * rdx3;
 			Qsx = ( (sp-2.0*so+sm)  -(so-2.0*sm+sM) ) * rdx3;
 
+			if(_full) { Qhx = KDiff(svec[gt::m], svec[gt::o], dx); Qsx = 0; }
 			Qhx *= _Magnitude * DL;
 			Qsx *= _Magnitude * DL;
 

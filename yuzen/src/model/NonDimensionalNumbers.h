@@ -126,6 +126,10 @@ public:
 	double EkmanE() const {return _mob.EkmanE();}
 	/** @brief The breakpoints of the schedule, dimensionless (empty without one). */
 	const std::vector<double>& SpinBreakpoints() const {return _schedT;}
+	/** @brief Physics.LaplacePressure.Curvature = "full" (with the capillary pressure on): the curvature of the surface itself (Curvature.h). */
+	bool FullCurvature() const {return _fullCurv;}
+	/** @brief eps^2 = (h0/L0)^2 = 1/As, the weight of the slope in the full curvature; 0 with the linear one. */
+	double CurvE2() const {return _fullCurv ? 1.0/_As : 0.0;}
 	double Dp() const {return _Dp;}		//coefficient of the disjoining pressure; fixed by the equilibrium contact angle theta_e
 	/** @brief The generalized Newtonian viscosity of [Fluid.Rheology] (Rheology.h). */
 	const Rheology& Rheo() const {return _rheology;}
@@ -211,6 +215,7 @@ private:
 	void UpdateCoriolis() { if(_coriolis) _mob.SetCoriolis(true, _ekmanScale*std::sqrt(std::fabs(_omegaNow)), _omegaNow); }
 	double _Dp;
 	double _HStar;
+	bool _fullCurv = false;
 	Mobility _mob;
 	Rheology _rheology;			// [Fluid.Rheology] (Newtonian unless the block says otherwise)
 	double _Pe;

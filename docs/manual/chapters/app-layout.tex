@@ -64,7 +64,9 @@ RheologyKernel.h            RheoFaceTable.h
 \end{plain}
 
 Each is a template on the traits class, so it exists once and serves both
-dimensions.
+dimensions. \file{model/\bk Curvature.h} forms the full curvature of a cell
+(\cref{sec:terms:fullcurv}) for the capillary, the Coriolis and the
+rheology kernels and for the outputs.
 
 Adding a term means writing one kernel and registering it in
 \code{RegisterPhysics()}. \Cref{sec:extending:term} is that procedure, step by

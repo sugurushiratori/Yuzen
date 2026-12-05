@@ -176,7 +176,12 @@ $1-\cos\thetae \approx \thetae^{2}/2$ used to calibrate the disjoining pressure
 \end{yzntable}
 
 \key{Physics.DisjoiningPressure.ContactAngle} accepts anything in $[0:90]$
-degrees, but if you intend to use the angle quantitatively, keep it small.
+degrees, but if you intend to use the angle quantitatively, keep it small ---
+or take the full curvature (\key{Physics.LaplacePressure.Curvature}~$=$~\val{"full"},
+\cref{sec:terms:fullcurv}), which removes both errors from the shapes at
+rest: the curvature is exact and $\Dpn$ is calibrated with $1-\cos\thetae$.
+The mobility, and with it the motion at large slopes, stays that of the thin
+film.
 
 \paragraph{Inertia.} At high rotation rates, or in a low-viscosity film, the
 velocity profile departs from the parabola the derivation assumes. Nothing in

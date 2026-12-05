@@ -726,6 +726,8 @@ void WellMixed_ModelBase<T>::FreqOutput(bool atEnd)
 			pp.m     = _inputParam->Physics.DisjoiningPressure.ExponentM;
 			pp.bo    = _NonDim.Bo();
 			pp.nd    = &_NonDim;
+			pp.full  = _NonDim.FullCurvature();
+			pp.e2    = _NonDim.CurvE2();
 			pp.scale = _inputParam->Fluid.SurfaceTension.BaseValue * _NonDim.HeightScale()
 			         / (_NonDim.ExtentScale() * _NonDim.ExtentScale());
 			_field_out.ConvertPotential(_field, pp);
@@ -879,6 +881,8 @@ PotentialParams WellMixed_ModelBase<T>::EnergyParams() const
 	pp.m     = _inputParam->Physics.DisjoiningPressure.ExponentM;
 	pp.bo    = _NonDim.Bo();
 	pp.nd    = &_NonDim;
+	pp.full  = _NonDim.FullCurvature();
+	pp.e2    = _NonDim.CurvE2();
 	return pp;
 }
 

@@ -158,6 +158,7 @@ void C_ManufacturedSource::Build(const Input &inp, const NonDimensionalNumbers &
 	p.rC = inp.Fluid.Rheology.InfiniteViscosity;
 	p.Om  = ph.Centrifugal.Enable ? ph.Centrifugal.RotationRate : 0.0;
 	p.cor = ph.Centrifugal.Enable && ph.Centrifugal.Coriolis;
+	p.fc  = nd.FullCurvature();
 
 	_L0 = nd.ExtentScale();
 	_H0 = nd.HeightScale();
@@ -324,8 +325,10 @@ static MmsRheo RheoAt(const MmsParams &p, double x, double y, double t, double h
 	if(p.rheo == 1) rh.SetEllis(1.0 / p.rA, p.rB);
 	else            rh.SetCarreau(p.rA / p.mu0, p.rB, p.rC / p.mu0);
 	const bool arm = p.fz;
-	const double G[2] = {arm ? MmsRheoGxArm(p, x, y, t) : MmsRheoGx(p, x, y, t),
-	                     arm ? MmsRheoGyArm(p, x, y, t) : MmsRheoGy(p, x, y, t)};
+	const double G[2] = {p.fc ? (arm ? MmsRheoGxArmFull(p, x, y, t) : MmsRheoGxFull(p, x, y, t))
+	                          : (arm ? MmsRheoGxArm(p, x, y, t) : MmsRheoGx(p, x, y, t)),
+	                     p.fc ? (arm ? MmsRheoGyArmFull(p, x, y, t) : MmsRheoGyFull(p, x, y, t))
+	                          : (arm ? MmsRheoGyArm(p, x, y, t) : MmsRheoGy(p, x, y, t))};
 	const double T[2] = {MmsRheoTx(p, x, y, t), MmsRheoTy(p, x, y, t)};
 	typedef Dual<double, 4> D;
 	D u[2] = {D::Var(h * G[0], 0), D::Var(h * G[1], 1)};
@@ -343,6 +346,39 @@ static MmsRheo RheoAt(const MmsParams &p, double x, double y, double t, double h
 	return m;
 }
 
+//  The residuals with the full curvature (the *Full functions of
+//  mms_generate.py), without the evaporation
+static double HeightFull(const MmsParams &p, double x, double y, double t, double h)
+{
+	if(p.rheo)
+	{
+		const MmsRheo m = RheoAt(p, x, y, t, h);
+		return p.fz ? MmsHeightResidualArmRheoFull(p, x, y, t, m) : MmsHeightResidualRheoFull(p, x, y, t, m);
+	}
+	if(p.cor)
+	{
+		const MmsCor m = CoriolisAt(p, h);
+		return p.fz ? MmsHeightResidualArmCorFull(p, x, y, t, m) : MmsHeightResidualCorFull(p, x, y, t, m);
+	}
+	if(p.fz) return p.lam > 0 ? MmsHeightResidualArmSlipFull(p, x, y, t) : MmsHeightResidualArmFull(p, x, y, t);
+	return p.lam > 0 ? MmsHeightResidualSlipFull(p, x, y, t) : MmsHeightResidualFull(p, x, y, t);
+}
+static double ConcFull(const MmsParams &p, double x, double y, double t, double h)
+{
+	if(p.rheo)
+	{
+		const MmsRheo m = RheoAt(p, x, y, t, h);
+		return p.fz ? MmsConcResidualArmRheoFull(p, x, y, t, m) : MmsConcResidualRheoFull(p, x, y, t, m);
+	}
+	if(p.cor)
+	{
+		const MmsCor m = CoriolisAt(p, h);
+		return p.fz ? MmsConcResidualArmCorFull(p, x, y, t, m) : MmsConcResidualCorFull(p, x, y, t, m);
+	}
+	if(p.fz) return p.lam > 0 ? MmsConcResidualArmSlipFull(p, x, y, t) : MmsConcResidualArmFull(p, x, y, t);
+	return p.lam > 0 ? MmsConcResidualSlipFull(p, x, y, t) : MmsConcResidualFull(p, x, y, t);
+}
+
 double C_ManufacturedSource::S(double x, double y, double t) const
 {
 	if(!_enabled) return 0.0;
@@ -357,6 +393,7 @@ double C_ManufacturedSource::S(double x, double y, double t) const
 			q += g.w[i] * (1.0 - g.x[i]) * MmsCZDv(p, x, yy, g.x[i], t);
 		return MmsCZHt(p, x, yy, t) + q;
 	}
+	if(p.fc) return HeightFull(p, x, yy, t, H(x, yy, t)) + Evap(H(x, yy, t), C(x, yy, t), x, yy);
 	if(p.rheo)
 	{
 		const MmsRheo m = RheoAt(p, x, yy, t, H(x, yy, t));
@@ -381,6 +418,7 @@ double C_ManufacturedSource::SC(double x, double y, double t) const
 	const double yy = Y(y);
 	const MmsParams p = At(t);
 	const double h = H(x, yy, t), c = C(x, yy, t);
+	if(p.fc) return ConcFull(p, x, yy, t, h) - Evap(h, c, x, yy) * c / h;
 	if(p.rheo)
 	{
 		const MmsRheo m = RheoAt(p, x, yy, t, h);

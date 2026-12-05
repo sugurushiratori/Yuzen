@@ -494,10 +494,24 @@ void Input::ReadPhysics()
 			// Get Variable [Enable]
 			sb->getin("Enable",  Physics.LaplacePressure.Enable, true);
 
+			// Get Variable [Curvature]
+			//  "linear": the curvature of the lubrication approximation,
+			//  lap(h + s); "full": that of the surface itself,
+			//  div(grad f / sqrt(1 + |grad f|^2))
+			sb->getin("Curvature",  Physics.LaplacePressure.Curvature, "linear");
+			cand.clear();
+			cand.push_back("linear");
+			cand.push_back("full");
+			if(CheckCandidates(Physics.LaplacePressure.Curvature, cand) == false)
+				Error("Invalid value. Physics.LaplacePressure.Curvature must be one of [`linear',`full']. ");
+
 		}
 		//  An absent Physics sub-block is a term that is off.
 		if(bnum == 0)
+		{
 			Physics.LaplacePressure.Enable = false;
+			Physics.LaplacePressure.Curvature = "linear";
+		}
 		// ####### END: block [LaplacePressure] #####
 
 		// ####### Get block [SolutoCapillarity] #####

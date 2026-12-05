@@ -17,6 +17,11 @@
 *  counterpart, and the velocity computation writes out a third-order
 *  difference directly.
 *
+*  With Physics.LaplacePressure.Curvature = "full" the curvature is that of
+*  the surface itself (Curvature.h), and SetMatrixA, SetJacobiMatrix,
+*  AddConservative and FaceFlux take the *Full paths below; the linear
+*  paths above are untouched by it.
+*
 *  Copyright 2017-2026 Suguru Shiratori, Tokyo City University
 *  SPDX-License-Identifier: Apache-2.0
 **************************************************************************/
@@ -26,11 +31,13 @@
 
 #include "PhysicsTermBase.h"
 #include "NonDimensionalNumbers.h"
+#include "Curvature.h"
 #include "BoundaryCondition.h"
 #include "LubFields.h"
 #include "MyMath.h"
 #include "Opt.h"
 #include <cmath>
+#include <vector>
 
 #ifdef _DEF_YUZEN_
 namespace yuzen{
@@ -73,6 +80,9 @@ public:
 
 		this->_enabled = inp_phys.LaplacePressure.Enable;
 		this->_Magnitude = 1.0 / 3.0;
+		//  The full curvature (Curvature.h), eps^2 = 1/As
+		_full = nonDim->FullCurvature();
+		_e2 = nonDim->CurvE2();
 
 		T::SetExtent(this->_G, this->_Nx, this->_Ny);
 		this->SetLinearCoef();
@@ -124,6 +134,131 @@ protected:
 	//  The mobility D of each row's faces as SetMatrixA last assembled A
 	//  with, for AddConservative; indexed [direction][row]
 	Vector<double> _dFace[T::nDir];
+
+	//------------------------------------------------------------------
+	//  The full curvature (Physics.LaplacePressure.Curvature = "full";
+	//  Curvature.h). The flux of a face is Coef D_f (K_b - K_a)/dn^2, K the
+	//  curvature of the free surface at the cells a and b below and above
+	//  it, each from its own 3 x 3 block: the cell on either side of the
+	//  face computes it from the same values. K is the five-point operator
+	//  of the face weights w (Curvature.h, Kw) applied to h + s, so A holds
+	//  D_f times its weights on h, as for the linear curvature, and its
+	//  product with s over h on the diagonal: A h is the term. The Jacobian
+	//  adds the derivative of the mobility, and that of the weights, which
+	//  reaches the 3 x 3 block of a and b: every row touches the 21 points
+	//  of the 5 x 5 block without its corners in 2-D (5 in 1-D), in A and
+	//  in the Jacobian alike.
+	//------------------------------------------------------------------
+	bool _full = false;
+	double _e2 = 0;
+	//  At every site, by row index, of the values FillK was last given: K;
+	//  with the weights, Kw (9 per row) and Kw s; with the derivatives, dK
+	//  (9 per row)
+	mutable std::vector<double> _Kc, _dKc, _Kwc, _Ksc;
+
+	Site Nb(Site s, int axis, int sgn) const
+	{ return T::Adj(this->_G, s, T::Dir(2*axis + (sgn > 0 ? 1 : 0))); }
+	Site Off(Site s, int ox, int oy) const
+	{
+		for(; ox > 0; --ox) s = Nb(s, 0, +1);
+		for(; ox < 0; ++ox) s = Nb(s, 0, -1);
+		for(; oy > 0; --oy) s = Nb(s, 1, +1);
+		for(; oy < 0; ++oy) s = Nb(s, 1, -1);
+		return s;
+	}
+	/** @brief K at the site k of the free surface get (with dK, Kw if given). */
+	template<class Get>
+	double CellK(Site k, const Get &get, double dK[3][3], double Kw[3][3] = nullptr) const
+	{
+		double v[3][3];
+		auto sh = [this](Site q, int a, int sg) { return Nb(q, a, sg); };
+		curvature::Gather(k, (int)T::nAxis, sh, get, v);
+		const double dx = T::Spacing(this->_G, 0);
+		const double dy = (T::nAxis > 1) ? T::Spacing(this->_G, 1) : dx;
+		return curvature::At(v, dx, dy, (int)T::nAxis, _e2, dK, Kw);
+	}
+	/**
+	 * @brief K at every site of the values get; level 1: also Kw and Kw s
+	 *        (s of field); level 2: also dK.
+	 */
+	template<class Get>
+	void FillK(const Get &get, int level, const Field *field = nullptr) const
+	{
+		Grid *G = this->_G;
+		int n = 0;
+		for(int ii = G->imin(); ii <= G->imax(); ii++)
+			n = std::max(n, T::Index(G, G->template Of<Site>(ii)) + 1);
+		if((int)_Kc.size() != n) _Kc.assign(n, 0.0);
+		if(level >= 1 && (int)_Ksc.size() != n) { _Ksc.assign(n, 0.0); _Kwc.assign(9*(size_t)n, 0.0); }
+		if(level >= 2 && (int)_dKc.size() != 9*n) _dKc.assign(9*(size_t)n, 0.0);
+#if defined(_OPENMP) || defined(OMP)
+#pragma omp parallel for
+#endif
+		for(int ii = G->imin(); ii <= G->imax(); ii++)
+		{
+			Site k = G->template Of<Site>(ii);
+			const int i = T::Index(G, k);
+			double dK[3][3], Kw[3][3];
+			_Kc[i] = CellK(k, get, level >= 2 ? dK : nullptr, level >= 1 ? Kw : nullptr);
+			if(level >= 1)
+			{
+				//  Kw s over the same block
+				double sv[3][3];
+				auto sh = [this](Site q, int a, int sg) { return Nb(q, a, sg); };
+				auto gs = [field](const Site &q) { return field->SS(q); };
+				curvature::Gather(k, (int)T::nAxis, sh, gs, sv);
+				double ks = 0;
+				for(int a = 0; a < 3; ++a) for(int b = 0; b < 3; ++b)
+				{
+					_Kwc[9*(size_t)i + 3*a + b] = Kw[a][b];
+					ks += Kw[a][b] * sv[a][b];
+				}
+				_Ksc[i] = ks;
+			}
+			if(level >= 2) for(int a = 0; a < 3; ++a) for(int b = 0; b < 3; ++b) _dKc[9*(size_t)i + 3*a + b] = dK[a][b];
+		}
+	}
+	/** @brief The low and the high cell of face d of the row st, as offsets. */
+	static void FaceCells(int d, int &lox, int &loy, int &hix, int &hiy)
+	{
+		const int n = d/2;
+		const int lo = (d % 2 == 0) ? -1 : 0;
+		lox = (n == 0) ? lo : 0;  loy = (n == 1) ? lo : 0;
+		hix = lox + (n == 0 ? 1 : 0);  hiy = loy + (n == 1 ? 1 : 0);
+	}
+	/** @brief (K_b - K_a)/dn^2 of face d of st, from _Kc. */
+	double FaceGradFull(Site st, int d) const
+	{
+		int lox, loy, hix, hiy;
+		FaceCells(d, lox, loy, hix, hiy);
+		const double dn = T::Spacing(this->_G, d/2);
+		const double kb = _Kc[T::Index(this->_G, Off(st, hix, hiy))];
+		const double ka = _Kc[T::Index(this->_G, Off(st, lox, loy))];
+		return (kb - ka) / (dn*dn);
+	}
+	/**
+	 * @brief The 21 (5) entries of a row with the full curvature: jac =
+	 *        false, A; true, what the Jacobian adds to it.
+	 */
+	void RowFull(Site st, int irow, const Field &field, bool jac, double a[5][5]);
+	void InsertFull(CRS_Matrix &crs, Site st, int irow, double a[5][5]) const;
+	void SetMatrixAFull(CRS_Matrix &crsA, const Field &field);
+	void SetJacobiFull(CRS_Matrix &crsJ, const Field &field);
+	void AddConservativeFull(Vector<double> &y, const Vector<double> &x,
+	                         const CRS_Matrix &crs, const Field &field) const;
+	/**
+	 * @brief With the full curvature: K of the free surface h + s of field at
+	 *        every site, for the velocity (CalVelocity), and the difference
+	 *        (K(hi) - K(lo))/dn across a face.
+	 */
+	void FillKOf(const Field &field) const
+	{
+		FillK([&field](const Site &q) { return field.HH(q) + field.SS(q); }, 0);
+	}
+	double KDiff(Site lo, Site hi, double dn) const
+	{
+		return (_Kc[T::Index(this->_G, hi)] - _Kc[T::Index(this->_G, lo)]) / dn;
+	}
 
 	//  opt assembly (util/Opt.h): the surface tension and the viscosity of each
 	//  face of each row as SetMatrixA last evaluated them, for the Jacobian
@@ -355,6 +490,7 @@ template<class T>
 void LaplacePressureKernel<T>::SetMatrixA(CRS_Matrix &crsA, const Field &field)
 {
 	if(!this->_enabled) return;
+	if(_full) { SetMatrixAFull(crsA, field); return; }
 
 	const double Coef = this->_Magnitude;
 	int irow, s, d, k;
@@ -441,6 +577,7 @@ void LaplacePressureKernel<T>::AddConservative(Vector<double> &y, const Vector<d
                                                const CRS_Matrix &crs, const Field &field) const
 {
 	if(!this->_enabled) return;
+	if(_full) { AddConservativeFull(y, x, crs, field); return; }
 	const double Coef = this->_Magnitude;
 	Site st;
 	int irow, s, d;
@@ -481,6 +618,16 @@ template<class T>
 double LaplacePressureKernel<T>::FaceFlux(Site &st, int d, const Field &field, const std::vector<Site> &svec)
 {
 	if(!this->_enabled) return 0;
+	if(_full)
+	{
+		int lox, loy, hix, hiy;
+		FaceCells(d, lox, loy, hix, hiy);
+		auto f = [&field](const Site &q) { return field.HH(q) + field.SS(q); };
+		const double dn = T::Spacing(this->_G, d/2);
+		const double kb = CellK(Off(st, hix, hiy), f, nullptr);
+		const double ka = CellK(Off(st, lox, loy), f, nullptr);
+		return this->_Magnitude * (NonlinearTerm(st, T::Dir(d), field) * ((kb - ka) / (dn*dn)));
+	}
 	double vh[T::nStencil], vs[T::nStencil];
 	for(int s = 0; s < this->_n_stencil; s++)
 	{
@@ -498,6 +645,7 @@ template<class T>
 void LaplacePressureKernel<T>::SetJacobiMatrix(CRS_Matrix &crsJ, const Field &field)
 {
 	if(!this->_enabled) return;
+	if(_full) { SetJacobiFull(crsJ, field); return; }
 
 	const double Coef = this->_Magnitude;
 	int irow, s, d, k;
@@ -576,6 +724,141 @@ void LaplacePressureKernel<T>::SetJacobiMatrix(CRS_Matrix &crsJ, const Field &fi
 #if defined(_OPENMP) || defined(OMP)
 	}	//END of OMP Parallel
 #endif
+}
+
+//------------------------------------------------------------------
+//  The full curvature (see the declarations)
+//------------------------------------------------------------------
+template<class T>
+void LaplacePressureKernel<T>::RowFull(Site st, int irow, const Field &field, bool jac, double a[5][5])
+{
+	Grid *G = this->_G;
+	const double Coef = this->_Magnitude;
+	for(int i = 0; i < 5; ++i) for(int j = 0; j < 5; ++j) a[i][j] = 0;
+	const double hoo = field.HH(st);
+	double topo = 0;
+	for(int d = 0; d < T::nDir; ++d)
+	{
+		const double D = _dFace[d][irow];
+		const double dn = T::Spacing(G, d/2);
+		const double c = Coef * ((d % 2 == 0) ? -1.0 : 1.0) * D / (dn*dn);
+		int off[2][2];
+		FaceCells(d, off[0][0], off[0][1], off[1][0], off[1][1]);
+		for(int side = 0; side < 2; ++side)		// a (-), b (+)
+		{
+			const double cs = side ? c : -c;
+			const int ci = T::Index(G, Off(st, off[side][0], off[side][1]));
+			const size_t k9 = 9 * (size_t)ci;
+			topo += cs * _Ksc[ci];
+			for(int i = 0; i < 3; ++i)
+				for(int j = 0; j < 3; ++j)
+				{
+					if(T::nAxis < 2 && j != 1) continue;
+					const double w = jac ? _dKc[k9 + 3*i + j] - _Kwc[k9 + 3*i + j] : _Kwc[k9 + 3*i + j];
+					a[off[side][0] + i - 1 + 2][off[side][1] + j - 1 + 2] += cs * w;
+				}
+		}
+	}
+	//  The substrate's part, (Kw s) over h on the diagonal, a constant in
+	//  the Jacobian (its derivative is in dK - Kw)
+	if(hoo != 0) a[2][2] += jac ? -topo / hoo : topo / hoo;
+	if(!jac) return;
+	//  the derivative of the mobility
+	for(int d = 0; d < T::nDir; ++d)
+	{
+		const double fg = Coef * ((d % 2 == 0) ? -1.0 : 1.0) * FaceGradFull(st, d);
+		const tAdjacent iAdj = (tAdjacent)T::AdjIdx(d);
+		const tAdjacent iCen = (tAdjacent)T::CenterIdx();
+		Site s0 = st;
+		a[2][2] += NonlinearJacobi(s0, T::Dir(d), iCen, field) * fg;
+		const int sg = (d % 2 == 0) ? -1 : +1;
+		const int ox = (d/2 == 0) ? sg : 0, oy = (d/2 == 1) ? sg : 0;
+		a[ox+2][oy+2] += NonlinearJacobi(s0, T::Dir(d), iAdj, field) * fg;
+	}
+}
+
+template<class T>
+void LaplacePressureKernel<T>::InsertFull(CRS_Matrix &crs, Site st, int irow, double a[5][5]) const
+{
+	const int R = (T::nAxis > 1) ? 2 : 0;	// the reach across
+	crs.Diag(irow) += a[2][2];
+	for(int oy = -R; oy <= R; ++oy)
+		for(int ox = -2; ox <= 2; ++ox)
+		{
+			if(ox == 0 && oy == 0) continue;
+			if((ox == 2 || ox == -2) && (oy == 2 || oy == -2)) continue;
+			crs(irow, T::Index(this->_G, Off(st, ox, oy))) += a[ox+2][oy+2];
+		}
+}
+
+template<class T>
+void LaplacePressureKernel<T>::SetMatrixAFull(CRS_Matrix &crsA, const Field &field)
+{
+	Grid *G = this->_G;
+	for(int d = 0; d < T::nDir; ++d)
+		if(_dFace[d].size() != crsA.RowSize()) { _dFace[d].resize(crsA.RowSize()); _dFace[d] = 0; }
+	FillK([&field](const Site &q) { return field.HH(q) + field.SS(q); }, 1, &field);
+#if defined(_OPENMP) || defined(OMP)
+#pragma omp parallel for
+#endif
+	for(int ii = G->imin(); ii <= G->imax(); ii++)
+	{
+		Site st = G->template Of<Site>(ii);
+		const int irow = T::Index(G, st);
+		if( crsA.IsBC(irow) ) continue;
+		for(int d = 0; d < T::nDir; ++d) _dFace[d][irow] = NonlinearTerm(st, T::Dir(d), field);
+		double a[5][5];
+		RowFull(st, irow, field, false, a);
+		InsertFull(crsA, st, irow, a);
+	}
+	_propValid = false;
+}
+
+template<class T>
+void LaplacePressureKernel<T>::SetJacobiFull(CRS_Matrix &crsJ, const Field &field)
+{
+	Grid *G = this->_G;
+	for(int d = 0; d < T::nDir; ++d)
+		if(_dFace[d].size() != crsJ.RowSize()) { _dFace[d].resize(crsJ.RowSize()); _dFace[d] = 0; }
+	FillK([&field](const Site &q) { return field.HH(q) + field.SS(q); }, 2, &field);
+#if defined(_OPENMP) || defined(OMP)
+#pragma omp parallel for
+#endif
+	for(int ii = G->imin(); ii <= G->imax(); ii++)
+	{
+		Site st = G->template Of<Site>(ii);
+		const int irow = T::Index(G, st);
+		if( crsJ.IsBC(irow) ) continue;
+		for(int d = 0; d < T::nDir; ++d) _dFace[d][irow] = NonlinearTerm(st, T::Dir(d), field);
+		double a[5][5];
+		RowFull(st, irow, field, true, a);
+		InsertFull(crsJ, st, irow, a);
+	}
+}
+
+template<class T>
+void LaplacePressureKernel<T>::AddConservativeFull(Vector<double> &y, const Vector<double> &x,
+                                                   const CRS_Matrix &crs, const Field &field) const
+{
+	Grid *G = this->_G;
+	const double Coef = this->_Magnitude;
+	FillK([&](const Site &q) { return x[T::Index(G, q)] + field.SS(q); }, 0);
+#if defined(_OPENMP) || defined(OMP)
+#pragma omp parallel for
+#endif
+	for(int ii = G->imin(); ii <= G->imax(); ii++)
+	{
+		Site st = G->template Of<Site>(ii);
+		const int irow = T::Index(G, st);
+		if( crs.IsBC(irow) ) continue;
+		double r = 0;
+		for(int d = 0; d < T::nDir; ++d)
+		{
+			const double f = Coef * (_dFace[d][irow] * FaceGradFull(st, d));
+			r += (d % 2 == 0) ? -f : f;
+		}
+		y[irow] += r;
+	}
 }
 
 #ifdef _DEF_YUZEN_

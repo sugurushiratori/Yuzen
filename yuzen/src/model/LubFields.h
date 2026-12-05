@@ -299,6 +299,8 @@ struct PotentialParams
 	double bo = 0;					// Bo (0: off)
 	const NonDimensionalNumbers *nd = nullptr;	// for sigma(c)
 	double scale = 1;				// sigma0 h0 / L0^2 when dimensioned, else 1
+	bool full = false;				// the full curvature (Curvature.h) in place of lap
+	double e2 = 0;					// its eps^2 = (h0/L0)^2
 };
 /** @brief The potential at a point: sigma(c) lap + Dp Pi(h) - Bo hs, of the
  *         film h, the free surface hs = h + s, the concentration c and the

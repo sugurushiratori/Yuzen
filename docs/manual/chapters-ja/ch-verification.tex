@@ -453,9 +453,12 @@ $\omega = -\tfrac13 H_0^3k^2\bigl(k^2 + \Bo - \Dpn\,\Pihat'(H_0)\bigr)$と書け
 \code{energy\_\bk leveling}、\code{\_slip}、\code{\_box}、\code{\_2d} & 振幅 30\,\%の正弦波のレベリングにおける\key{Output.Energy}（周期境界、すべりあり、鉛直重力ありで\val{"Symmetry"}壁の間、2次元）。実行全体の収支$|\mathcal F(T)-\mathcal F(0)+\int_0^T\mathcal D\,\mathrm dt|$を$\int_0^T\mathcal D\,\mathrm dt$（各ステップの収支の和）で相対化した値と、$\mathcal F$がステップ間で一度も増加しないこと & $\Delta t$について次数 2.00（\SI{2}{\milli\second}と\SI{1}{\milli\second}で$2\times10^{-4}$〜$5\times10^{-5}$、レベリング）。増加なし \\
 \code{energy\_\bk dewetting} & 同上を厚さ$5.5\hstar$の膜で。スピノーダル不安定により約\SI{10}{\second}で前駆膜まで破断し、\SI{40}{\second}までに液滴にまとまる。128セル、$\Delta t$ = 0.125と\SI{0.0625}{\second} & $\Delta t$について次数 1.97。増加なし \\
 \code{energy\_\bk saturate\_mono} & \code{spinodal\_1d\_unstable}の膜に毛管圧と分離圧を与え、振幅 30\,\%の正弦波を\SI{40}{\second}かけて定常な膜まで成長させる。$\mathcal F$が一度も増加せず、$\mathcal D \ge 0$であること（分離圧に以前用いていたセル界面移動度の平均では、$\mathcal D$が最大値の$5.9\times10^{-5}$だけ負になった） & 0 \\
+\code{energy\_\bk full}、\code{\_full2d\_mono} & 同上を完全な曲率（\key{Physics.LaplacePressure.Curvature}~$=$~\val{"full"}）で行う。\SI{0.25}{\milli\metre}にわたる$60 \pm 40$~\si{\micro\metre}の膜で、傾きは最大1、周期境界、$\Delta t$ = 1と\SI{0.5}{\milli\second}。2次元では面のエネルギーが面に沿う微分を含み、$K$の変分となるのは$O(\Delta x^2)$の精度までなので、増加しないことだけを見る & $\Delta t$について次数 2.00。増加なし \\
+\code{curv\_drop\_1d} & 完全な曲率。厚さ\SI{1}{\micro\metre}の前駆膜上で$\thetae = \ang{60}$のリッジを楕円形の盛り上がりから静止まで緩和させる（\SI{0.2}{\milli\metre}に400セル）。同じ面積の、分離圧を含む厳密な平衡形状（第一積分$\sigma/\sqrt{1+F'^2} = \sigma - \lambda(F - F_f) + B\int_{F_f}^{F}\Pi$。前駆膜より上では円弧）と、頂点、半値幅、最大傾きを比べる。線形の曲率で同じ面積の液滴なら傾きは19\,\%小さい & $2.3\times10^{-4}$、$2.2\times10^{-4}$、$4\times10^{-6}$ \\
 \code{eq\_slip} & \cref{sec:verification:disjoining}の平衡液滴（$N_x = 2000$）を、前駆膜の 5倍にあたる\SI{1}{\micro\metre}のすべりで\SI{0.01}{\second}進めたときの$\max|\Delta h|/\max h$ & $9.5\times10^{-6}$（すべりなしで$6.5\times10^{-6}$） \\
 \code{gravity\_1d} & 鉛直重力ありの減衰率。32セル & $6\times10^{-3}$ \\
 \code{potential\_1d} & \key{WritePotential}。初期場（毛管圧、分離圧、鉛直重力のもとでの正弦波）の\code{PHI}列と$\sigma\nabla^2 h + \Pi(h) - \rho g h$の比較 & $1.5\times10^{-15}$ \\
+\code{potential\_full\_1d} & 同上を完全な曲率で、$60 \pm 40$~\si{\micro\metre}の膜で行う。差分に面の重み$1/\sqrt{1 + h'^2}$を入れ、$B$は$1 - \cos\thetae$から求める & $2.3\times10^{-14}$ \\
 \code{leveling\_logout\_\bk times} & \file{leveling\_1d\_logout}。$10^{-7}$から\SI{1}{\second}まで 1桁あたり 20回、計 141回の場の出力と\key{ExactTimes}。$|t - t_i|/t_i$ & $0$ \\
 \code{leveling\_logout} & 同上。各出力時刻での減衰率、64セル & $1.6\times10^{-3}$、固定刻みと同じ \\
 \code{spinodal\_1d\_\bk unstable} & 分離圧（$\thetae = \ang{10}$、$(n,m) = (3,2)$）、膜厚$h_0 = 2\hstar$、長さ\SI{1}{\milli\metre}の正弦波。成長率と\cref{eq:spinodal}の比較。16セルと 32セル & $\Delta x$について次数 2.00（32セルで$2.3\times10^{-3}$） \\
@@ -732,6 +735,10 @@ SymPyがインストールされている場合、\code{ctest}はこのファイ
 \val{"WM"}、1次元、all、arm、schedule、Ellis & $1.2\times10^{-3} \to 3.2\times10^{-4}$（64、128）：1.85（$h$ 1.85、$c$ 1.89） & $8.2\times10^{-4} \to 1.9\times10^{-4}$（1、\SI{0.5}{\milli\second}）：2.08 \\
 \val{"WM"}、2次元、all、Ellis$^{*}$ & $1.1\times10^{-2} \to 2.9\times10^{-3}$（24、48）：1.92（$h$ 1.99、$c$ 1.92） & $4.9\times10^{-3} \to 1.2\times10^{-3}$（2、\SI{1}{\milli\second}）：2.10 \\
 \val{"WM"}、2次元、all、arm、schedule、Carreau$^{*}$ & $8.6\times10^{-3} \to 2.1\times10^{-3}$（24、48）：2.06（$h$ 2.15、$c$ 2.06） & $3.7\times10^{-3} \to 8.8\times10^{-4}$（2、\SI{1}{\milli\second}）：2.07 \\
+\val{"WM"}、1次元、完全な曲率 & $3.1\times10^{-2} \to 7.8\times10^{-3}$（64、128）：2.00（$h$ 1.99、$c$ 2.00） & $2.0\times10^{-2} \to 4.6\times10^{-3}$（1、\SI{0.5}{\milli\second}）：2.12 \\
+\val{"WM"}、2次元、完全な曲率 & $1.8\times10^{-1} \to 4.3\times10^{-2}$（24、48）：2.05（$h$ 1.98、$c$ 2.05） & $7.2\times10^{-2} \to 1.6\times10^{-2}$（2、\SI{1}{\milli\second}）：2.20 \\
+\val{"WM"}、1次元、完全な曲率、Ellis & $5.2\times10^{-2} \to 1.3\times10^{-2}$（64、128）：1.95（$h$ 1.95、$c$ 1.95） & $3.3\times10^{-2} \to 7.9\times10^{-3}$（1、\SI{0.5}{\milli\second}）：2.09 \\
+\val{"WM"}、2次元、完全な曲率、Coriolis & $2.8\times10^{-2} \to 7.5\times10^{-3}$（32、64）：1.93（$h$ 1.81、$c$ 1.93） & $2.1\times10^{-3} \to 5.0\times10^{-4}$（0.5、\SI{0.25}{\milli\second}）：2.07 \\
 \end{yzntable}
 \noindent$^{*}$\,拡散係数を 1次元のケースの十分の一、起伏を半分とした（下記参照）。
 「slip」と記した行は\code{wm\_slip\_1d}と\code{wm\_all\_slip\_1d}である。それぞれ、
@@ -754,6 +761,7 @@ $\lambda h^2$は$h^3/3$と同程度の大きさになる。生成項はすべり
 EllisとCarreauと記した行は\code{wm\_ellis\_1d}、\code{wm\_carreau\_1d}、\code{wm\_ellis\_arm\_sched\_1d}、\code{wm\_ellis\_2d}、\code{wm\_carreau\_arm\_sched\_2d}で、「all」のケースに\key{Fluid.Rheology}を加えたものである。Ellisは$\tau_{1/2} = \SI{20}{\pascal}$、$\alpha = 2.5$、Carreauは$\lambda = \SI{5}{\milli\second}$、$n = 0.5$（粘度は一様）とし、壁面応力10から\SI{40}{\pascal}に対して\cref{eq:rheo-flux}の係数がおよそ1.5から4になるようにした。
 \file{tools/mms\_generate.py}は流束を$h^3 f_G\mathbf{G}/(3\mu) + h^2 f_T\mathbf{T}/(2\mu)$と書き、係数とその$h$、$\mathbf{G}$、$\mathbf{T}$による1階偏微分を記号として扱う。その値は点ごとにソルバー自身の\file{Rheology.h}が与える（その積分は\file{test\_positivity\_mobility.cpp}で別に求めた参照値と比べてある）。
 ソルバーから係数を除くと、1次元のEllisのケースは振幅の3.3倍ずれる。
+「完全な曲率」と記した行は\code{wm\_curv\_1d}、\code{wm\_curv\_2d}、\code{wm\_curv\_ellis\_1d}、\code{wm\_curv\_cor\_2d}であり、\key{Physics.LaplacePressure.Curvature}~$=$~\val{"full"}が効く膜で行う。膜は波長\SI{0.25}{\milli\metre}にわたって$60 \pm 40$~\si{\micro\metre}、基板の凹凸は\SI{10}{\micro\metre}で、傾きは最大1、\cref{eq:fullcurv}の面の重みは0.5まで下がる。粘度\SI{10}{\pascal\second}で毛管による変化の速さを膜自身の速さにそろえ、重力、マランゴニ流束、$c$の輸送も加える。Ellisは$\tau_{1/2} = \SI{3}{\kilo\pascal}$で、壁面応力は最大\SI{5}{\kilo\pascal}である。Coriolisのケースは「Coriolis」の行と同じスケジュールで、膜をエクマン深さ程度の厚さ（\SI{1}{\milli\pascal\second}）とし、表面張力もそれに合わせた。\file{tools/mms\_generate.py}は各ソース項でラプラシアンの代わりに\cref{eq:fullcurv}の曲率を書く。ソース項、勾配を横切るCoriolis流束、Ellis粘度の係数のいずれかに線形の曲率を残すと、ソルバーが発散するか、次数が$-0.06$や0.15に落ちる。Coriolisのケースの$h$は下から2に近づく（24、32、48セルからその倍へで1.78、1.81、1.85）。
 
 鉛直一様モデルで$\Delta x$についての次数が 2を超えるのは、2次の毛管項と 3次の風上化した
 面内重力が混在する漸近域前の状態にあるためで、これらの格子では後者の誤差が支配的である。
@@ -933,7 +941,7 @@ ASCIIリスタートの入力形式でもあるからである。\textbf{書き�
 \code{wm2d\_open}）では、膜に\val{"FreshInlet"}から液を供給して\val{"Outlet"}の辺から排出し、
 辺を通過した量の合計が状態ファイルから引き継がれるようにする。さらに二つ（\code{wm1d\_arm}、
 \code{wm2d\_arm}）はアームを固定して回転させ、前者は起伏のある周期基板の上とする。
-計上したスピンオフの量も引き継がれるようにするためである。さらに三つ（\code{wm1d\_sched}、\code{wm2d\_sched}、\code{cz1d\_sched}）は回転のスケジュールに従い、その傾きの途中でリスタートする。\code{wm1d\_cor}と\code{wm2d\_cor}はコリオリ因子を入れて、\code{wm1d\_ellis}と\code{wm2d\_carreau}は一般化ニュートン粘度で同じことを行う。すべての場ファイル、
+計上したスピンオフの量も引き継がれるようにするためである。さらに三つ（\code{wm1d\_sched}、\code{wm2d\_sched}、\code{cz1d\_sched}）は回転のスケジュールに従い、その傾きの途中でリスタートする。\code{wm1d\_cor}と\code{wm2d\_cor}はコリオリ因子を入れて、\code{wm1d\_ellis}と\code{wm2d\_carreau}は一般化ニュートン粘度で、\code{wm1d\_curv}と\code{wm2d\_curv}は完全な曲率で同じことを行う。すべての場ファイル、
 \file{History.dat}、\file{CalcInfo.dat}、プローブの全行、各部分を通して
 合計したステップ数が、ビット単位で一致しなければならない。状態ファイルがない場合は
 （\cref{sec:ref-numerics:restart}）、固定刻みの二つのケースで出力時刻が保たれ、

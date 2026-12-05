@@ -61,6 +61,13 @@ $\sigma h_0 / L_0^{2}$ then produces the coefficient the code actually builds:
   \Dpn = \frac{\As\,(n-1)(m-1)}{2\,\Hstar\,(n-m)}\;\thetae^{2}.
 \end{equation}
 
+With the full curvature (\key{Physics.LaplacePressure.Curvature}~$=$~\val{"full"},
+\cref{sec:terms:fullcurv}) the surface energy is $\sigma\sqrt{1+|\nabla f|^{2}}$
+and the balance at the contact line is \cref{eq:B-coef} as it stands; the
+code then builds $\Dpn$ with $2(1-\cos\thetae)$ in place of $\thetae^{2}$,
+and the drop meets the substrate at the angle $\thetae$, its slope
+$\tan\thetae$.
+
 Read \cref{eq:dp-def} as a statement about which knobs do what. The angle
 \key{ContactAngle} moves $\Dpn$ as $\thetae^{2}$, so it is the key that sets
 the wetting behavior. The other three --- \key{ExponentN}, \key{ExponentM} and

@@ -153,6 +153,8 @@ void LaplacePressure_WM2D::CalVelocity(Field_WM2D &field)
 	double spo, soo, smo, sMo, sop, som, spm, soM, smp, smm;
 
 	int ix, jy;
+	//  The full curvature: the differences of K across the faces
+	if(_full) FillKOf(field);
 	//  Per-thread workspace. It is created outside the parallel region and
 	//  handed out with firstprivate (declaring it inside would take the
 	//  whole scope with it in a build without OpenMP).
@@ -195,6 +197,12 @@ void LaplacePressure_WM2D::CalVelocity(Field_WM2D &field)
 			Qsx = ( ( (spo-2.0*soo+smo) +(sop-2.0*soo+som)*ratio2x ) -( (soo-2.0*smo+sMo) +(smp-2.0*smo+smm)*ratio2x ) ) * rdx3;
 			Qsy = ( ( (spo-2.0*soo+smo)*ratio2y +(sop-2.0*soo+som) ) -( (spm-2.0*som+smm)*ratio2y +(soo-2.0*som+soM) ) ) * rdy3;
 
+			if(_full)
+			{
+				Qhx = KDiff(svec[gt::mo], svec[gt::oo], dx);
+				Qhy = KDiff(svec[gt::om], svec[gt::oo], dy);
+				Qsx = Qsy = 0;
+			}
 			Qhx *= _Magnitude * DL;
 			Qhy *= _Magnitude * DB;
 			Qsx *= _Magnitude * DL;

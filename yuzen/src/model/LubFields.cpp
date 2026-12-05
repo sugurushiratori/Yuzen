@@ -12,6 +12,7 @@
 #include <fstream>
 
 #include "LubFields.h"
+#include "Curvature.h"
 #include "NonDimensionalNumbers.h"
 #include <cmath>
 #include "FieldVisitor.h"
@@ -301,7 +302,14 @@ void Field_WM1D_Out::ConvertPotential(Field_WM1D &ff, const PotentialParams &pp)
 		if(_G.CheckGhost(xe) != C_Grid1D::Inside) continue;
 		const Xedge xp = _G.ShiftXp(xe), xm = _G.ShiftXm(xe);
 		const double vo = ff.HH(xe) + ff.SS(xe);
-		const double lap = ((ff.HH(xp) + ff.SS(xp)) - 2.0 * vo + (ff.HH(xm) + ff.SS(xm))) / dx2;
+		double lap = ((ff.HH(xp) + ff.SS(xp)) - 2.0 * vo + (ff.HH(xm) + ff.SS(xm))) / dx2;
+		if(pp.full)
+		{
+			const double v[3][3] = {{ff.HH(xm) + ff.SS(xm), ff.HH(xm) + ff.SS(xm), ff.HH(xm) + ff.SS(xm)},
+			                        {vo, vo, vo},
+			                        {ff.HH(xp) + ff.SS(xp), ff.HH(xp) + ff.SS(xp), ff.HH(xp) + ff.SS(xp)}};
+			lap = curvature::At(v, dx, dx, 1, pp.e2, nullptr);
+		}
 		phi(xe) = PotentialAt(ff.HH(xe), vo, ff.CC(xe), lap, pp);
 	}
 	for(int ii = _G.imin(); ii <= _G.imax(); ++ii)
@@ -702,8 +710,16 @@ void Field_WM2D_Out::ConvertPotential(Field_WM2D &ff, const PotentialParams &pp)
 		if(_G.CheckGhost(zf) != C_Grid2D::Inside) continue;
 		auto v = [&](const Zface &z) { return ff.HH(z) + ff.SS(z); };
 		const double vo = v(zf);
-		const double lap = (v(_G.ShiftXp(zf)) - 2.0 * vo + v(_G.ShiftXm(zf))) / dx2
-		                 + (v(_G.ShiftYp(zf)) - 2.0 * vo + v(_G.ShiftYm(zf))) / dy2;
+		double lap = (v(_G.ShiftXp(zf)) - 2.0 * vo + v(_G.ShiftXm(zf))) / dx2
+		           + (v(_G.ShiftYp(zf)) - 2.0 * vo + v(_G.ShiftYm(zf))) / dy2;
+		if(pp.full)
+		{
+			double b[3][3];
+			auto sh = [this](Zface q, int a, int sg)
+			{ return a == 0 ? (sg > 0 ? _G.ShiftXp(q) : _G.ShiftXm(q)) : (sg > 0 ? _G.ShiftYp(q) : _G.ShiftYm(q)); };
+			curvature::Gather(zf, 2, sh, v, b);
+			lap = curvature::At(b, dx, dy, 2, pp.e2, nullptr);
+		}
 		phi(zf) = PotentialAt(ff.HH(zf), vo, ff.CC(zf), lap, pp);
 	}
 	//  Ghosts as their inner neighbor: the edges first, then the corners

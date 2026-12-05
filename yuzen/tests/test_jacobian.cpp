@@ -105,6 +105,17 @@ struct RheoScope
 	RheoScope(const char *m, double a, double b, double c) { gRheo = m; gRheoA = a; gRheoB = b; gRheoC = c; }
 	~RheoScope() { gRheo = "Newtonian"; }
 };
+//  The full curvature (Physics.LaplacePressure.Curvature = "full") for one
+//  case, on a grid shrunk by the factor given, so that the film's slopes
+//  are of order 1 and the face weights 1/sqrt(1 + |grad f|^2) of
+//  Curvature.h run from about 0.4 to 1
+bool gFullCurv = false;
+double gShrink = 1.0;
+struct FullCurvScope
+{
+	explicit FullCurvScope(double shrink) { gFullCurv = true; gShrink = shrink; }
+	~FullCurvScope() { gFullCurv = false; gShrink = 1.0; }
+};
 struct ArmScope
 {
 	explicit ArmScope(double r0) { gArm = r0; }
@@ -148,6 +159,7 @@ Input MakeInput(Term t)
 
 	inp.Physics.ConcField.Model            = "WM";
 	inp.Physics.LaplacePressure.Enable     = (t == tLaplace || t == tCross || t == tAll);
+	inp.Physics.LaplacePressure.Curvature  = gFullCurv ? "full" : "linear";
 	inp.Physics.SolutoCapillarity.Enable   = (t == tSoluto || t == tCross || t == tAll);
 	inp.Physics.VerticalGravity.Enable     = (t == tVertical || t == tCross || t == tAll);
 	inp.Physics.VerticalGravity.Acceleration     = 9.80665;
@@ -195,8 +207,8 @@ Input::I_Grid MakeGrid(bool twoD, int nx, int ny, double scale)
 {
 	Input::I_Grid g;
 	g.Dimension = twoD ? "xyh" : "xh";
-	g.Xmin = -0.5e-3 / scale; g.Xmax = 0.5e-3 / scale;
-	g.Ymin = -0.4e-3 / scale; g.Ymax = 0.4e-3 / scale;
+	g.Xmin = -0.5e-3 / scale / gShrink; g.Xmax = 0.5e-3 / scale / gShrink;
+	g.Ymin = -0.4e-3 / scale / gShrink; g.Ymax = 0.4e-3 / scale / gShrink;
 	if(!twoD) { g.Ymin = -1.0; g.Ymax = 1.0; }
 	g.Nx = nx; g.Ny = twoD ? ny : 1; g.Nz = 1;
 	return g;
@@ -1239,6 +1251,78 @@ TEST_CASE("Rheology: the Jacobian of every term with a generalized Newtonian vis
 		for(BoundaryCondition::tBoundaryCondition e : walls)
 		{
 			CAPTURE((int)e);
+			CHECK(RheoError<WM1D_Traits, Field_WM1D, BoundaryCondition1D>(false, e, IB::KK, 1e-6) < kTol);
+			CHECK(RheoError<WM2D_Traits, Field_WM2D, BoundaryCondition2D>(true, e, IB::KK, 1e-6) < kTol);
+		}
+	}
+}
+
+
+//--------------------------------------------------------------------------
+//  The full curvature (Physics.LaplacePressure.Curvature = "full";
+//  Curvature.h) on films with slopes of order 1: the Jacobian of the
+//  capillary term (and next to a pinned edge), A h face by face is A h and
+//  a closed box keeps its volume, FaceFlux is A h, one flux per face; the
+//  flux across the gradient with the Coriolis factors and the factors of a
+//  generalized Newtonian viscosity, both of which take the same curvature.
+//  That the slopes matter: the capillary flux differs from the linear one
+//  by much more than the tolerance.
+//--------------------------------------------------------------------------
+TEST_CASE("Full curvature: Jacobian, conservative form, face fluxes, with Coriolis and with rheology")
+{
+	FullCurvScope fc(20.0);
+	CHECK(Error1D(tLaplace) < kTol);
+	CHECK(Error2D(tLaplace) < kTol);
+	CHECK(Error1D(tLaplace, true) < kTol);
+	CHECK(Error2D(tLaplace, true) < kTol);
+	const BoundaryCondition::tBoundaryCondition edges[] = {
+		BoundaryCondition::Symmetry, BoundaryCondition::Periodic, BoundaryCondition::Pinning};
+	for(int twoD = 0; twoD < 2; ++twoD)
+	{
+		for(BoundaryCondition::tBoundaryCondition e : edges)
+		{
+			CAPTURE(twoD); CAPTURE((int)e);
+			double agree = 1, sum = 1;
+			Conservative(twoD == 1, false, e, false, agree, sum);
+			CHECK(agree < 1e-13);
+			Conservative(twoD == 1, false, e, true, agree, sum);
+			CHECK(agree < 1e-13);
+			CHECK(sum < 1e-14);
+		}
+		double agree = 1, share = 1;
+		FaceFlux(twoD == 1, tLaplace, IB::KK, agree, share);
+		CHECK(agree < 1e-13);
+		CHECK(share < 1e-13);
+	}
+	const BoundaryCondition::tBoundaryCondition walls[] = {BoundaryCondition::Symmetry, BoundaryCondition::Pinning};
+	for(double sign : {1.0, -1.0})
+	{
+		CoriolisScope cor(sign);
+		for(BoundaryCondition::tBoundaryCondition e : walls)
+		{
+			CAPTURE(sign); CAPTURE((int)e);
+			WithCross(e, [](WM2D_Traits::CoriolisCross &k, Field_WM2D &field, const Shapes &sh)
+			{
+				CHECK(JacobianError<WM2D_Grid>(k, field, sh, 1e-6) < kTol);
+				CHECK(WallLeak<WM2D_Grid>(k, field, sh) < 1e-13);
+				double agree = 1, share = 1;
+				FaceFluxError<WM2D_Grid>(k, field, sh, agree, share);
+				CHECK(agree < 1e-13);
+				CHECK(share < 1e-13);
+				double ag = 1, sum = 1;
+				ConservativeForm<WM2D_Grid>(k, field, sh, true, ag, sum);
+				CHECK(ag < 1e-13);
+				CHECK(sum < 1e-14);
+			});
+		}
+	}
+	for(int fz = 0; fz < 2; ++fz)
+	{
+		RheoScope rs("Ellis", 2.0e3, 2.6, 0);
+		ArmScope arm(fz ? 0.4e-3 / 20.0 : 0.0);
+		for(BoundaryCondition::tBoundaryCondition e : walls)
+		{
+			CAPTURE(fz); CAPTURE((int)e);
 			CHECK(RheoError<WM1D_Traits, Field_WM1D, BoundaryCondition1D>(false, e, IB::KK, 1e-6) < kTol);
 			CHECK(RheoError<WM2D_Traits, Field_WM2D, BoundaryCondition2D>(true, e, IB::KK, 1e-6) < kTol);
 		}

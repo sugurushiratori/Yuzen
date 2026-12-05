@@ -260,6 +260,47 @@ def cor_terms(arm=False, sign=1.0, twoD=False):
     }
 
 
+def curv_terms(twoD, kind=None):
+    """The full curvature of the free surface (Physics.LaplacePressure.
+    Curvature = "full") where it differs from the linear one: a film 60 um
+    thick with waves of 40 um over the wavelength of 0.25 mm (_Film; slopes
+    up to 1, the face weights 1/sqrt(1 + |grad f|^2) down to 0.6 on the
+    film and to 0.5 with the relief of 10 um), a viscosity of 10 Pa s that
+    puts the capillary rate at the film's own, the default gravities of
+    run_mms, the Marangoni flux and the convection and diffusion of c.
+    kind "Ellis": with an Ellis viscosity, tau_1/2 = 3 kPa against wall
+    stresses of up to 5 kPa (factors up to about 3); "Coriolis": the Coriolis factors under the
+    schedule of cor_terms, the film an Ekman depth thick (1 mPa s), the
+    surface tension and the gravities scaled to that viscosity, about an
+    axis at the centre of the domain."""
+    t = {
+        "_Film": (60.0e-6, 40.0e-6),
+        "Initial.SurfaceShape": {"PrecursorRatio": "0.2"},
+        "Fluid.Viscosity": {"BaseValue": "10.0", "Exponent": "3.0", "BaseConc": "0.5"},
+        "Fluid.SurfaceTension": {"Coef": "0.004", "BaseConc": "0.5"},
+        "Fluid.Diffusivity": {"BaseValue": "3.0e-9", "Exponent": "-2.0", "BaseConc": "0.5"},
+        "Physics.ConcField": {"EnableConvection": "true", "EnableDiffusion": "true"},
+        "Physics.LaplacePressure": {"Enable": "true", "Curvature": '"full"'},
+        "Physics.SolutoCapillarity": {"Enable": "true"},
+        "Numerics.ManufacturedSolution": {"ConcMean": "0.5", "ConcAmplitude": "0.1",
+                                          "ConcOmega": "40.0", "ConcPhase": "0.7",
+                                          "ConcWavelength": arr(LX, LY),
+                                          "SubstrateAmplitude": "10.0e-6",
+                                          "SubstrateWavelength": arr(LX, LY)},
+    }
+    if kind == "Ellis":
+        t["Fluid.Rheology"] = {"Model": '"Ellis"', "HalfStress": "3000.0", "Alpha": "2.5"}
+    if kind == "Coriolis":
+        t["Fluid.Viscosity"] = {"BaseValue": "1.0e-3", "Exponent": "0.0", "BaseConc": "0.5"}
+        t["Fluid.SurfaceTension"] = {"BaseValue": "2.5e-6", "Coef": "2.5e-7", "BaseConc": "0.5"}
+        t["Physics.VerticalGravity"] = {"Enable": "true", "Acceleration": "1.0"}
+        t["Physics.HorizontalGravity"] = {"Enable": "true", "Acceleration": arr(2.0, 1.0 if twoD else 0.0)}
+        t["Physics.Centrifugal"] = {"Enable": "true", "RotationRate": "0.0", "RotationAxis": arr(0.0, 0.0),
+                                    "Coriolis": "true"}
+        t["Physics.Centrifugal.Schedule"] = {"Times": arr(0.0, 0.008, T_END), "Rates": arr(200.0, 400.0, 250.0)}
+    return t
+
+
 #  ConcZ has neither the disjoining pressure nor a concentration that varies
 #  in the plane here (cz_conc_terms adds that); everything else that acts on
 #  the film does.
@@ -429,6 +470,7 @@ def run_mms(workdir, exe, model, twoD, nx, dt, extra=None, tag="", after=None):
                                                         "Acceleration": arr(3.0e4, 2.0e4 if twoD else 0.0)}})
     extra = dict(extra or {})
     strat = extra.pop("_Strat", None)
+    extra.pop("_Film", None)
     #  The convection schemes of --scheme / --conc / --height (CZ has no
     #  upwinded term in its film-height equation, and refuses Height)
     cv = {}
@@ -566,6 +608,11 @@ PLAN = [("wm_1d", "WM", False, (32, 64), 2.5e-5, 128, (1e-3, 5e-4), None),
         ("wm_ellis_arm_sched_1d", "WM", False, (64, 128), 2.5e-5, 128, (1e-3, 5e-4), rheo_terms("Ellis", False, arm=True, sched=True)),
         ("wm_ellis_2d", "WM", True, (24, 48), 2.5e-4, 32, (2e-3, 1e-3), rheo_terms("Ellis", True)),
         ("wm_carreau_arm_sched_2d", "WM", True, (24, 48), 2.5e-4, 32, (2e-3, 1e-3), rheo_terms("Carreau", True, arm=True, sched=True)),
+        #  wm_curv_*: the full curvature on steep films (curv_terms)
+        ("wm_curv_1d", "WM", False, (64, 128), 2.5e-5, 128, (1e-3, 5e-4), curv_terms(False)),
+        ("wm_curv_2d", "WM", True, (24, 48), 2.5e-4, 32, (2e-3, 1e-3), curv_terms(True)),
+        ("wm_curv_ellis_1d", "WM", False, (64, 128), 2.5e-5, 128, (1e-3, 5e-4), curv_terms(False, "Ellis")),
+        ("wm_curv_cor_2d", "WM", True, (32, 64), 2.5e-4, 16, (5e-4, 2.5e-4), curv_terms(True, "Coriolis")),
         ("cz_sched_2d", "CZ", True, (16, 32), 1e-4, 32, (2e-3, 1e-3),
          dict(cz_terms(True), **{"Physics.Centrifugal": dict(cz_terms(True)["Physics.Centrifugal"], RotationRate="0.0"),
                                  "Physics.Centrifugal.Schedule": {"Times": arr(0.0, 0.01, T_END),
@@ -663,6 +710,12 @@ def main():
         if args.only and name not in args.only:
             continue
         tag = "_" + name
+        #  A case with a film of its own (curv_terms) sets MEAN and AMP
+        #  for the time of its runs and of its errors
+        global MEAN, AMP
+        film0 = (MEAN, AMP)
+        if extra and "_Film" in extra:
+            MEAN, AMP = extra["_Film"]
         try:
             #  A run the dx and the dt orders both ask for (the same grid and
             #  step) is made once.
@@ -683,6 +736,7 @@ def main():
         except RuntimeError as e:
             print("FAIL %-6s %s" % (name, e))
             bad += 1
+            MEAN, AMP = film0
             continue
         px = math.log(ex[0] / ex[1]) / math.log(grids[1] / grids[0])
         et = [max(abs(a - b) for a, b in zip(h, ref)) / AMP for h in ht]
@@ -710,7 +764,8 @@ def main():
         each = ""
         if len(rx[0][2]) > 1:
             po = {k: math.log(rx[0][2][k] / rx[1][2][k]) / math.log(grids[1] / grids[0]) for k in rx[0][2]}
-            if "u" in po or name.startswith(("wm_all_", "wm_arm_", "wm_sched_")):
+            if "u" in po or name.startswith(("wm_all_", "wm_arm_", "wm_sched_", "wm_curv_1d", "wm_curv_2d",
+                                                "wm_curv_ellis")):
                 ok = ok and min(po.values()) >= args.lo
             each = "  [%s]" % ", ".join("%s %.2e -> %.2e: %.2f" % (k, rx[0][2][k], rx[1][2][k], po[k])
                                         for k in sorted(po))
@@ -724,6 +779,7 @@ def main():
             each += "  dt [%s]" % ", ".join("%s %.2e -> %.2e: %.2f" % (k, de[0][k], de[1][k], pd[k])
                                             for k in sorted(pd))
         bad += not ok
+        MEAN, AMP = film0
         print("%s %-9s error %.2e -> %.2e (order %.2f in dx), dt error %.2e -> %.2e (order %.2f in dt)%s"
               % ("ok  " if ok else "FAIL", name, ex[0], ex[1], px, et[0], et[1], pt, each))
     print("%d failure(s)" % bad)

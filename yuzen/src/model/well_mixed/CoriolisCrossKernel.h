@@ -27,7 +27,11 @@
 *  the face is the mean of the central differences of the two cells,
 *  (v(lo,+t) + v(hi,+t) - v(lo,-t) - v(hi,-t)) / (4 dt), with Phi formed at
 *  each of those cells from its five-point Laplacian: the row of a cell then
-*  reaches 21 points, the 5 x 5 block without its corners. In 1-D the parts
+*  reaches 21 points, the 5 x 5 block without its corners. With the full
+*  curvature (Physics.LaplacePressure.Curvature = "full"; Curvature.h) Phi
+*  takes it in place of the Laplacian (A holds its five-point weights with
+*  the face weights held, Curvature.h; the Jacobian adds their
+*  derivative), and the row reaches the whole 5 x 5 block. In 1-D the parts
 *  across the gradient are along y and the same all along the strip, so
 *  they move nothing; the 1-D model has no such term (NullTermKernel).
 *
@@ -49,6 +53,7 @@
 #include "NonDimensionalNumbers.h"
 #include "LubFields.h"
 #include "GridTraits.h"
+#include "Curvature.h"
 
 #ifdef _DEF_YUZEN_
 namespace yuzen{
@@ -101,6 +106,8 @@ public:
 		_grav = inp_phys.VerticalGravity.Enable;
 		_dis  = inp_phys.DisjoiningPressure.Enable;
 		_mar  = inp_phys.SolutoCapillarity.Enable;
+		_fullK = _cap && nonDim->FullCurvature();
+		_e2 = nonDim->CurvE2();
 		this->_enabled = inp_phys.Centrifugal.Enable && inp_phys.Centrifugal.Coriolis
 		              && (_cap || _grav || _dis || _mar);
 		_Bo = _grav ? nonDim->Bo() : 0.0;
@@ -258,6 +265,41 @@ private:
 		return g;
 	}
 
+	//  The curvature at k of the values get: the full one (Curvature.h) with
+	//  its derivatives by the 3 x 3 block if dK is given, or the five-point
+	//  Laplacian
+	bool _fullK = false;
+	double _e2 = 0;
+	template<class Get>
+	double KAt(Site k, const Get &get, double dK[3][3], double Kw[3][3] = nullptr) const
+	{
+		if(!_fullK) return Lap(k, get);
+		double v[3][3];
+		auto sh = [this](Site q, int a, int sg) { return Shift(q, a == 0 ? sg : 0, a == 1 ? sg : 0); };
+		curvature::Gather(k, 2, sh, get, v);
+		return curvature::At(v, this->_G->dx(), this->_G->dy(), 2, _e2, dK, Kw);
+	}
+	//  With the full curvature at k: the five-point weights Kw of its faces
+	//  (Curvature.h) applied to h and to s, and, jac, dK - Kw
+	void FullParts(Site k, const Field &field, bool jac, double &kh, double &ks, double w[3][3]) const
+	{
+		double dK[3][3], Kw[3][3], hv[3][3], sv[3][3];
+		auto ff = [&field](Site &q) { return field.HH(q) + field.SS(q); };
+		KAt(k, ff, jac ? dK : nullptr, Kw);
+		auto sh = [this](Site q, int a, int sg) { return Shift(q, a == 0 ? sg : 0, a == 1 ? sg : 0); };
+		auto gh = [&field](Site &q) { return field.HH(q); };
+		auto gs = [&field](Site &q) { return field.SS(q); };
+		curvature::Gather(k, 2, sh, gh, hv);
+		curvature::Gather(k, 2, sh, gs, sv);
+		kh = ks = 0;
+		for(int i = 0; i < 3; ++i)
+			for(int j = 0; j < 3; ++j)
+			{
+				kh += Kw[i][j] * hv[i][j];
+				ks += Kw[i][j] * sv[i][j];
+				w[i][j] = jac ? dK[i][j] - Kw[i][j] : Kw[i][j];
+			}
+	}
 	//  The five-point Laplacian at k of the values get
 	template<class Get>
 	double Lap(Site k, const Get &get) const
@@ -299,7 +341,8 @@ private:
 			{
 				const double sig = this->_NonDim->SurfaceTension(cc);
 				auto fs = [&](Site &s) { return hget(s) + field.SS(s); };
-				const double t = ((Lap(c[0], fs) + Lap(c[1], fs)) - (Lap(c[2], fs) + Lap(c[3], fs))) * g.wT;
+				const double t = ((KAt(c[0], fs, nullptr) + KAt(c[1], fs, nullptr))
+				                - (KAt(c[2], fs, nullptr) + KAt(c[3], fs, nullptr))) * g.wT;
 				q.cap = K * (-sig * t);
 			}
 			if(_grav)
@@ -325,8 +368,9 @@ private:
 	}
 
 	//  A (jac = false) or what the Jacobian adds to A (jac = true). Every row
-	//  touches the same 21 entries whatever the values, so that the
-	//  structure of the matrix does not change.
+	//  touches the same 21 entries whatever the values (25, the whole 5 x 5
+	//  block, with the full curvature), so that the structure of the matrix
+	//  does not change.
 	void Assemble(CRS_Matrix &crs, const Field &field, bool jac)
 	{
 		Grid *G = this->_G;
@@ -371,7 +415,21 @@ private:
 						Site ck = Shift(st, cx[k], cy[k]);
 						const double hk = field.HH(ck), sk = field.SS(ck);
 						double ph = 0, ps = 0;
-						if(_cap)
+						if(_fullK)
+						{
+							//  the full curvature, Kw h + Kw s with the face
+							//  weights held: A holds Kw on h, the substrate's
+							//  part on the diagonal over H as below
+							double kh, ks, wk[3][3];
+							FullParts(ck, field, jac, kh, ks, wk);
+							ph += -sig * kh;
+							ps += -sig * ks;
+							const double kw = rs * K * w[k];
+							for(int i = 0; i < 3; ++i)
+								for(int j = 0; j < 3; ++j)
+									add(cx[k] + i - 1, cy[k] + j - 1, kw * (-sig) * wk[i][j]);
+						}
+						else if(_cap)
 						{
 							auto fh = [&](Site &s) { return field.HH(s); };
 							auto fs = [&](Site &s) { return field.SS(s); };
@@ -388,7 +446,8 @@ private:
 						for(int k = 0; k < 4; ++k)
 						{
 							const double kw = rs * K * w[k];
-							if(_cap)
+							if(_fullK) {}	// (entered with the potential above)
+							else if(_cap)
 							{
 								add(cx[k], cy[k], kw * (-sig) * (-2.0/(dx*dx) - 2.0/(dy*dy)));
 								add(cx[k]+1, cy[k], kw * (-sig) / (dx*dx));
@@ -449,7 +508,7 @@ private:
 				for(int ox = -2; ox <= 2; ++ox)
 				{
 					if(ox == 0 && oy == 0) continue;
-					if((ox == 2 || ox == -2) && (oy == 2 || oy == -2)) continue;
+					if(!_fullK && (ox == 2 || ox == -2) && (oy == 2 || oy == -2)) continue;
 					crs(irow, T::Index(G, Shift(st, ox, oy))) += a[ox+2][oy+2];
 				}
 		}

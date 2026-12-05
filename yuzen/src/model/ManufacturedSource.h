@@ -88,6 +88,7 @@ struct MmsParams
 	bool   fz;							// the arm is frozen: the *Arm residuals
 	double Om;							// the rotation rate [rad/s] of the moment (signed)
 	bool   cor;							// the Coriolis factors: the *Cor residuals
+	bool   fc;							// the full curvature (Physics.LaplacePressure.Curvature): the *Full residuals
 	int    rheo;						// [Fluid.Rheology]: 0 Newtonian, 1 Ellis, 2 Carreau (the *Rheo residuals)
 	double rA, rB, rC;					// Ellis tau_1/2 [Pa], alpha; Carreau lambda [s], n, mu_inf [Pa s]
 };

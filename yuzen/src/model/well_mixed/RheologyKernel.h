@@ -44,6 +44,7 @@
 #include "NonDimensionalNumbers.h"
 #include "Rheology.h"
 #include "RheoFaceTable.h"
+#include "Curvature.h"
 
 #ifdef _DEF_YUZEN_
 namespace yuzen{
@@ -71,6 +72,7 @@ public:
 		this->_enabled = nonDim->Rheo().On();
 		_table.on = this->_enabled;
 		_cap  = inp_phys.LaplacePressure.Enable;
+		_fullK = nonDim->FullCurvature();
 		_grav = inp_phys.VerticalGravity.Enable;
 		_dis  = inp_phys.DisjoiningPressure.Enable;
 		_par  = inp_phys.HorizontalGravity.Enable;
@@ -208,6 +210,7 @@ private:
 	mutable RheoFaceTable<T> _table;	// filled by Update, from const passes too
 	std::vector<PhysicsTermBase<T>*> _gTerms;
 	PhysicsTermBase<T> *_tTerm = nullptr, *_cfTerm = nullptr;
+	bool _fullK = false;	// the full curvature (Curvature.h) in the potential
 	bool _cap = false, _grav = false, _dis = false, _par = false, _cf = false, _mar = false;
 	bool _frozen = false;
 	double _n = 3, _m = 2;
@@ -266,7 +269,9 @@ private:
 			for(int ox = -2; ox <= 2; ++ox)
 			{
 				if(ox == 0 && oy == 0) continue;
-				if((ox == 2 || ox == -2) && (oy == 2 || oy == -2)) continue;
+				//  (the corners too with the full curvature: the tangential
+				//  difference of K at a cell reaches its 3 x 3 block)
+				if(!(_fullK && _cap) && (ox == 2 || ox == -2) && (oy == 2 || oy == -2)) continue;
 				Site s = st;
 				for(int k = 0; k < (ox > 0 ? ox : -ox); ++k) s = Nb(s, 0, ox);
 				for(int k = 0; k < (oy > 0 ? oy : -oy); ++k) s = Nb(s, 1, oy);
@@ -295,7 +300,27 @@ private:
 		Grid *G = this->_G;
 		double p = 0;
 		const double hk = field.HH(k), sk = field.SS(k);
-		if(_cap)
+		if(_cap && _fullK)
+		{
+			//  the full curvature of the 3 x 3 block about k
+			double v[3][3], dK[3][3];
+			auto sh = [this](Site q, int a, int sg) { return Nb(q, a, sg); };
+			auto fv = [&field](Site q) { return field.HH(q) + field.SS(q); };
+			curvature::Gather(k, (int)T::nAxis, sh, fv, v);
+			const double dx = T::Spacing(G, 0), dy = (T::nAxis > 1) ? T::Spacing(G, 1) : dx;
+			p += sig * curvature::At(v, dx, dy, (int)T::nAxis, this->_NonDim->CurvE2(), lin ? dK : nullptr);
+			if(lin)
+				for(int i = 0; i < 3; ++i)
+					for(int jj = 0; jj < 3; ++jj)
+					{
+						if(T::nAxis < 2 && jj != 1) continue;
+						Site q = k;
+						if(i != 1) q = Nb(q, 0, i - 1);
+						if(jj != 1) q = Nb(q, 1, jj - 1);
+						lin->Add(T::Index(G, q), j, w*sig*dK[i][jj]);
+					}
+		}
+		else if(_cap)
 		{
 			double lap = 0, cdiag = 0;
 			for(int a = 0; a < T::nAxis; ++a)

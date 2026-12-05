@@ -64,6 +64,11 @@ struct Refusals
 		Sout<<"Input mismatch: "<<key<<" = "<<value<<": "<<why<<nl;
 		ok = false;
 	}
+	void Refuse(const std::string &key, const std::string &value, const char *why)
+	{
+		Sout<<"Input mismatch: "<<key<<" = \""<<value<<"\": "<<why<<nl;
+		ok = false;
+	}
 	void Positive(const std::string &key, double v, const char *what = "must be positive")
 	{
 		if(!(v > 0)) Refuse(key, v, what);
@@ -298,6 +303,16 @@ static bool CheckMeaningful(Input &inp)
 		   && !(inp.Fluid.Rheology.InfiniteViscosity < inp.Fluid.Viscosity.BaseValue))
 			r.Refuse("Fluid.Rheology.InfiniteViscosity", inp.Fluid.Rheology.InfiniteViscosity,
 			         "must be below Fluid.Viscosity.BaseValue (the zero-shear viscosity)");
+	}
+	//  The full curvature of the free surface (LaplacePressureKernel.h,
+	//  Curvature.h): the well-mixed model only.
+	if(inp.Physics.LaplacePressure.Curvature.compare("full") == 0)
+	{
+		if(inp.Physics.LaplacePressure.Enable && inp.Physics.ConcField.Model.compare("CZ") == 0)
+			r.Refuse("Physics.LaplacePressure.Curvature", inp.Physics.LaplacePressure.Curvature,
+			         "is not implemented for Physics.ConcField.Model = \"CZ\" (use \"WM\")");
+		if(!inp.Physics.LaplacePressure.Enable)
+			Global::Warning<<"Physics.LaplacePressure.Curvature = \"full\" with the capillary pressure off: the curvature is not used."<<nl;
 	}
 	if(inp.Physics.Slip.Enable && inp.Physics.Slip.Length == 0)
 		Global::Warning<<"Physics.Slip.Enable = true with Physics.Slip.Length = 0: no slip, the run is the same as without the block."<<nl;

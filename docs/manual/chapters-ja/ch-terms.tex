@@ -18,7 +18,21 @@
 
 この項の移動度は$\hat{\mu}(C)$だけでなく$\hat{\sigma}(C)$も含む。そのため、膜が乾燥して表面張力が変わると、レベリングの速さも変わる。
 
-キーは\key{Physics.LaplacePressure.Enable}だけである（\cref{sec:ref-physics:laplace}）。
+キーは\key{Physics.LaplacePressure.Enable}と\key{Curvature}である（\cref{sec:ref-physics:laplace}）。後者は次の小節で述べる。
+
+\subsection{完全な曲率}
+\label{sec:terms:fullcurv}
+
+$\nabla^2(H+S)$は傾きの小さい表面の曲率である。接触角が数十度の液滴や急な凹凸の上の膜のように傾きが小さくない場合には、\key{Curvature}~$=$~\val{"full"}として表面そのものの曲率
+%
+\begin{equation}\label{eq:fullcurv}
+  K = \nabla\cdot\frac{\nabla F}{\sqrt{1 + \varepsilon^{2}|\nabla F|^{2}}},
+  \qquad F = H + S,\quad \varepsilon = h_0/L_0
+\end{equation}
+%
+を\cref{eq:q-cap}の$\nabla^{2}(H+S)$の代わりに用いる（$\varepsilon\to0$で元に戻る）。これは表面エネルギー$\sigma\!\int\!\sqrt{1 + \varepsilon^{2}|\nabla F|^{2}}\,\mathrm{d}A/\varepsilon^{2}$の変分である。したがって膜は引き続きこのエネルギーを下げる向きに動き、静止した液滴は基板と$\thetae$で交わる円弧（2次元では球冠）となる。移動度は潤滑近似のままである。静止形状はどの傾きでも表面エネルギーで決まる形となるが、そこへ向かう運動は薄膜の運動のままである。分離圧の較正もこれに合わせる。接触線での釣り合いは$\sigma(1-\cos\thetae) = -\int\Pi$そのものとなるので、線形の曲率で$\thetae^{2}/2$を用いるところで、$\Dpn$は$1-\cos\thetae$を用いる（\cref{sec:terms:disjoining}）。
+
+セルの$K$は四つの面から$K = (F_{x+} - F_{x-})/\Delta x + (F_{y+} - F_{y-})/\Delta y$として作る。ここで$F = w\,g_n$、各面の重みは$w = 1/\sqrt{1 + \varepsilon^{2}(g_n^{2} + g_t^{2})}$である。$g_n$は面をまたぐ差分、$g_t$は面に沿う微分で、両側のセルの中心差分の平均をとる。セルの$K$はそのセル自身の$3\times3$ブロックだけの関数であり、どの面から求めても同じ値になる。そのため面の流束$\propto(K_b - K_a)$は、一方のセルから取り去った量と他方のセルに加わる量が厳密に一致する。係数行列には、その時点の重みによる5点作用素を$H$に掛ける形で持たせる（$S$に掛かる分は対角に$H$で割って置く）。こうして係数行列と$H$の積が項そのものになる。ヤコビ行列は重みの微分を加える。これは両側のセルの$3\times3$ブロックに及ぶので、1行は$5\times5$ブロックから四隅を除いた21点となる（1次元では5点）。Coriolisによる勾配を横切る流束（\cref{sec:terms:coriolis}）と一般化ニュートン粘度の係数（\cref{sec:terms:rheology}）も、ポテンシャルに同じ$K$を用いる。2次元でCoriolis因子を用いると、1行は$5\times5$ブロック全体になる。\key{Output.Energy}と\key{WritePotential}もこれに従う。面のエネルギーは$\sigma_f g_n^{2}/\bigl(1 + \sqrt{1 + \varepsilon^{2}(g_n^{2} + g_t^{2})}\bigr)$であり、その微分は1次元では厳密に、2次元では$O(\Delta x^{2})$の精度で$-K$となる。\val{"CZ"}モデルでは使えない。
 
 \section{分離圧}
 \label{sec:terms:disjoining}

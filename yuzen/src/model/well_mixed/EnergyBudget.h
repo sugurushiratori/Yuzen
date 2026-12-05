@@ -40,6 +40,13 @@
 *  and D is then the power of the potential against the flux, not a
 *  dissipation.
 *
+*  With the full curvature (Physics.LaplacePressure.Curvature = "full";
+*  Curvature.h) the face energy sigma_f/2 g^2 becomes
+*  sigma_f g^2 / (1 + sqrt(1 + eps^2 (g^2 + g_t^2))), g_t the derivative
+*  along the face, and phi takes the full curvature in place of the second
+*  difference. In 1-D the derivative of F is then -phi exactly as before;
+*  in 2-D to O(dx^2), g_t entering the energy of a face but not K.
+*
 *  Copyright 2017-2026 Suguru Shiratori, Tokyo City University
 *  SPDX-License-Identifier: Apache-2.0
 **************************************************************************/
@@ -50,6 +57,7 @@
 #include <vector>
 #include "LubFields.h"
 #include "NonDimensionalNumbers.h"
+#include "Curvature.h"
 
 namespace energy_budget {
 
@@ -77,10 +85,14 @@ inline double CellEnergy(double h, double f, const PotentialParams &pp)
 }
 
 //  The energy of a face between two values f of the free surface, dn apart
-inline double FaceEnergy(double fi, double fj, double ci, double cj, double dn, const PotentialParams &pp)
+//  (gt: the derivative along the face, for the full curvature, whose face
+//  energy is curvature::FaceEnergy instead of g^2/2)
+inline double FaceEnergy(double fi, double fj, double ci, double cj, double dn, const PotentialParams &pp,
+                         double gt = 0)
 {
 	if(!pp.capillary) return 0;
 	const double g = (fj - fi) / dn;
+	if(pp.full) return 0.5 * (Sigma(ci, pp) + Sigma(cj, pp)) * curvature::FaceEnergy(g, gt, pp.e2);
 	return 0.25 * (Sigma(ci, pp) + Sigma(cj, pp)) * g * g;
 }
 
@@ -117,7 +129,13 @@ inline void Potential(Field_WM1D &ff, const PotentialParams &pp, std::vector<dou
 	{
 		Xedge xe = G.Of<Xedge>(ii);
 		if(G.CheckGhost(xe) != C_Grid1D::Inside) continue;
-		const double lap = (v(G.ShiftXp(xe)) - 2.0 * v(xe) + v(G.ShiftXm(xe))) / dx2;
+		double lap = (v(G.ShiftXp(xe)) - 2.0 * v(xe) + v(G.ShiftXm(xe))) / dx2;
+		if(pp.full)
+		{
+			const double a = v(G.ShiftXm(xe)), o = v(xe), b = v(G.ShiftXp(xe));
+			const double blk[3][3] = {{a, a, a}, {o, o, o}, {b, b, b}};
+			lap = curvature::At(blk, G.dx(), G.dx(), 1, pp.e2, nullptr);
+		}
 		phi[(size_t)ii] = yuzen::PotentialAt(ff.HH(xe), v(xe), ff.CC(xe), lap, pp);
 	}
 }
@@ -137,12 +155,21 @@ inline double FreeEnergy(Field_WM2D &ff, const PotentialParams &pp, bool periodi
 		if(G.CheckGhost(zf) != C_Grid2D::Inside) continue;
 		F += CellEnergy(ff.HH(zf), v(zf), pp);
 		const Zface xp = G.ShiftXp(zf), xm = G.ShiftXm(zf), yp = G.ShiftYp(zf), ym = G.ShiftYm(zf);
-		F += FaceEnergy(v(zf), v(xp), ff.CC(zf), ff.CC(xp), dx, pp);
-		F += FaceEnergy(v(zf), v(yp), ff.CC(zf), ff.CC(yp), dy, pp);
+		//  The derivative along a face between a and b (full curvature):
+		//  the mean of the central differences of the two cells
+		double tXp = 0, tXm = 0, tYp = 0, tYm = 0;
+		if(pp.full)
+		{
+			auto ty = [&](Zface a, Zface b) { return ((v(G.ShiftYp(a)) - v(G.ShiftYm(a))) + (v(G.ShiftYp(b)) - v(G.ShiftYm(b)))) / (4.0*dy); };
+			auto tx = [&](Zface a, Zface b) { return ((v(G.ShiftXp(a)) - v(G.ShiftXm(a))) + (v(G.ShiftXp(b)) - v(G.ShiftXm(b)))) / (4.0*dx); };
+			tXp = ty(zf, xp); tXm = ty(xm, zf); tYp = tx(zf, yp); tYm = tx(ym, zf);
+		}
+		F += FaceEnergy(v(zf), v(xp), ff.CC(zf), ff.CC(xp), dx, pp, tXp);
+		F += FaceEnergy(v(zf), v(yp), ff.CC(zf), ff.CC(yp), dy, pp, tYp);
 		if(!periodicX && G.CheckGhost(xm) != C_Grid2D::Inside)
-			F += FaceEnergy(v(xm), v(zf), ff.CC(xm), ff.CC(zf), dx, pp);
+			F += FaceEnergy(v(xm), v(zf), ff.CC(xm), ff.CC(zf), dx, pp, tXm);
 		if(!periodicY && G.CheckGhost(ym) != C_Grid2D::Inside)
-			F += FaceEnergy(v(ym), v(zf), ff.CC(ym), ff.CC(zf), dy, pp);
+			F += FaceEnergy(v(ym), v(zf), ff.CC(ym), ff.CC(zf), dy, pp, tYm);
 	}
 	return F * dx * dy;
 }
@@ -158,8 +185,16 @@ inline void Potential(Field_WM2D &ff, const PotentialParams &pp, std::vector<dou
 		Zface zf = G.Of<Zface>(ii);
 		if(G.CheckGhost(zf) != C_Grid2D::Inside) continue;
 		const double vo = v(zf);
-		const double lap = (v(G.ShiftXp(zf)) - 2.0 * vo + v(G.ShiftXm(zf))) / dx2
-		                 + (v(G.ShiftYp(zf)) - 2.0 * vo + v(G.ShiftYm(zf))) / dy2;
+		double lap = (v(G.ShiftXp(zf)) - 2.0 * vo + v(G.ShiftXm(zf))) / dx2
+		           + (v(G.ShiftYp(zf)) - 2.0 * vo + v(G.ShiftYm(zf))) / dy2;
+		if(pp.full)
+		{
+			double blk[3][3];
+			auto sh = [&G](Zface q, int a, int sg)
+			{ return a == 0 ? (sg > 0 ? G.ShiftXp(q) : G.ShiftXm(q)) : (sg > 0 ? G.ShiftYp(q) : G.ShiftYm(q)); };
+			curvature::Gather(zf, 2, sh, v, blk);
+			lap = curvature::At(blk, G.dx(), G.dy(), 2, pp.e2, nullptr);
+		}
 		phi[(size_t)ii] = yuzen::PotentialAt(ff.HH(zf), vo, ff.CC(zf), lap, pp);
 	}
 }

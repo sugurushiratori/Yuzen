@@ -97,8 +97,8 @@ ctest --test-dir build
 
 \begin{plain}
 $ ./build/bin/yuzen_tests
-[doctest] test cases:    132 |    132 passed | 0 failed | 0 skipped
-[doctest] assertions: 184888 | 184888 passed | 0 failed |
+[doctest] test cases:    134 |    134 passed | 0 failed | 0 skipped
+[doctest] assertions: 185014 | 185014 passed | 0 failed |
 \end{plain}
 
 ファイルごとの内訳を\Cref{tab:testfiles}に示す。
@@ -122,8 +122,8 @@ $ ./build/bin/yuzen_tests
 \file{test\_source.cpp}            & 2 & 15 & ノズルアームの角度と回転速度の積分の比較 \\
 \file{test\_opt.cpp}               & 2 & 29 & \env{YUZEN\_OPT}と\env{YUZEN\_GRAIN}スイッチの解釈 \\
 \file{test\_thread\_cap.cpp}        & 5 & 65 & スレッド数の上限 \\
-\file{test\_jacobian.cpp}          & 12 & 2,397 & 各項のヤコビアンと有限差分の比較（1次元と 2次元、全対流スキーム、すべりの有無、固定アーム、両方の回転向きでのコリオリ因子）。壁を通る流束がないこと。毛管項と重力項のセル界面ごとの$A\cdot h$。各項のセル界面流束と$A\cdot h$の比較 \\ \midrule
-合計                               & 132 & 184,888 & \\
+\file{test\_jacobian.cpp}          & 14 & 2,523 & 各項のヤコビアンと有限差分の比較（1次元と 2次元、全対流スキーム、すべりの有無、固定アーム、両方の回転向きでのコリオリ因子。2次元では勾配と直交する流束も）。壁を通る流束がないこと。毛管項と重力項のセル界面ごとの$A\cdot h$。各項のセル界面流束と$A\cdot h$の比較 \\ \midrule
+合計                               & 134 & 185,014 & \\
 \end{yzntable}
 
 アサーションの列の読み方には注意が要る。\textbf{この列はケース内のループがチェックに
@@ -480,6 +480,7 @@ $\omega = -\tfrac13 H_0^3k^2\bigl(k^2 + \Bo - \Dpn\,\Pihat'(H_0)\bigr)$と書け
 \code{spin\_cor\_1d} & \key{Physics.Centrifugal.Coriolis}。固定アーム上の\SI{160}{\micro\metre}の平坦な周期水膜を\SI{100}{\radian\per\second}で回す（$h_0/\delta = 1.6$）。吸い込み$2\rho\omega^2h^3\operatorname{Re}\varphi/(3\mu)$を一様な膜の常微分方程式と\SI{4}{\milli\second}にわたって比較。$\Delta t$ = 0.1と\SI{0.05}{\milli\second}。因子を除いた参照解は変化量の0.61だけずれる & $\Delta t$について次数 2.00（$6.5\times10^{-7}$） \\
 \code{spin\_cor\_sched\_1d} & 同上で、回転数を静止から\SI{1}{\milli\second}で上げ、保ち、静止を通って\SI{-60}{\radian\per\second}まで反転させる。$\operatorname{Im}\varphi$で外向きに曲げられたオイラー力により、回転数が上がる間に膜は2.7倍に厚くなる。因子を除いた参照解は7.5ずれる & $\Delta t$について次数 2.04 \\
 \code{spin\_cor\_radial\_*} & 軸（\val{"Symmetry"}）から\SI{5}{\milli\metre}の\val{"Outlet"}までの帯に$r < \SI{1}{\milli\metre}$で給液し、毛管圧なし、コリオリ因子ありで定常$r q = S\min(r,R)^2/2$まで解く。ノズルの下では一様。$1.5R$より外では$\Delta x$について1次（給液の縁の折れ目を風上化が下流へ運ぶ）。因子を除いた参照解は0.23ずれる & ノズルの下で$1.6\times10^{-15}$。次数 1.02（100、200セル） \\
+\code{spin\_cor\_radial\_2d\_*} & 同じことを2次元で、軸のまわりの正方形$[-5, 5]^2$~\si{\milli\metre}、\val{"Outlet"}の辺、$40\times40$セルで行う。膜は軸のまわりにも流れる（$\operatorname{Im}\varphi$で曲げられた遠心力）。この流束の発散は0である。因子を除いた参照解は0.23ずれる & ノズルの下で$1.1\times10^{-15}$。$1.5R$から$4$~\si{\milli\metre}の間で$9.0\times10^{-3}$ \\
 \code{spin\_arm\_balance} & \file{periodic\_1d\_reg}の起伏のある周期基板（適応刻み）と、2次元の台地の上で、アームを固定し、$\mu(c)$とマランゴニ流束を含めて乾燥させる。吸い込みを計上した$|\code{VolErr}|$、$|\code{ResinVolErr}|$ & $\le 10^{-12}$（$4\times10^{-15}$） \\
 \code{evap\_wm} & 乾燥する平坦な膜と常微分方程式の比較。$\Delta t$ = 10と\SI{5}{\milli\second} & $\Delta t$について次数 2.00 \\
 \code{evap\_cz} & 同上を\val{"CZ"}で & 次数 2.16 \\
@@ -718,9 +719,11 @@ SymPyがインストールされている場合、\code{ctest}はこのファイ
 \val{"WM"}、2次元、all、schedule$^{*}$ & $7.3\times10^{-3} \to 1.7\times10^{-3}$（24、48）：2.11（$h$ 2.11、$c$ 2.34） & $1.2\times10^{-3} \to 2.9\times10^{-4}$（2、\SI{1}{\milli\second}）：2.07 \\
 \val{"WM"}、2次元、all、arm、schedule$^{*}$ & $6.7\times10^{-3} \to 1.6\times10^{-3}$（24、48）：2.11（$h$ 2.11、$c$ 2.42） & $1.2\times10^{-3} \to 2.8\times10^{-4}$（2、\SI{1}{\milli\second}）：2.07 \\
 \val{"CZ"}、2次元、all、schedule & $3.6\times10^{-2} \to 9.0\times10^{-3}$（16、32）：1.98 & $3.9\times10^{-3} \to 9.8\times10^{-4}$（2、\SI{1}{\milli\second}）：2.00 \\ \midrule
-\val{"WM"}、1次元、Coriolis & $1.8\times10^{-3} \to 3.2\times10^{-4}$（64、128）：2.49（$h$ 2.49、$c$ 1.86） & $7.1\times10^{-4} \to 1.7\times10^{-4}$（1、\SI{0.5}{\milli\second}）：2.09 \\
-\val{"WM"}、1次元、Coriolis、$\omega < 0$ & $1.8\times10^{-3} \to 3.2\times10^{-4}$（64、128）：2.49 & $7.1\times10^{-4} \to 1.7\times10^{-4}$（1、\SI{0.5}{\milli\second}）：2.09 \\
-\val{"WM"}、1次元、Coriolis、arm & $2.3\times10^{-3} \to 5.2\times10^{-4}$（64、128）：2.17（$h$ 2.17、$c$ 2.10） & $9.3\times10^{-4} \to 2.2\times10^{-4}$（1、\SI{0.5}{\milli\second}）：2.06 \\
+\val{"WM"}、1次元、Coriolis & $1.9\times10^{-3} \to 4.0\times10^{-4}$（64、128）：2.24（$h$ 2.24、$c$ 2.22） & $1.3\times10^{-3} \to 2.9\times10^{-4}$（1、\SI{0.5}{\milli\second}）：2.19 \\
+\val{"WM"}、1次元、Coriolis、$\omega < 0$ & $1.9\times10^{-3} \to 4.0\times10^{-4}$（64、128）：2.24 & $1.3\times10^{-3} \to 2.9\times10^{-4}$（1、\SI{0.5}{\milli\second}）：2.19 \\
+\val{"WM"}、1次元、Coriolis、arm & $2.9\times10^{-3} \to 6.8\times10^{-4}$（64、128）：2.10（$h$ 2.10、$c$ 2.02） & $1.1\times10^{-3} \to 2.5\times10^{-4}$（1、\SI{0.5}{\milli\second}）：2.12 \\
+\val{"WM"}、2次元、Coriolis & $3.6\times10^{-2} \to 8.2\times10^{-3}$（24、48）：2.11（$h$ 2.11、$c$ 2.39） & $5.3\times10^{-3} \to 1.3\times10^{-3}$（0.5、\SI{0.25}{\milli\second}）：2.09 \\
+\val{"WM"}、2次元、Coriolis、arm & $3.7\times10^{-2} \to 1.0\times10^{-2}$（24、48）：1.88（$h$ 1.88、$c$ 1.48） & $8.2\times10^{-3} \to 2.1\times10^{-3}$（0.5、\SI{0.25}{\milli\second}）：1.97 \\
 \end{yzntable}
 \noindent$^{*}$\,拡散係数を 1次元のケースの十分の一、起伏を半分とした（下記参照）。
 「slip」と記した行は\code{wm\_slip\_1d}と\code{wm\_all\_slip\_1d}である。それぞれ、
@@ -735,10 +738,11 @@ $\lambda h^2$は$h^3/3$と同程度の大きさになる。生成項はすべり
 \key{Physics.Centrifugal.Schedule}の回転数を\SI{8}{\milli\second}で1000から\SI{4000}{\radian\per\second}に上げ、実行の終わりまでに2500に下げる。2次元では\cref{eq:q-euler}のオイラー力も働く。
 \val{"CZ"}では回転数を$-3000$から\SI{3000}{\radian\per\second}にし、\SI{20}{\milli\second}で元に戻す。こうするとオイラー力は遠心力と同程度になる。
 ソルバーからオイラー力を除くと、2次元の次数は1.64、1.15、1.66に落ちる。
-「Coriolis」と記した行は\code{wm\_cor\_1d}、\code{wm\_cor\_neg\_1d}、\code{wm\_cor\_arm\_1d}で、\key{Physics.Centrifugal.Coriolis}を指定し、回転数を200、400、\SI{250}{\radian\per\second}と変える（$\omega < 0$の行はその$-1$倍で、最初の行の鏡像なので最後の桁まで同じ結果になる）。
-コリオリ因子が効くのは膜厚がエクマン層の厚さ程度のときで、そのとき膜はおよそ1回転でスピンオフする。そこで粘度を\SI{1.5e-5}{\pascal\second}として5µmの膜をエクマン層の0.4〜1.1倍の厚さにし、ほかの項もそれに合わせて調整した（毛管圧は切る）。
-\file{tools/mms\_generate.py}はエクマン移動度を$h$の関数として扱い、その値と1階微分はソルバー自身の\file{CoriolisProfile.h}から与える。
-駆動力と直交する成分を生成項から除くと、次数は0に落ちる。
+「Coriolis」と記した行は\code{wm\_cor\_1d}、\code{wm\_cor\_neg\_1d}、\code{wm\_cor\_arm\_1d}、\code{wm\_cor\_2d}、\code{wm\_cor\_arm\_2d}で、\key{Physics.Centrifugal.Coriolis}を指定し、回転数を200、400、\SI{250}{\radian\per\second}と変える（$\omega < 0$の行はその$-1$倍で、1次元では最初の行の鏡像なので最後の桁まで同じ結果になる）。
+コリオリ因子が効くのは膜厚がエクマン層の厚さ程度のときで、そのとき膜はおよそ1回転でスピンオフする。そこで粘度を\SI{1.5e-5}{\pascal\second}として5µmの膜をエクマン層の0.4〜1.1倍の厚さにし、ほかの項もすべてそれに合わせて調整した（表面張力は\SI{1e-4}{\newton\per\metre}）。
+\file{tools/mms\_generate.py}はエクマン移動度を$h$の関数として扱い、その値と1階微分はソルバー自身の\file{CoriolisProfile.h}から与える。2次元の生成項は駆動力と直交する成分をすべて含む。
+曲げられた成分を生成項から除くと（1次元）、あるいは勾配と直交する流束をソルバーから除くと（2次元）、次数は$-0.01$と0.15に落ちる。
+2次元の$\Delta t$についての次数は16セル、0.5と\SI{0.25}{\milli\second}で測る。1と\SI{0.5}{\milli\second}では\SI{8}{\milli\second}の傾きに対してまだ刻みが粗い（1.70、その次が2.09）。アームを固定した2次元のケースでは$c$は下から2に近づく（24から48セルで1.48、32から64セルで1.60。コリオリ因子なしでは2.13）。
 
 鉛直一様モデルで$\Delta x$についての次数が 2を超えるのは、2次の毛管項と 3次の風上化した
 面内重力が混在する漸近域前の状態にあるためで、これらの格子では後者の誤差が支配的である。
@@ -918,7 +922,7 @@ ASCIIリスタートの入力形式でもあるからである。\textbf{書き�
 \code{wm2d\_open}）では、膜に\val{"FreshInlet"}から液を供給して\val{"Outlet"}の辺から排出し、
 辺を通過した量の合計が状態ファイルから引き継がれるようにする。さらに二つ（\code{wm1d\_arm}、
 \code{wm2d\_arm}）はアームを固定して回転させ、前者は起伏のある周期基板の上とする。
-計上したスピンオフの量も引き継がれるようにするためである。さらに三つ（\code{wm1d\_sched}、\code{wm2d\_sched}、\code{cz1d\_sched}）は回転のスケジュールに従い、その傾きの途中でリスタートする。\code{wm1d\_cor}はコリオリ因子を入れて同じことを行う。すべての場ファイル、
+計上したスピンオフの量も引き継がれるようにするためである。さらに三つ（\code{wm1d\_sched}、\code{wm2d\_sched}、\code{cz1d\_sched}）は回転のスケジュールに従い、その傾きの途中でリスタートする。\code{wm1d\_cor}と\code{wm2d\_cor}はコリオリ因子を入れて同じことを行う。すべての場ファイル、
 \file{History.dat}、\file{CalcInfo.dat}、プローブの全行、各部分を通して
 合計したステップ数が、ビット単位で一致しなければならない。状態ファイルがない場合は
 （\cref{sec:ref-numerics:restart}）、固定刻みの二つのケースで出力時刻が保たれ、

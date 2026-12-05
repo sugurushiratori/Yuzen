@@ -185,6 +185,27 @@ public:
 		if(_cor) return 2.0*(h1*h1)*(h2*h2) / (h1 + h2) * RePhi(0.5*(h1 + h2));
 		return 2.0*(h1*h1)*(h2*h2) / (h1 + h2);
 	}
+	/**
+	 * @brief The face mobility across the gradient with the Coriolis
+	 *        factors: the no-slip face mobility times sign(w) Im phi at the
+	 *        mean height (Face carries Re phi there), zero where either
+	 *        side is dry; 0 without the factors.
+	 */
+	double FacePerp(double h1, double h2) const
+	{
+		if(!_cor || !(h1 > 0) || !(h2 > 0)) return 0;
+		coriolis::cplx f, df; coriolis::Phi(_E*0.5*(h1 + h2), f, df);
+		return _sgn * 2.0*(h1*h1)*(h2*h2) / (h1 + h2) * f.imag();
+	}
+	/** @brief dFacePerp / dh1. */
+	double FacePerp_d1(double h1, double h2) const
+	{
+		if(!_cor || !(h1 > 0) || !(h2 > 0)) return 0;
+		coriolis::cplx f, df; coriolis::Phi(_E*0.5*(h1 + h2), f, df);
+		const double fn = 2.0*(h1*h1)*(h2*h2) / (h1 + h2);
+		const double dn = 2.0*(h1*h2*h2)*(h1+h2+h2) / ((h1 + h2)*(h1 + h2));
+		return _sgn * (dn*f.imag() + fn*0.5*_E*df.imag());
+	}
 	/** @brief dFace / dh1. */
 	double Face_d1(double h1, double h2) const
 	{

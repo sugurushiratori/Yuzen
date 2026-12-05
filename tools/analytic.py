@@ -76,7 +76,9 @@ should fall at a known rate, it is the rate that is checked, from two runs:
                     outflow is the q/r of the axisymmetric divergence);
                     uniform and exact under the nozzle, first order in dx
                     beyond it (the supply's edge is a kink the upwinding
-                    carries downstream); _ctrl without the factors fails
+                    carries downstream); _ctrl without the factors fails;
+                    _2d_* the same on the square about the axis, where the
+                    film also flows round the axis
     spin_arm_balance  the frozen arm on a patterned periodic substrate,
                     drying, 1-D and 2-D: |VolErr| and |ResinVolErr| at
                     rounding, the spin-off counted as outflowed
@@ -1617,6 +1619,7 @@ def check_spin_cor(workdir, exe, dt=1e-4, steps=40, sched=False, ctrl=False):
 
 
 RAD_R, RAD_L, RAD_S = 1e-3, 5e-3, 4.5e-3    # nozzle radius, domain, supply (m, m, m/s)
+_RADIAL_RUNS = {}       # the runs of the radial checks, by directory (each check reads one run twice)
 
 
 def radial_ref(r, cor):
@@ -1665,10 +1668,12 @@ def check_spin_cor_radial(workdir, exe, nx=100, cor=True, ref=None, dt=2e-3, ste
         "Boundary.XminBC": {"Type": '"Symmetry"'}, "Boundary.XmaxBC": {"Type": '"Outlet"'}})
     s = fixed_steps(s, dt, steps, dt * steps)
     d = os.path.join(workdir, "spin_cor_radial_%d_%d" % (nx, cor))
-    rc, log = run(exe, d, "a", s, 900)
-    if rc != 0:
-        return None, "run failed: " + log[-400:]
-    t, (f, n, _, _) = fields(os.path.join(d, "a"), dt * steps)[-1]
+    if d not in _RADIAL_RUNS:
+        rc, log = run(exe, d, "a", s, 900)
+        if rc != 0:
+            return None, "run failed: " + log[-400:]
+        _RADIAL_RUNS[d] = fields(os.path.join(d, "a"), dt * steps)[-1]
+    t, (f, n, _, _) = _RADIAL_RUNS[d]
     rf = cor if ref is None else ref
     inner, outer = 0.0, 0.0
     for i in range(n):
@@ -1678,6 +1683,56 @@ def check_spin_cor_radial(workdir, exe, nx=100, cor=True, ref=None, dt=2e-3, ste
         if r < RAD_R:
             inner = max(inner, e)
         elif r > 1.5 * RAD_R:
+            outer = max(outer, e)
+    return (inner, outer), None
+
+
+def check_spin_cor_radial_2d(workdir, exe, nx=40, cor=True, ref=None, dt=2e-3, steps=1000):
+    """check_spin_cor_radial in 2-D: the square [-L, L]^2 about the axis,
+    Outlet on every edge, the nozzle at the centre (SubRegions 10 for the
+    cells its edge cuts). With the Coriolis factors the film also flows
+    round the axis (the centrifugal force turned by Im phi, and the
+    capillary-free potential terms across their gradient), a flux whose
+    divergence vanishes. Returns (largest relative error under the nozzle,
+    r < R - 2 dx, where the film is uniform and the scheme exact, and
+    between 1.5 R and 0.8 L)."""
+    s = quiet(case("nozzle_1d_fixed"), periodic=False)
+    s = wave_film(s, 1.0, 0.0, 1.0)
+    s = edit_toml(s, {}, {
+        "Grid": {"Dimension": '"xyh"', "Xmin": repr(-RAD_L), "Xmax": repr(RAD_L), "Nx": str(nx),
+                 "Ymin": repr(-RAD_L), "Ymax": repr(RAD_L), "Ny": str(nx)},
+        "Substrate": {"TotalHeight": "0.0"},
+        "Initial.SurfaceShape": {"TotalHeight": "1e-4"},
+        "Physics.LaplacePressure": {"Enable": "false"},
+        "Physics.ConcField": {"Model": '"None"'},
+        "Fluid.Viscosity": {"BaseValue": repr(COR_MU), "Exponent": "0.0"},
+        "Physics.Centrifugal": {"Enable": "true", "RotationRate": repr(COR_W),
+                                "RotationAxis": arr(0.0, 0.0), "Coriolis": "true" if cor else "false"},
+        "Physics.Source": {"Radius": repr(RAD_R), "InletRate": repr(RAD_S), "ArmLength": "0.0",
+                           "ArmCenter": arr(0.0, 0.0), "TimeConstant": "1e-3", "SubRegions": "10"},
+        "Boundary.XminBC": {"Type": '"Outlet"'}, "Boundary.XmaxBC": {"Type": '"Outlet"'},
+        "Boundary.YminBC": {"Type": '"Outlet"'}, "Boundary.YmaxBC": {"Type": '"Outlet"'}})
+    s = fixed_steps(s, dt, steps, dt * steps)
+    d = os.path.join(workdir, "spin_cor_radial2d_%d_%d" % (nx, cor))
+    if d not in _RADIAL_RUNS:
+        rc, log = run(exe, d, "a", s, 1800)
+        if rc != 0:
+            return None, "run failed: " + log[-400:]
+        _RADIAL_RUNS[d] = fields(os.path.join(d, "a"), dt * steps)[-1]
+    t, (f, n, ny, _) = _RADIAL_RUNS[d]
+    rf = cor if ref is None else ref
+    dx = 2 * RAD_L / nx
+    inner, outer = 0.0, 0.0
+    for k in range(len(f["HH"])):
+        x, y = f["xx"][k] * 1e-3, f["yy"][k] * 1e-3
+        if abs(x) > RAD_L or abs(y) > RAD_L:
+            continue                    # ghost cells, if written
+        r = math.hypot(x, y)
+        hr = radial_ref(max(r, 1e-12), rf)
+        e = abs(f["HH"][k] * 1e-6 - hr) / hr
+        if r < RAD_R - 2 * dx:
+            inner = max(inner, e)
+        elif 1.5 * RAD_R < r < 0.8 * RAD_L:
             outer = max(outer, e)
     return (inner, outer), None
 
@@ -2507,6 +2562,12 @@ def plan():
          lambda: check_spin_cor_radial(W, X, nx=100)[0][0], 0.0, 1e-10),
         ("spin_cor_radial_ctrl", "... the reference without the Coriolis factors must miss it",
          lambda: check_spin_cor_radial(W, X, nx=100, ref=False)[0][0], 0.1, float("inf")),
+        ("spin_cor_radial_2d_in", "the same in 2-D, the square about the axis, Outlet edges (the film also flows round the axis): uniform under the nozzle, error there",
+         lambda: check_spin_cor_radial_2d(W, X, nx=40)[0][0], 0.0, 1e-10),
+        ("spin_cor_radial_2d_out", "... between 1.5 R and 0.8 L on 40 x 40 cells, against the root of r q = S R^2/2",
+         lambda: check_spin_cor_radial_2d(W, X, nx=40)[0][1], 0.0, 2e-2),
+        ("spin_cor_radial_2d_ctrl", "... the reference without the Coriolis factors misses it under the nozzle",
+         lambda: check_spin_cor_radial_2d(W, X, nx=40, ref=False)[0][0], 0.1, float("inf")),
         ("spin_cor_radial_out", "... beyond 1.5 R against the root of r q = S R^2/2, order in dx (100, 200 cells; first order from the kink at R)",
          lambda: order(check_spin_cor_radial(W, X, nx=100)[0][1], check_spin_cor_radial(W, X, nx=200)[0][1]), 0.9, 1.2),
         ("spin_sched_cz", "ConcZ with the schedule, a spinning closed box: order in dt (4, 2 ms)",

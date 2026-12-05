@@ -23,6 +23,8 @@
 #include "SolutoCapillarityKernel.h"
 #include "CentrifugalKernel.h"
 #include "CoriolisBodyKernel.h"
+#include "CoriolisCrossKernel.h"
+#include "CoriolisParallelKernel.h"
 #include "ParallelGravityKernel.h"
 
 #include "LaplacePressure_1D.h"
@@ -53,8 +55,10 @@ struct WM1D_Traits : public WM1D_Grid
 	typedef LaplacePressure_WM1D                LaplacePressure;
 	typedef VerticalGravityKernel<WM1D_Grid>    VerticalGravity;
 	typedef ParallelGravityKernel<WM1D_Grid>    ParallelGravity;
+	typedef CoriolisParallelKernel<WM1D_Grid>   CoriolisParallel;
 	typedef CentrifugalKernel<WM1D_Grid>        Centrifugal;
 	typedef CoriolisBodyKernel<WM1D_Grid>       CoriolisBody;
+	typedef NullTermKernel<WM1D_Grid>           CoriolisCross;	// nothing across the gradient in 1-D
 	typedef SolutoCapillarityKernel<WM1D_Grid>  SolutoCapillarity;
 	typedef DisjoiningPressureKernel<WM1D_Grid> DisjoiningPressure;
 	typedef Source_WM1D                         Source;
@@ -75,8 +79,10 @@ struct WM2D_Traits : public WM2D_Grid
 	typedef LaplacePressure_WM2D                LaplacePressure;
 	typedef VerticalGravityKernel<WM2D_Grid>    VerticalGravity;
 	typedef ParallelGravityKernel<WM2D_Grid>    ParallelGravity;
+	typedef CoriolisParallelKernel<WM2D_Grid>   CoriolisParallel;
 	typedef CentrifugalKernel<WM2D_Grid>        Centrifugal;
 	typedef CoriolisBodyKernel<WM2D_Grid>       CoriolisBody;
+	typedef CoriolisCrossKernel2D               CoriolisCross;
 	typedef SolutoCapillarityKernel<WM2D_Grid>  SolutoCapillarity;
 	typedef DisjoiningPressureKernel<WM2D_Grid> DisjoiningPressure;
 	typedef Source_WM2D                         Source;

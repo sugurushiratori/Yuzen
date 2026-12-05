@@ -298,11 +298,26 @@ rate rises, $\operatorname{Im}\varphi < 0$), with its own share of the sideways 
 of the spin-off sink of a frozen arm, $2\rho\,(\omega^2 h^3\operatorname{Re}\varphi +
 s\dot\omega h^3\operatorname{Im}\varphi)/(3\mu)$. Both are upwinded like the centrifugal term.
 
-This version takes the 1-D \val{"WM"} model only. The 2-D model needs the
-flux across the gradient of the potential terms as well, and is refused, as
-are \val{"CZ"} (its velocity profile is the parabola), \key{Physics.Slip}, and
-a viscosity that follows the concentration (\key{Fluid.Viscosity.Exponent}
-other than 0; $\delta$ is that of $\mu_0$).
+In 2-D every part across the forcing acts. For the body forces (the
+centrifugal and Euler forces, the in-plane gravity) it is a body force of
+its own, $s\operatorname{Im}\varphi\,\mathbf{e}_z\times\mathbf{G}$, upwinded on its own
+sign with the mobility $|H^3\operatorname{Im}\varphi|$. For the potential terms, whose
+potential is $\Phi = -\hat\sigma\nabla^2(H+S) + \mathrm{Bo}\,(H+S) - \mathrm{Dp}\,\hat\Pi(H)$,
+the flux through an $x$ face is $\frac13 D^\perp_f/\hat\mu_f\;\partial_y\Phi$ and
+through a $y$ face $-\frac13 D^\perp_f/\hat\mu_f\;\partial_x\Phi$, with the face
+mobility $D^\perp_f$ the no-slip one times $s\operatorname{Im}\varphi$ at the mean height
+(zero where either side is dry) and the derivative along the face the mean
+of the central differences of its two cells, $\Phi$ formed at each from its
+five-point Laplacian: the row of a cell reaches 21 points, the $5\times5$
+block without its corners. The Marangoni flux turns the same way, with
+$H\,s\operatorname{Im}\psi$ at the mean height. Each face's flux is formed once, so the
+term keeps the volume to rounding; a wall face carries none. In the
+continuum the part across the gradient does no work against $\Phi$;
+discretely its power is of order $\Delta x^2$ (\code{Energy.dat} counts it).
+
+\val{"CZ"} (its velocity profile is the parabola), \key{Physics.Slip}, and a
+viscosity that follows the concentration (\key{Fluid.Viscosity.Exponent}
+other than 0; $\delta$ is that of $\mu_0$) are refused.
 
 \section{Solutal capillarity (Marangoni)}
 \label{sec:terms:marangoni}

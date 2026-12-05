@@ -51,7 +51,7 @@ namespace {
 
 const double PI = 3.14159265358979323846;
 
-enum Term { tLaplace, tVertical, tParallel, tCentrifugal, tSoluto, tDisjoining, tCoriolis };
+enum Term { tLaplace, tVertical, tParallel, tCentrifugal, tSoluto, tDisjoining, tCoriolis, tCross, tCorPar };
 
 const char *Name(Term t)
 {
@@ -63,6 +63,8 @@ const char *Name(Term t)
 	case tCentrifugal: return "centrifugal";
 	case tSoluto:      return "Marangoni";
 	case tCoriolis:    return "centrifugal and Euler across G (Coriolis)";
+	case tCorPar:      return "in-plane gravity across g (Coriolis)";
+	case tCross:       return "potential terms and Marangoni across the gradient (Coriolis)";
 	default:           return "disjoining pressure";
 	}
 }
@@ -133,11 +135,11 @@ Input MakeInput(Term t)
 	inp.Initial.SurfaceShape.PrecursorRatio = 0.1;
 
 	inp.Physics.ConcField.Model            = "WM";
-	inp.Physics.LaplacePressure.Enable     = (t == tLaplace);
-	inp.Physics.SolutoCapillarity.Enable   = (t == tSoluto);
-	inp.Physics.VerticalGravity.Enable     = (t == tVertical);
+	inp.Physics.LaplacePressure.Enable     = (t == tLaplace || t == tCross);
+	inp.Physics.SolutoCapillarity.Enable   = (t == tSoluto || t == tCross);
+	inp.Physics.VerticalGravity.Enable     = (t == tVertical || t == tCross);
 	inp.Physics.VerticalGravity.Acceleration     = 9.80665;
-	inp.Physics.HorizontalGravity.Enable   = (t == tParallel);
+	inp.Physics.HorizontalGravity.Enable   = (t == tParallel || t == tCorPar);
 	inp.Physics.HorizontalGravity.Acceleration.assign(2, 0.0);
 	inp.Physics.HorizontalGravity.Acceleration[0] = 4.903;
 	inp.Physics.HorizontalGravity.Acceleration[1] = -2.0;
@@ -151,7 +153,7 @@ Input MakeInput(Term t)
 	inp.Physics.Centrifugal.ArmDirection    = 0.6;
 	inp.Physics.Evaporation.Enable         = false;
 	inp.Physics.Evaporation.Coef           = 0.0;
-	inp.Physics.DisjoiningPressure.Enable       = (t == tDisjoining);
+	inp.Physics.DisjoiningPressure.Enable       = (t == tDisjoining || t == tCross);
 	inp.Physics.DisjoiningPressure.ContactAngle = 10.0;
 	inp.Physics.DisjoiningPressure.ExponentN    = 3.0;
 	inp.Physics.DisjoiningPressure.ExponentM    = 2.0;
@@ -497,6 +499,7 @@ double Error2D(Term t, bool pinned = false, double eps = 1e-6, IB::t_Scheme sche
 	case tLaplace:     { WM2D_Traits::LaplacePressure   k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); return JacobianError<WM2D_Grid>(k, field, sh, eps); }
 	case tVertical:    { WM2D_Traits::VerticalGravity   k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); return JacobianError<WM2D_Grid>(k, field, sh, eps); }
 	case tParallel:    { WM2D_Traits::ParallelGravity   k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); return JacobianError<WM2D_Grid>(k, field, sh, eps); }
+	case tCorPar:      { WM2D_Traits::CoriolisParallel  k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); return JacobianError<WM2D_Grid>(k, field, sh, eps); }
 	case tCentrifugal: { WM2D_Traits::Centrifugal       k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); return JacobianError<WM2D_Grid>(k, field, sh, eps); }
 	case tCoriolis:    { WM2D_Traits::CoriolisBody      k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); return JacobianError<WM2D_Grid>(k, field, sh, eps); }
 	case tSoluto:      { WM2D_Traits::SolutoCapillarity k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); return JacobianError<WM2D_Grid>(k, field, sh, eps); }
@@ -521,6 +524,7 @@ double Leak(bool twoD, Term t, BoundaryCondition::tBoundaryCondition e, IB::t_Sc
 		switch(t)
 		{
 		case tParallel:    { WM2D_Traits::ParallelGravity   k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); return WallLeak<WM2D_Grid>(k, field, sh); }
+		case tCorPar:      { WM2D_Traits::CoriolisParallel  k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); return WallLeak<WM2D_Grid>(k, field, sh); }
 		case tCentrifugal: { WM2D_Traits::Centrifugal       k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); return WallLeak<WM2D_Grid>(k, field, sh); }
 		case tCoriolis:    { WM2D_Traits::CoriolisBody      k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); return WallLeak<WM2D_Grid>(k, field, sh); }
 		default:           { WM2D_Traits::SolutoCapillarity k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); return WallLeak<WM2D_Grid>(k, field, sh); }
@@ -629,6 +633,7 @@ void FaceFlux(bool twoD, Term t, IB::t_Scheme scheme, double &agree, double &sha
 		case tLaplace:     { WM2D_Traits::LaplacePressure   k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); FaceFluxError<WM2D_Grid>(k, field, sh, agree, share); return; }
 		case tVertical:    { WM2D_Traits::VerticalGravity   k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); FaceFluxError<WM2D_Grid>(k, field, sh, agree, share); return; }
 		case tParallel:    { WM2D_Traits::ParallelGravity   k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); FaceFluxError<WM2D_Grid>(k, field, sh, agree, share); return; }
+		case tCorPar:      { WM2D_Traits::CoriolisParallel  k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); FaceFluxError<WM2D_Grid>(k, field, sh, agree, share); return; }
 		case tCentrifugal: { WM2D_Traits::Centrifugal       k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); FaceFluxError<WM2D_Grid>(k, field, sh, agree, share); return; }
 		case tCoriolis:    { WM2D_Traits::CoriolisBody      k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); FaceFluxError<WM2D_Grid>(k, field, sh, agree, share); return; }
 		case tSoluto:      { WM2D_Traits::SolutoCapillarity k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); FaceFluxError<WM2D_Grid>(k, field, sh, agree, share); return; }
@@ -1002,5 +1007,91 @@ TEST_CASE("Coriolis: Jacobian of every term, walls, one flux per face, both sens
 					CHECK(share < 1e-13);
 				}
 			}
+	}
+}
+
+
+//--------------------------------------------------------------------------
+//  The 2-D flux across the gradient with the Coriolis factors
+//  (CoriolisCrossKernel2D): the capillary pressure, the vertical gravity,
+//  the disjoining pressure and the Marangoni flux, all on, across the
+//  gradient of each. Its Jacobian against the finite difference; no flux
+//  through a wall (closed box); A h face by face is A h and a closed box
+//  keeps its volume; FaceFlux is A h, one flux per face.
+//--------------------------------------------------------------------------
+namespace {
+template<class F>
+void WithCross(BoundaryCondition::tBoundaryCondition e, F f)
+{
+	Input inp = MakeInput(tCross);
+	NonDimensionalNumbers nd;
+	nd.Build(inp, inp.Initial.SurfaceShape.TotalHeight);
+	Input::I_Grid g = MakeGrid(true, 18, 14, nd.ExtentScale());
+	Field_WM2D field;
+	field.Build(g, FlatSubstrate(), nd.ExtentScale());
+	BoundaryCondition2D bc(field.GetGridPtr()->nx(), field.GetGridPtr()->ny(), e, e, e, e);
+	Shapes sh = {g.Xmax, g.Ymax, 0.15, false};
+	WM2D_Traits::CoriolisCross k;
+	k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc);
+	REQUIRE(k.Enabled());
+	f(k, field, sh);
+}
+}
+
+TEST_CASE("Coriolis 2-D: the flux across the gradient, Jacobian, walls, conservative form, face fluxes")
+{
+	const BoundaryCondition::tBoundaryCondition walls[] = {BoundaryCondition::Symmetry, BoundaryCondition::Pinning};
+	for(double sign : {1.0, -1.0})
+	{
+		CoriolisScope cor(sign);
+		CAPTURE(sign);
+		for(BoundaryCondition::tBoundaryCondition e : walls)
+		{
+			CAPTURE((int)e);
+			WithCross(e, [](WM2D_Traits::CoriolisCross &k, Field_WM2D &field, const Shapes &sh)
+			{
+				CHECK(JacobianError<WM2D_Grid>(k, field, sh, 1e-6) < kTol);
+				CHECK(WallLeak<WM2D_Grid>(k, field, sh) < 1e-13);
+				double agree = 1, share = 1;
+				FaceFluxError<WM2D_Grid>(k, field, sh, agree, share);
+				CHECK(agree < 1e-13);
+				CHECK(share < 1e-13);
+				double ag = 1, sum = 1;
+				ConservativeForm<WM2D_Grid>(k, field, sh, true, ag, sum);
+				CHECK(ag < 1e-13);
+				CHECK(sum < 1e-14);
+			});
+		}
+		//  On a grid open at its edges (Periodic over shapes that are not)
+		//  the sum shows the flux, so the test can see one
+		WithCross(BoundaryCondition::Periodic, [](WM2D_Traits::CoriolisCross &k, Field_WM2D &field, const Shapes &sh)
+		{ CHECK(WallLeak<WM2D_Grid>(k, field, sh) > 1e-6); });
+	}
+}
+
+
+TEST_CASE("Coriolis 2-D: the in-plane gravity across g, Jacobian, walls, face fluxes, every scheme")
+{
+	const IB::t_Scheme schemes[] = {IB::KK, IB::Upwind_3rd, IB::Central_4th, IB::QUICK,
+	                                IB::Upwind_1st, IB::Koren, IB::VanLeer};
+	const BoundaryCondition::tBoundaryCondition walls[] = {BoundaryCondition::Symmetry, BoundaryCondition::Pinning};
+	for(double sign : {1.0, -1.0})
+	{
+		CoriolisScope cor(sign);
+		CAPTURE(sign);
+		for(IB::t_Scheme sc : schemes)
+		{
+			CAPTURE(IB::Key(sc));
+			const double eps = LimitedScheme(sc) ? 1e-7 : 1e-6;
+			CHECK(Error2D(tCorPar, false, eps, sc) < kTol);
+			CHECK(Error2D(tCorPar, true, eps, sc) < kTol);
+			for(BoundaryCondition::tBoundaryCondition e : walls)
+				CHECK(Leak(true, tCorPar, e, sc) < 1e-13);
+			double agree = 1, share = 1;
+			FaceFlux(true, tCorPar, sc, agree, share);
+			CHECK(agree < 1e-13);
+			CHECK(share < 1e-13);
+		}
+		CHECK(Leak(true, tCorPar, BoundaryCondition::Periodic, IB::KK) > 1e-3);
 	}
 }

@@ -134,7 +134,9 @@ $S$は$H+S$の形でしか式に入らず、それも\cref{eq:q-cap,eq:q-vg}に�
 
 \key{Physics.Centrifugal.Coriolis}を指定する（\cref{sec:ref-physics:centrifugal}）。このとき移動度はすべて実部を含む。風上化した体積力と側方流出には$H^3\operatorname{Re}\varphi$、ポテンシャル項（毛管圧、鉛直重力、分離圧）の面移動度には面の平均高さでの$\operatorname{Re}\varphi$を掛け（どちらかの側が乾いていれば0になる性質は保たれる）、マランゴニ流束には$H^2\operatorname{Re}\psi$を用いる。1次元では、駆動力と直交する成分は$y$方向で、帯に沿ってどこでも同じなので、何も動かさない。例外は、駆動力そのものが変化する$y$成分を持つ場合である。スケジュールのオイラー力$-\dot\omega\,r\,\mathbf{e}_\theta$は帯に沿う向きに曲げられ、外向きに$s\operatorname{Im}\varphi\,\dot\omega\,r$となる（回転数が上がる間は$\operatorname{Im}\varphi < 0$なので内向き）。これに対応する側方流出と、固定アームのスピンオフの吸い込み$2\rho\,(\omega^2 h^3\operatorname{Re}\varphi + s\dot\omega h^3\operatorname{Im}\varphi)/(3\mu)$も加わる。どちらも遠心力項と同じく風上化する。
 
-このバージョンで扱えるのは1次元の\val{"WM"}モデルだけである。2次元モデルではポテンシャル項の勾配と直交する流束も必要なので、指定できない。\val{"CZ"}（速度分布は放物線）、\key{Physics.Slip}、濃度に依存する粘度（\key{Fluid.Viscosity.Exponent}が0以外。$\delta$は$\mu_0$で決める）も指定できない。
+2次元では、駆動力と直交する成分がすべて働く。体積力（遠心力とオイラー力、面内重力）では、それ自体が一つの体積力$s\operatorname{Im}\varphi\,\mathbf{e}_z\times\mathbf{G}$で、移動度$|H^3\operatorname{Im}\varphi|$とともに、自身の向きで風上化する。ポテンシャル項のポテンシャルは$\Phi = -\hat\sigma\nabla^2(H+S) + \mathrm{Bo}\,(H+S) - \mathrm{Dp}\,\hat\Pi(H)$で、$x$方向の面を通る流束は$\frac13 D^\perp_f/\hat\mu_f\;\partial_y\Phi$、$y$方向の面では$-\frac13 D^\perp_f/\hat\mu_f\;\partial_x\Phi$である。面移動度$D^\perp_f$はすべりなしの面移動度に平均高さでの$s\operatorname{Im}\varphi$を掛けたもので（どちらかの側が乾いていれば0）、面に沿う微分はその面の二つのセルの中心差分の平均、$\Phi$は各セルで5点ラプラシアンから作る。このためセルの行は21点、すなわち角を除いた$5\times5$の範囲に及ぶ。マランゴニ流束も同じように曲がり、平均高さでの$H\,s\operatorname{Im}\psi$を用いる。各面の流束は一度だけ作るので、体積は丸め誤差の範囲で保存される。壁の面は流束を持たない。連続体では勾配と直交する成分は$\Phi$に対して仕事をしない。離散化ではその仕事率は$\Delta x^2$の大きさである（\code{Energy.dat}はこれも数える）。
+
+\val{"CZ"}（速度分布は放物線）、\key{Physics.Slip}、濃度に依存する粘度（\key{Fluid.Viscosity.Exponent}が0以外。$\delta$は$\mu_0$で決める）も指定できない。
 
 \section{溶質マランゴニ効果}
 \label{sec:terms:marangoni}

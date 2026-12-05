@@ -393,9 +393,17 @@ $`\mathrm{Re}\,\varphi`$ at the face's mean height). In 1-D the parts across the
 forcing are along the strip only for the Euler force of a schedule, turned
 outwards as $`s\,\mathrm{Im}\,\varphi\,\dot\omega r`$ with its share of the sideways
 outflow (and of the sink of a frozen arm, $`2\rho(\omega^2h^3\mathrm{Re}\,\varphi +
-s\dot\omega h^3\mathrm{Im}\,\varphi)/(3\mu)`$). 1-D `WM` only in this version;
-refused in 2-D, with `CZ`, with slip and with a viscosity that follows the
-concentration.
+s\dot\omega h^3\mathrm{Im}\,\varphi)/(3\mu)`$). In 2-D every part across the
+forcing acts: for the body forces (centrifugal, Euler, in-plane gravity) as
+a body force of its own, upwinded on its sign; for the potential terms,
+$`\Phi = -\sigma\nabla^2(H+S) + \mathrm{Bo}(H+S) - \mathrm{Dp}\,\Pi(H)`$, as
+$`\tfrac13 D^\perp_f/\mu_f\,\partial_y\Phi`$ through $`x`$ faces and
+$`-\tfrac13 D^\perp_f/\mu_f\,\partial_x\Phi`$ through $`y`$ faces
+($`D^\perp_f`$ the no-slip face mobility times $`s\,\mathrm{Im}\,\varphi`$ at the
+mean height; the derivative along the face from the central differences of
+its two cells: 21-point rows), and likewise for the Marangoni flux; each
+face's flux formed once. `WM` only; refused with `CZ`, with slip and with a
+viscosity that follows the concentration.
 
 ### 3.6 Solutal capillarity (Marangoni)
 

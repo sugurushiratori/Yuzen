@@ -404,12 +404,17 @@ CHAIN = {
         "Physics.Centrifugal": {"RotationRate": "0.0", "Arm": "0.03", "ArmDirection": "2.0"}},
         "0.03", "0.01", "0.005", [13, 11],
         append="\n\n[Physics.Centrifugal.Schedule]\nTimes = [0.0, 0.013, 0.02]\nRates = [10.0, 300.0, 120.0]\n"),
-    #  the Coriolis factors under the schedule (1-D, water-like viscosity
-    #  that does not follow the concentration, which Coriolis needs)
+    #  the Coriolis factors under the schedule (1-D and 2-D, water-like
+    #  viscosity that does not follow the concentration, which Coriolis needs)
     "wm1d_cor": chain_case("allphys_1d_reg", {
         "Grid": {"Nx": 60}, "Fluid.Viscosity": {"BaseValue": "1e-3", "Exponent": "0.0"},
         "Physics.Centrifugal": {"RotationRate": "0.0", "Coriolis": "true"}},
         "0.03", "0.01", "0.002", [97, 89],
+        append="\n\n[Physics.Centrifugal.Schedule]\nTimes = [0.0, 0.013, 0.02]\nRates = [10.0, 300.0, 120.0]\n"),
+    "wm2d_cor": chain_case("allphys_2d_reg", {
+        "Grid": {"Nx": 16, "Ny": 16}, "Fluid.Viscosity": {"BaseValue": "1e-3", "Exponent": "0.0"},
+        "Physics.Centrifugal": {"RotationRate": "0.0", "Coriolis": "true"}},
+        "0.03", "0.01", "0.005", [13, 11],
         append="\n\n[Physics.Centrifugal.Schedule]\nTimes = [0.0, 0.013, 0.02]\nRates = [10.0, 300.0, 120.0]\n"),
     "cz1d_sched": chain_case("concz_1d_reg", {"Physics.Centrifugal": {"Enable": "true", "RotationRate": "0.0"}},
         "0.03", "0.01", "0.002", [23, 41],

@@ -704,6 +704,7 @@ wavelength (0.25 mm) long. Selected results (the manual lists every check):
 | `spin_sched_cz` | ConcZ in a spinning closed box with the schedule | order 2.03 in Δt |
 | `spin_cor_1d`, `spin_cor_sched_1d` | the Coriolis factors, a frozen-arm water film of 1.6 Ekman depths: the sink with $`\mathrm{Re}\,\varphi`$, and under a schedule reversed through rest the Euler force turned by $`\mathrm{Im}\,\varphi`$, against the ODE; the reference without the factors misses by 0.61 and 7.5 | order 2.00 and 2.04 in Δt |
 | `spin_cor_radial_*` | the Coriolis factors, a steady film fed over r < 1 mm from the axis, no capillary pressure: $`r q = S\min(r,R)^2/2`$; without the factors the reference misses by 0.23 | 1.6e-15 under the nozzle; order 1.02 in Δx beyond |
+| `spin_cor_radial_2d_*` | the same in 2-D on the square about the axis (the film also flows round it), 40 × 40 cells | 1.1e-15 under the nozzle; 9.0e-3 beyond |
 | `evap_wm`, `evap_cz` | drying flat film against the ODE | order 2.00 and 2.16 in Δt |
 | `slab_cz` | `CZ` profile against the slab series, Nz = 20 | 3e-4 (second order in Nz) |
 | `dry_cz` | `CZ` drying at Eh/D ≈ 1 with D(c), against a reference | order 1.81 in Nz |
@@ -763,7 +764,8 @@ current); the evaporation is written out by hand.
 | `WM`, 1-D / 2-D / 1-D with slip, every term, arm frozen | 1.99 / 2.12 / 2.03 | 2.07 / 2.07 / 2.07 |
 | `WM`, 1-D / 2-D / 2-D arm frozen, every term, rotation schedule | 1.88 / 2.11 / 2.11 | 2.07 / 2.07 / 2.07 |
 | `CZ`, 2-D, every term, rotation schedule (reversing) | 1.98 | 2.00 |
-| `WM`, 1-D, Coriolis factors under a schedule / rotating the other way / arm frozen | 2.49 / 2.49 / 2.17 | 2.09 / 2.09 / 2.06 |
+| `WM`, 1-D, Coriolis factors under a schedule / rotating the other way / arm frozen | 2.24 / 2.24 / 2.10 | 2.19 / 2.19 / 2.12 |
+| `WM`, 2-D, Coriolis factors under a schedule / arm frozen | 2.11 / 1.88 | 2.09 / 1.97 |
 
 "Every term" means capillary pressure, both gravities and the centrifugal term
 about an off-center axis over a 2 µm relief, and in the well-mixed model also

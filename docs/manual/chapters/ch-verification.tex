@@ -109,8 +109,8 @@ Calling the executable directly prints the counts.
 
 \begin{plain}
 $ ./build/bin/yuzen_tests
-[doctest] test cases:    132 |    132 passed | 0 failed | 0 skipped
-[doctest] assertions: 184888 | 184888 passed | 0 failed |
+[doctest] test cases:    134 |    134 passed | 0 failed | 0 skipped
+[doctest] assertions: 185014 | 185014 passed | 0 failed |
 \end{plain}
 
 \Cref{tab:testfiles} breaks that down by file.
@@ -134,8 +134,8 @@ $ ./build/bin/yuzen_tests
 \file{test\_source.cpp}            & 2 & 15 & The nozzle arm's angle against the integral of its rotation rate \\
 \file{test\_opt.cpp}               & 2 & 29 & The \env{YUZEN\_OPT} and \env{YUZEN\_GRAIN} switches parsed \\
 \file{test\_thread\_cap.cpp}        & 5 & 65 & The limit on the thread count \\
-\file{test\_jacobian.cpp}          & 12 & 2,397 & Each term's Jacobian against a finite difference of the term, 1-D and 2-D, with every convection scheme, with and without slip, with the arm frozen, with the Coriolis factors in both senses of rotation; no flux through a wall; the capillary and gravity $A\cdot h$ face by face; each term's face fluxes against its $A\cdot h$ \\ \midrule
-Total                               & 132 & 184,888 & \\
+\file{test\_jacobian.cpp}          & 14 & 2,523 & Each term's Jacobian against a finite difference of the term, 1-D and 2-D, with every convection scheme, with and without slip, with the arm frozen, with the Coriolis factors in both senses of rotation (in 2-D the fluxes across the gradient too); no flux through a wall; the capillary and gravity $A\cdot h$ face by face; each term's face fluxes against its $A\cdot h$ \\ \midrule
+Total                               & 134 & 185,014 & \\
 \end{yzntable}
 
 Read the assertion column with care. \textbf{It reflects the number of times a
@@ -549,6 +549,7 @@ $1.5\hstar$, in the linear range (the unstable one grows 1.85 times).
 \code{spin\_cor\_1d} & \key{Physics.Centrifugal.Coriolis}: a flat periodic water film of \SI{160}{\micro\metre} on a frozen arm at \SI{100}{\radian\per\second}, $h_0/\delta = 1.6$: the sink $2\rho\omega^2h^3\operatorname{Re}\varphi/(3\mu)$ against the ODE of the uniform film over \SI{4}{\milli\second}, $\Delta t$ = 0.1 and \SI{0.05}{\milli\second}; the reference without the factors misses by 0.61 of the change & order 2.00 in $\Delta t$ ($6.5\times10^{-7}$) \\
 \code{spin\_cor\_sched\_1d} & the same under a schedule up from rest in \SI{1}{\milli\second}, held, and reversed through rest to \SI{-60}{\radian\per\second}: the Euler force turned outwards by $\operatorname{Im}\varphi$ thickens the film 2.7 times while the rate rises; without the factors the reference misses by 7.5 & order 2.04 in $\Delta t$ \\
 \code{spin\_cor\_radial\_*} & the strip from the axis (\val{"Symmetry"}) to an \val{"Outlet"} at \SI{5}{\milli\metre}, fed over $r < \SI{1}{\milli\metre}$, no capillary pressure, run to the steady state $r q = S\min(r,R)^2/2$ with the Coriolis factors: uniform under the nozzle; beyond $1.5R$ first order in $\Delta x$ (the supply's edge is a kink the upwinding carries downstream); without the factors the reference misses by 0.23 & $1.6\times10^{-15}$ under the nozzle; order 1.02 (100, 200 cells) \\
+\code{spin\_cor\_radial\_2d\_*} & the same in 2-D on the square $[-5, 5]^2$~\si{\milli\metre} about the axis, \val{"Outlet"} edges, $40\times40$ cells: the film also flows round the axis (the centrifugal force turned by $\operatorname{Im}\varphi$), a flux whose divergence vanishes; without the factors the reference misses by 0.23 & $1.1\times10^{-15}$ under the nozzle; $9.0\times10^{-3}$ between $1.5R$ and $4$~\si{\milli\metre} \\
 \code{spin\_arm\_balance} & the arm frozen over the patterned periodic substrate of \file{periodic\_1d\_reg} (adaptive step) and over a plateau in 2-D, drying, with $\mu(c)$ and the Marangoni flux: $|\code{VolErr}|$, $|\code{ResinVolErr}|$ with the sink counted & $\le 10^{-12}$ ($4\times10^{-15}$) \\
 \code{evap\_wm} & drying flat film against the ODE, $\Delta t$ = 10 and \SI{5}{\milli\second} & order 2.00 in $\Delta t$ \\
 \code{evap\_cz} & the same with \val{"CZ"} & order 2.16 \\
@@ -823,9 +824,11 @@ from the solver's own code.
 \val{"WM"}, 2-D, all, schedule$^{*}$ & $7.3\times10^{-3} \to 1.7\times10^{-3}$ (24, 48): 2.11 ($h$ 2.11, $c$ 2.34) & $1.2\times10^{-3} \to 2.9\times10^{-4}$ (2, \SI{1}{\milli\second}): 2.07 \\
 \val{"WM"}, 2-D, all, arm, schedule$^{*}$ & $6.7\times10^{-3} \to 1.6\times10^{-3}$ (24, 48): 2.11 ($h$ 2.11, $c$ 2.42) & $1.2\times10^{-3} \to 2.8\times10^{-4}$ (2, \SI{1}{\milli\second}): 2.07 \\
 \val{"CZ"}, 2-D, all, schedule & $3.6\times10^{-2} \to 9.0\times10^{-3}$ (16, 32): 1.98 & $3.9\times10^{-3} \to 9.8\times10^{-4}$ (2, \SI{1}{\milli\second}): 2.00 \\ \midrule
-\val{"WM"}, 1-D, Coriolis & $1.8\times10^{-3} \to 3.2\times10^{-4}$ (64, 128): 2.49 ($h$ 2.49, $c$ 1.86) & $7.1\times10^{-4} \to 1.7\times10^{-4}$ (1, \SI{0.5}{\milli\second}): 2.09 \\
-\val{"WM"}, 1-D, Coriolis, $\omega < 0$ & $1.8\times10^{-3} \to 3.2\times10^{-4}$ (64, 128): 2.49 & $7.1\times10^{-4} \to 1.7\times10^{-4}$ (1, \SI{0.5}{\milli\second}): 2.09 \\
-\val{"WM"}, 1-D, Coriolis, arm & $2.3\times10^{-3} \to 5.2\times10^{-4}$ (64, 128): 2.17 ($h$ 2.17, $c$ 2.10) & $9.3\times10^{-4} \to 2.2\times10^{-4}$ (1, \SI{0.5}{\milli\second}): 2.06 \\
+\val{"WM"}, 1-D, Coriolis & $1.9\times10^{-3} \to 4.0\times10^{-4}$ (64, 128): 2.24 ($h$ 2.24, $c$ 2.22) & $1.3\times10^{-3} \to 2.9\times10^{-4}$ (1, \SI{0.5}{\milli\second}): 2.19 \\
+\val{"WM"}, 1-D, Coriolis, $\omega < 0$ & $1.9\times10^{-3} \to 4.0\times10^{-4}$ (64, 128): 2.24 & $1.3\times10^{-3} \to 2.9\times10^{-4}$ (1, \SI{0.5}{\milli\second}): 2.19 \\
+\val{"WM"}, 1-D, Coriolis, arm & $2.9\times10^{-3} \to 6.8\times10^{-4}$ (64, 128): 2.10 ($h$ 2.10, $c$ 2.02) & $1.1\times10^{-3} \to 2.5\times10^{-4}$ (1, \SI{0.5}{\milli\second}): 2.12 \\
+\val{"WM"}, 2-D, Coriolis & $3.6\times10^{-2} \to 8.2\times10^{-3}$ (24, 48): 2.11 ($h$ 2.11, $c$ 2.39) & $5.3\times10^{-3} \to 1.3\times10^{-3}$ (0.5, \SI{0.25}{\milli\second}): 2.09 \\
+\val{"WM"}, 2-D, Coriolis, arm & $3.7\times10^{-2} \to 1.0\times10^{-2}$ (24, 48): 1.88 ($h$ 1.88, $c$ 1.48) & $8.2\times10^{-3} \to 2.1\times10^{-3}$ (0.5, \SI{0.25}{\milli\second}): 1.97 \\
 \end{yzntable}
 \noindent$^{*}$\,With a tenth of the diffusivity and half the relief of the 1-D case (see below).
 The rows marked ``slip'' are \code{wm\_slip\_1d} and \code{wm\_all\_slip\_1d}: the
@@ -846,18 +849,25 @@ with it; for \val{"CZ"} the rate goes from $-3000$ to
 \SI{3000}{\radian\per\second} and back in \SI{20}{\milli\second}, so that the
 Euler force is of the size of the centrifugal one. With the Euler force left
 out of the solver, the 2-D orders fall to 1.64, 1.15 and 1.66. The rows
-marked ``Coriolis'' are \code{wm\_cor\_1d}, \code{wm\_cor\_neg\_1d} and
-\code{wm\_cor\_arm\_1d}, with \key{Physics.Centrifugal.Coriolis} under a
-schedule of 200, 400 and \SI{250}{\radian\per\second} (times $-1$ for
-$\omega < 0$, the mirror image of the first, which it repeats to the last
-digit). The factors matter where the film is about an Ekman depth thick, and
-there it spins off in about a revolution, so the 5-µm film is made 0.4 to 1.1
-Ekman depths thick with a viscosity of \SI{1.5e-5}{\pascal\second}, and the
-other terms are scaled to it (the capillary pressure is off).
+marked ``Coriolis'' are \code{wm\_cor\_1d}, \code{wm\_cor\_neg\_1d},
+\code{wm\_cor\_arm\_1d}, \code{wm\_cor\_2d} and \code{wm\_cor\_arm\_2d}, with
+\key{Physics.Centrifugal.Coriolis} under a schedule of 200, 400 and
+\SI{250}{\radian\per\second} (times $-1$ for $\omega < 0$, in 1-D the mirror
+image of the first, which it repeats to the last digit). The factors matter
+where the film is about an Ekman depth thick, and there it spins off in
+about a revolution, so the 5-µm film is made 0.4 to 1.1 Ekman depths thick
+with a viscosity of \SI{1.5e-5}{\pascal\second}, and every other term of the
+model is scaled to it (a surface tension of \SI{1e-4}{\newton\per\metre}).
 \file{tools/mms\_generate.py} takes the Ekman mobilities as functions of $h$
 whose values and first derivatives the solver's own \file{CoriolisProfile.h}
-supplies. With the part across the forcing left out of the source, the orders
-fall to 0.
+supplies; in 2-D the source has every part across the forcing. With the
+turned part left out of the source (1-D) or the fluxes across the gradient
+out of the solver (2-D), the orders fall to $-0.01$ and 0.15. The 2-D dt orders
+are on 16 cells at 0.5 and \SI{0.25}{\milli\second}: at 1 and
+\SI{0.5}{\milli\second} the ramp of \SI{8}{\milli\second} is still too coarsely
+stepped (1.70, then 2.09). In the 2-D case with the arm frozen $c$ comes
+toward 2 from below (1.48 on 24 to 48 cells, 1.60 on 32 to 64; without the
+Coriolis factors 2.13).
 
 The well-mixed orders above two in $\Delta x$ are the pre-asymptotic mixture
 of a second-order capillary term and a third-order upwinded in-plane gravity,
@@ -1089,8 +1099,8 @@ that the totals of what crossed them go on from the state; and two
 (\code{wm1d\_arm}, \code{wm2d\_arm}) spin with the arm frozen, the first on a
 periodic patterned substrate, so that the spin-off counted goes on as well;
 three (\code{wm1d\_sched}, \code{wm2d\_sched}, \code{cz1d\_sched}) follow a
-rotation schedule and are restarted in the middle of its ramps, and one
-(\code{wm1d\_cor}) does so with the Coriolis factors. Every field file, every row of
+rotation schedule and are restarted in the middle of its ramps, and two
+(\code{wm1d\_cor}, \code{wm2d\_cor}) do so with the Coriolis factors. Every field file, every row of
 \file{History.dat}, \file{CalcInfo.dat} and the probes, and the step counts
 summed over the parts must be identical, bit for bit. Without the state file
 (\cref{sec:ref-numerics:restart}) two fixed-step cases must keep the output

@@ -188,9 +188,8 @@ With \key{Coriolis} the Coriolis force of the rotating frame enters the
 mobilities through the Ekman factors of $h/\delta$, $\delta = \sqrt{\mu_0/(\rho|\omega|)}$
 (\cref{sec:terms:coriolis}): the flux along a forcing falls below the
 no-rotation one where the film is an Ekman depth thick or more, and a part
-of it turns across the forcing. This version takes the 1-D model only
-(\val{"WM"}, \val{"xh"}); \key{Coriolis} is refused in 2-D, with \val{"CZ"},
-with \key{Physics.Slip}, and with \key{Fluid.Viscosity.Exponent} other than
+of it turns across the forcing. The \val{"WM"} model takes it, in 1-D and
+2-D; \key{Coriolis} is refused with \val{"CZ"}, with \key{Physics.Slip}, and with \key{Fluid.Viscosity.Exponent} other than
 0 (the Ekman depth is that of the base viscosity). Without it nothing
 changes, bit for bit.
 
@@ -199,7 +198,7 @@ changes, bit for bit.
 \key{RotationAxis} & array & \val{[0, 0]} & In-plane position $(x,y)$ of the rotation axis, in meters. Length must be exactly~2. Not used with \key{Arm}. \\
 \key{Arm} & double & \val{0} & The radius $r_0$ of the patch, in meters, at least 0: above 0 the arm is frozen at $r_0$ (\cref{sec:terms:frozen-arm}); at 0, the same as leaving the key out, the arm is the distance from \key{RotationAxis}. A positive \key{Arm} is refused with \key{Physics.ConcField.Model = "CZ"}. \\
 \key{ArmDirection} & double & \val{0} & With \key{Arm}, 2-D only: the angle $\phi$ of the outward direction $\er = (\cos\phi, \sin\phi)$ from the $x$ axis, in radians, any finite value. A value other than 0 is refused without \key{Arm} and in 1-D, where $\er$ is $+x$. \\
-\key{Coriolis} & bool & \val{false} & With \key{Enable}: the Coriolis factors in every mobility (\cref{sec:terms:coriolis}), at the rate of the moment. 1-D \val{"WM"} only; refused with \key{Physics.Slip} and with \key{Fluid.Viscosity.Exponent} $\neq 0$. \\
+\key{Coriolis} & bool & \val{false} & With \key{Enable}: the Coriolis factors in every mobility (\cref{sec:terms:coriolis}), at the rate of the moment. \val{"WM"} only; refused with \key{Physics.Slip} and with \key{Fluid.Viscosity.Exponent} $\neq 0$. \\
 \end{keytable}
 
 \subsection{\key{Physics.Centrifugal.Schedule}}

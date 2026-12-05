@@ -450,10 +450,12 @@ protected:
 	typename T::LaplacePressure   _LaplacePressure;
 	typename T::VerticalGravity   _VerticalGravity;
 	typename T::ParallelGravity   _ParallelGravity;
+	typename T::CoriolisParallel  _CoriolisParallel;	// the in-plane gravity across g (2-D, Coriolis)
 	typename T::Centrifugal       _Centrifugal;
 	typename T::CoriolisBody      _CoriolisBody;	// e_z x G with the Coriolis force
 	typename T::SolutoCapillarity _SolutoCapillarity;
 	typename T::DisjoiningPressure _DisjoiningPressure;
+	typename T::CoriolisCross     _CoriolisCross;	// the potential terms and Marangoni across the gradient (2-D)
 	typename T::Source            _Source;
 
 	//  The part of A of the terms that do not evaluate A h themselves
@@ -595,6 +597,9 @@ void WellMixed_HeightEquationBase<T>::RegisterPhysics()
 	//  called at all, so the results of a computation that does not use the
 	//  disjoining pressure do not change by a single bit.
 	_physics.push_back(&_DisjoiningPressure);
+	//  Last: it adds to the velocities the potential terms wrote
+	_physics.push_back(&_CoriolisCross);
+	_physics.push_back(&_CoriolisParallel);
 }
 
 
@@ -624,15 +629,18 @@ void WellMixed_HeightEquationBase<T>::Build(Input &inp, C_Fluid *prop, C_TimeSte
 	_LaplacePressure.Build(inp.Physics, G, _NonDim, _boundary);
 	_VerticalGravity.Build(inp.Physics, G, _NonDim, _boundary);
 	_ParallelGravity.Build(inp.Physics, G, _NonDim, _boundary);
+	_CoriolisParallel.Build(inp.Physics, G, _NonDim, _boundary);
 	_Centrifugal.Build(inp.Physics, G, _NonDim, _boundary);
 	_CoriolisBody.Build(inp.Physics, G, _NonDim, _boundary);
 	_SolutoCapillarity.Build(inp.Physics, G, _NonDim, _boundary);
 	_DisjoiningPressure.Build(inp.Physics, G, _NonDim, _boundary);
+	_CoriolisCross.Build(inp.Physics, G, _NonDim, _boundary);
 	//  The face interpolation of the upwinded fluxes (Numerics.Convection.Height)
 	{
 		const C_Interpolation_base4::t_Scheme hs =
 			C_Interpolation_base4::FromKeyOr(inp.Numerics.Convection.Height, C_Interpolation_base4::Koren);
 		_ParallelGravity.SetConvectionScheme(hs);
+		_CoriolisParallel.SetConvectionScheme(hs);
 		_Centrifugal.SetConvectionScheme(hs);
 		_CoriolisBody.SetConvectionScheme(hs);
 		_SolutoCapillarity.SetConvectionScheme(hs);

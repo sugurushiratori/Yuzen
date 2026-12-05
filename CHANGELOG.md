@@ -86,7 +86,9 @@ bit-identical output (the shipped cases compared file by file).
   the face), by Gauss-Legendre quadrature split where the stress is
   smallest; the side sink of the centrifugal term takes the tangent of the
   flux with a frozen arm. The Jacobian carries the change of the factors
-  exactly (dual numbers). Not with CZ, slip or the Coriolis factors; without
+  exactly (the derivatives of the same quadrature, written out). Each state
+  is worked out once per cell and face; a 2-D run costs about twice the
+  Newtonian one with Ellis, about three times with Carreau. Not with CZ, slip or the Coriolis factors; without
   the block every result is bit-identical. Verified against the ODE of a
   uniform film on a frozen arm (Ellis in closed form, Carreau integrated
   apart; with and without a schedule; second order in dt, 1-D and 2-D), by

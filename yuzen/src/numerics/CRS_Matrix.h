@@ -98,6 +98,8 @@ public:
 	 * @param i_row  row number
 	 */
 	int NonZero(const int i_row) const { return RowLen(i_row); }
+	/** @brief In the building phase (entries may still be inserted). */
+	bool Building() const { return _building; }
 
 	/**
 	 * @brief Number of non-zero entries in the strict lower and upper

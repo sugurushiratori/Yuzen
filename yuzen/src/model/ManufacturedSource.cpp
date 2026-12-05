@@ -321,9 +321,16 @@ static MmsCor CoriolisAt(const MmsParams &p, double h)
 //  T of the manufactured film
 static MmsRheo RheoAt(const MmsParams &p, double x, double y, double t, double h)
 {
-	Rheology rh;
-	if(p.rheo == 1) rh.SetEllis(1.0 / p.rA, p.rB);
-	else            rh.SetCarreau(p.rA / p.mu0, p.rB, p.rC / p.mu0);
+	//  (one law per thread, set again only when the parameters change: the
+	//  Carreau law tabulates its starting values when set)
+	static thread_local Rheology rh;
+	static thread_local double key[5] = {-1, 0, 0, 0, 0};
+	if(!(key[0] == p.rheo && key[1] == p.rA && key[2] == p.rB && key[3] == p.rC && key[4] == p.mu0))
+	{
+		if(p.rheo == 1) rh.SetEllis(1.0 / p.rA, p.rB);
+		else            rh.SetCarreau(p.rA / p.mu0, p.rB, p.rC / p.mu0);
+		key[0] = p.rheo; key[1] = p.rA; key[2] = p.rB; key[3] = p.rC; key[4] = p.mu0;
+	}
 	const bool arm = p.fz;
 	const double G[2] = {p.fc ? (arm ? MmsRheoGxArmFull(p, x, y, t) : MmsRheoGxFull(p, x, y, t))
 	                          : (arm ? MmsRheoGxArm(p, x, y, t) : MmsRheoGx(p, x, y, t)),

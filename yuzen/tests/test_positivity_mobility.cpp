@@ -370,3 +370,81 @@ TEST_CASE("the face mobility of the potential-driven terms vanishes against a Pi
 		}
 	}
 }
+
+
+//--------------------------------------------------------------------------
+//  A generalized Newtonian viscosity (Rheology.h): the integrals I1, I2 of
+//  the fluidity over the stress profile, against references computed apart
+//  (mpmath, 30 digits, split where |T + u x| is smallest), the closed form
+//  of Ellis without a surface stress, the Newtonian limits, and the
+//  derivatives of the dual numbers against central differences.
+//--------------------------------------------------------------------------
+#include "Rheology.h"
+
+TEST_CASE("Rheology: the factor integrals against references, limits and derivatives")
+{
+	using yuzen::Rheology;
+	using yuzen::Dual;
+	struct C { double T0, u0, T1, u1; int dim; double e1, e2, c1, c2; };
+	//  Ellis E = 1.7, alpha = 2.6 (e1, e2); Carreau Wi = 2.3, n = 0.4,
+	//  beta = 0.05 (c1, c2)
+	const C cs[] = {
+		{0.0, 1.3, 0, 0, 1, 1.487927642141982, 1.106494096748798, 1.225580626693227, 0.9068495169569584},
+		{0.7, 1.3, 0, 0, 1, 2.941786678572582, 2.131386921880155, 2.119010719147628, 1.502324948000069},
+		{-0.6, 1.0, 0, 0, 1, 0.6134813258081279, 0.4098526651070627, 0.5503143218755881, 0.3666071235010597},
+		{0.3, -1.1, 0.2, 0.5, 2, 1.206619921443936, 0.8823820403385153, 1.006600584228523, 0.7359589092923479}};
+	Rheology el, ca;
+	el.SetEllis(1.7, 2.6);
+	ca.SetCarreau(2.3, 0.4, 0.05);
+	for(const C &c : cs)
+	{
+		CAPTURE(c.T0); CAPTURE(c.u0);
+		const double T[2] = {c.T0, c.T1}, u[2] = {c.u0, c.u1};
+		double I1, I2;
+		el.Integrals(T, u, c.dim, 1.0, I1, I2);
+		CHECK(std::fabs(I1 - c.e1) < 3e-7 * c.e1);
+		CHECK(std::fabs(I2 - c.e2) < 3e-7 * c.e2);
+		ca.Integrals(T, u, c.dim, 1.0, I1, I2);
+		CHECK(std::fabs(I1 - c.c1) < 3e-7 * c.c1);
+		CHECK(std::fabs(I2 - c.c2) < 3e-7 * c.c2);
+		//  the derivatives by u_0 and T_0, against central differences
+		for(const Rheology *r : {&el, &ca})
+		{
+			typedef Dual<double, 2> D;
+			D Td[2] = {D::Var(T[0], 1), D(T[1])}, ud[2] = {D::Var(u[0], 0), D(u[1])}, J1, J2;
+			r->Integrals(Td, ud, 2, 1.0, J1, J2);
+			const double e = 1e-6;
+			double up[2] = {u[0] + e, u[1]}, um[2] = {u[0] - e, u[1]}, a1, a2, b1, b2;
+			r->Integrals(T, up, 2, 1.0, a1, a2);
+			r->Integrals(T, um, 2, 1.0, b1, b2);
+			CHECK(std::fabs(J2.d[0] - (a2 - b2) / (2*e)) < 1e-7 * (1 + std::fabs(J2.d[0])));
+			CHECK(std::fabs(J1.d[0] - (a1 - b1) / (2*e)) < 1e-7 * (1 + std::fabs(J1.d[0])));
+			if(c.T0 != 0)		// (at T = 0 the split point enters at x = 0: no derivative there)
+			{
+				double Tp[2] = {T[0] + e, T[1]}, Tm[2] = {T[0] - e, T[1]};
+				r->Integrals(Tp, u, 2, 1.0, a1, a2);
+				r->Integrals(Tm, u, 2, 1.0, b1, b2);
+				CHECK(std::fabs(J1.d[1] - (a1 - b1) / (2*e)) < 1e-7 * (1 + std::fabs(J1.d[1])));
+			}
+		}
+	}
+	//  Ellis without a surface stress: f_G = 1 + 3 (E |u|)^(alpha-1)/(alpha+2)
+	{
+		const double T[2] = {0, 0}, u[2] = {-0.9, 0};
+		double I1, I2;
+		el.Integrals(T, u, 1, 1.0, I1, I2);
+		CHECK(std::fabs(3*I2 - (1 + 3*std::pow(1.7*0.9, 1.6)/4.6)) < 1e-8);
+	}
+	//  The Newtonian limits: tau_1/2 large, lambda 0
+	{
+		Rheology e0, c0;
+		e0.SetEllis(1e-12, 2.6);
+		c0.SetCarreau(0.0, 0.4, 0.05);
+		const double T[2] = {0.4, -0.2}, u[2] = {1.1, 0.7};
+		double I1, I2;
+		e0.Integrals(T, u, 2, 1.0, I1, I2);
+		CHECK(std::fabs(I1 - 0.5) < 1e-12); CHECK(std::fabs(I2 - 1.0/3.0) < 1e-12);
+		c0.Integrals(T, u, 2, 1.0, I1, I2);
+		CHECK(std::fabs(I1 - 0.5) < 1e-12); CHECK(std::fabs(I2 - 1.0/3.0) < 1e-12);
+	}
+}

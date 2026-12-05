@@ -21,6 +21,7 @@ using std::string;
 #include "FluidProperty.h"
 #include "Evaporation.h"
 #include "Mobility.h"
+#include "Rheology.h"
 
 #ifdef _DEF_YUZEN_
 namespace yuzen{
@@ -126,6 +127,8 @@ public:
 	/** @brief The breakpoints of the schedule, dimensionless (empty without one). */
 	const std::vector<double>& SpinBreakpoints() const {return _schedT;}
 	double Dp() const {return _Dp;}		//coefficient of the disjoining pressure; fixed by the equilibrium contact angle theta_e
+	/** @brief The generalized Newtonian viscosity of [Fluid.Rheology] (Rheology.h). */
+	const Rheology& Rheo() const {return _rheology;}
 	/** @brief The mobilities of the film, with the slip length Lambda = lambda/h0 (Physics.Slip; Mobility.h). */
 	const Mobility& Mob() const {return _mob;}
 	/** @brief Lambda = lambda / h0, the dimensionless slip length (0: no slip). */
@@ -209,6 +212,7 @@ private:
 	double _Dp;
 	double _HStar;
 	Mobility _mob;
+	Rheology _rheology;			// [Fluid.Rheology] (Newtonian unless the block says otherwise)
 	double _Pe;
 	double _Mr;
 

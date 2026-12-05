@@ -11,6 +11,7 @@
 #include "YuzenUtil.h"
 #include "ManufacturedSource.h"
 #include "CoriolisProfile.h"
+#include "Rheology.h"
 #include "MyMath.h"
 #include <algorithm>
 #include <cmath>
@@ -151,6 +152,10 @@ void C_ManufacturedSource::Build(const Input &inp, const NonDimensionalNumbers &
 	p.fz  = ph.Centrifugal.Enable && ph.Centrifugal.ArmSet;
 	p.r0x = p.fz ? (twoD ? ph.Centrifugal.Arm * std::cos(ph.Centrifugal.ArmDirection) : ph.Centrifugal.Arm) : 0.0;
 	p.r0y = (p.fz && twoD) ? ph.Centrifugal.Arm * std::sin(ph.Centrifugal.ArmDirection) : 0.0;
+	p.rheo = (int)Rheology::KindOf(inp.Fluid.Rheology.Model);
+	p.rA = (p.rheo == 1) ? inp.Fluid.Rheology.HalfStress : inp.Fluid.Rheology.TimeConstant;
+	p.rB = (p.rheo == 1) ? inp.Fluid.Rheology.Alpha : inp.Fluid.Rheology.PowerIndex;
+	p.rC = inp.Fluid.Rheology.InfiniteViscosity;
 	p.Om  = ph.Centrifugal.Enable ? ph.Centrifugal.RotationRate : 0.0;
 	p.cor = ph.Centrifugal.Enable && ph.Centrifugal.Coriolis;
 
@@ -309,6 +314,35 @@ static MmsCor CoriolisAt(const MmsParams &p, double h)
 	return m;
 }
 
+//  The factors of a generalized Newtonian viscosity at the point, from the
+//  solver's Rheology.h in SI units (the stress scale 1 Pa: Ellis E =
+//  1/tau_1/2, Carreau Wi = lambda/mu0, the viscosity uniform), at the G and
+//  T of the manufactured film
+static MmsRheo RheoAt(const MmsParams &p, double x, double y, double t, double h)
+{
+	Rheology rh;
+	if(p.rheo == 1) rh.SetEllis(1.0 / p.rA, p.rB);
+	else            rh.SetCarreau(p.rA / p.mu0, p.rB, p.rC / p.mu0);
+	const bool arm = p.fz;
+	const double G[2] = {arm ? MmsRheoGxArm(p, x, y, t) : MmsRheoGx(p, x, y, t),
+	                     arm ? MmsRheoGyArm(p, x, y, t) : MmsRheoGy(p, x, y, t)};
+	const double T[2] = {MmsRheoTx(p, x, y, t), MmsRheoTy(p, x, y, t)};
+	typedef Dual<double, 4> D;
+	D u[2] = {D::Var(h * G[0], 0), D::Var(h * G[1], 1)};
+	D Tv[2] = {D::Var(T[0], 2), D::Var(T[1], 3)};
+	D I1, I2;
+	rh.Integrals(Tv, u, 2, 1.0, I1, I2);
+	MmsRheo m;
+	m.fG = 3.0 * I2.v; m.fT = 2.0 * I1.v;
+	m.fG_h  = 3.0 * (I2.d[0] * G[0] + I2.d[1] * G[1]);
+	m.fG_Gx = 3.0 * I2.d[0] * h;  m.fG_Gy = 3.0 * I2.d[1] * h;
+	m.fG_Tx = 3.0 * I2.d[2];      m.fG_Ty = 3.0 * I2.d[3];
+	m.fT_h  = 2.0 * (I1.d[0] * G[0] + I1.d[1] * G[1]);
+	m.fT_Gx = 2.0 * I1.d[0] * h;  m.fT_Gy = 2.0 * I1.d[1] * h;
+	m.fT_Tx = 2.0 * I1.d[2];      m.fT_Ty = 2.0 * I1.d[3];
+	return m;
+}
+
 double C_ManufacturedSource::S(double x, double y, double t) const
 {
 	if(!_enabled) return 0.0;
@@ -322,6 +356,12 @@ double C_ManufacturedSource::S(double x, double y, double t) const
 		for(size_t i = 0; i < g.x.size(); i++)
 			q += g.w[i] * (1.0 - g.x[i]) * MmsCZDv(p, x, yy, g.x[i], t);
 		return MmsCZHt(p, x, yy, t) + q;
+	}
+	if(p.rheo)
+	{
+		const MmsRheo m = RheoAt(p, x, yy, t, H(x, yy, t));
+		return (p.fz ? MmsHeightResidualArmRheo(p, x, yy, t, m) : MmsHeightResidualRheo(p, x, yy, t, m))
+		       + Evap(H(x, yy, t), C(x, yy, t), x, yy);
 	}
 	if(p.cor)
 	{
@@ -341,6 +381,12 @@ double C_ManufacturedSource::SC(double x, double y, double t) const
 	const double yy = Y(y);
 	const MmsParams p = At(t);
 	const double h = H(x, yy, t), c = C(x, yy, t);
+	if(p.rheo)
+	{
+		const MmsRheo m = RheoAt(p, x, yy, t, h);
+		return (p.fz ? MmsConcResidualArmRheo(p, x, yy, t, m) : MmsConcResidualRheo(p, x, yy, t, m))
+		       - Evap(h, c, x, yy) * c / h;
+	}
 	if(p.cor)
 	{
 		const MmsCor m = CoriolisAt(p, h);

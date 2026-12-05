@@ -1892,6 +1892,61 @@ void Input::ReadFluid()
 		sb->getin("Resin",  Fluid.MolarMass.Resin, 2200);
 
 		// ####### END: block [MolarMass] #####
+
+		// ####### Get block [Rheology] #####
+		// Check BlockSize.
+		try
+		{
+			bnum = root_block->getBlock("Fluid")->getBlockSize("Rheology");
+		}
+		catch(const BlockNotFound&)
+		{
+			bnum = 0;
+		}
+		if(bnum > 1) Error("Block [Rheology] may appear at most once (found " + std::to_string(bnum) + ").");
+		//  Absent, the block reads as an empty one: the Newtonian liquid.
+		{
+			Block absent;	// stands in for the block when the file leaves it out
+			sb = (bnum == 1) ? root_block->getBlock("Fluid")->getBlock("Rheology") : &absent;
+
+			// Get Variable [Model]
+			sb->getin("Model",  Fluid.Rheology.Model, "Newtonian");
+			cand.clear();
+			cand.push_back("Newtonian");
+			cand.push_back("Ellis");
+			cand.push_back("Carreau");
+			if(CheckCandidates(Fluid.Rheology.Model, cand) == false)
+				Error("Invalid value. Fluid.Rheology.Model must be one of [`Newtonian',`Ellis',`Carreau']. ");
+
+			// Get Variable [HalfStress]: Ellis, the stress at which the
+			// viscosity is half the zero-shear one [Pa]
+			sb->getin("HalfStress",  Fluid.Rheology.HalfStress, 1.0);
+			if(!(Fluid.Rheology.HalfStress > 0 && std::isfinite(Fluid.Rheology.HalfStress)))
+				Error("Invalid value. Fluid.Rheology.HalfStress must be a positive finite stress in pascals. ");
+
+			// Get Variable [Alpha]: Ellis exponent
+			sb->getin("Alpha",  Fluid.Rheology.Alpha, 2.0);
+			if(!(Fluid.Rheology.Alpha >= 1 && std::isfinite(Fluid.Rheology.Alpha)))
+				Error("Invalid value. Fluid.Rheology.Alpha must be a finite number of at least 1. ");
+
+			// Get Variable [TimeConstant]: Carreau lambda [s]
+			sb->getin("TimeConstant",  Fluid.Rheology.TimeConstant, 0.0);
+			if(!(Fluid.Rheology.TimeConstant >= 0 && std::isfinite(Fluid.Rheology.TimeConstant)))
+				Error("Invalid value. Fluid.Rheology.TimeConstant must be a non-negative finite time in seconds. ");
+
+			// Get Variable [PowerIndex]: Carreau n
+			sb->getin("PowerIndex",  Fluid.Rheology.PowerIndex, 1.0);
+			if(!(Fluid.Rheology.PowerIndex > 0 && std::isfinite(Fluid.Rheology.PowerIndex)))
+				Error("Invalid value. Fluid.Rheology.PowerIndex must be a positive finite number. ");
+
+			// Get Variable [InfiniteViscosity]: Carreau mu_inf [Pa s] at BaseConc
+			sb->getin("InfiniteViscosity",  Fluid.Rheology.InfiniteViscosity, 0.0);
+			//  (below Fluid.Viscosity.BaseValue as well: checked with the
+			//  other cross-key conditions, CheckParameters)
+			if(!(Fluid.Rheology.InfiniteViscosity >= 0 && std::isfinite(Fluid.Rheology.InfiniteViscosity)))
+				Error("Invalid value. Fluid.Rheology.InfiniteViscosity must be a non-negative finite viscosity in Pa s. ");
+		}
+		// ####### END: block [Rheology] #####
 	// ####### END: block [Fluid] #####
 }
 

@@ -273,7 +273,7 @@ double DisjoiningPressureKernel<T>::NonlinearTerm(Site &s, tEdge tedge, const Fi
 	double Cfc = 0.5*(Coo + Caj);
 
 	double val = this->_NonDim->Mob().Face(Hoo, Haj);
-	double Visco = this->_NonDim->Viscosity(Cfc);
+	double Visco = this->FaceVisc(s, tedge, Cfc);
 	return val / Visco;
 }
 
@@ -290,7 +290,7 @@ double DisjoiningPressureKernel<T>::NonlinearJacobi(Site &s, tEdge tedge, tAdjac
 	double Caj = field.CC(a);
 	double Cfc = 0.5*(Coo + Caj);
 
-	double Visco = this->_NonDim->Viscosity(Cfc);
+	double Visco = this->FaceVisc(s, tedge, Cfc);
 	const Mobility &mob = this->_NonDim->Mob();
 	return (((int)tc == T::CenterIdx()) ? mob.Face_d1(ho, ha) : mob.Face_d1(ha, ho)) / Visco;
 }

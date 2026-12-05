@@ -390,7 +390,7 @@ $0.1\,L_i$のロジスティック階段関数である。\textbf{通常は$\mat
 
 \key{Fluid}は必須で、ちょうど一回だけ書く。このブロック自身のキーが一つと、サブブロックが五つ
 ある。サブブロック内のキーにはすべて既定値があるが、サブブロック自体は
-\textbf{すべて必須}であり、一つでも欠けると計算を中止する。
+\textbf{すべて必須}であり、一つでも欠けると計算を中止する。このほかに省略できる\key{Fluid.Rheology}がある。
 
 \begin{keytable}{\key{Fluid}のキー\label{tab:fluid-keys}}\key{Name} & string & \val{"CR-EX"} & 液体の名前。記録してログに出力するだけであり、物性値の組を選ぶものではない。 \\
 \end{keytable}
@@ -454,4 +454,17 @@ $0.1\,L_i$のロジスティック階段関数である。\textbf{通常は$\mat
 
 \begin{keytable}{\key{Fluid.MolarMass}のキー\label{tab:fluid-molar-keys}}\key{Solvent} & double & \val{106} & 溶媒のモル質量。正。通常は\si{\gram\per\mole}を用いるが、\key{Resin}と揃っていればどの単位でもよい。 \\
 \key{Resin} & double & \val{2200} & 溶質のモル質量。正。\key{Solvent}と同じ単位。 \\
+\end{keytable}
+
+\subsection{\key{Fluid.Rheology}}
+\label{sec:ref-domain:rheology}
+
+省略できる。書かなければ液体はニュートン流体で、結果はビット単位で従来と変わらない。書くと粘度がせん断に応じて変わる（\cref{sec:terms:rheology}）。ゼロせん断粘度は\key{Fluid.Viscosity}の$\mu_0(c)$である。\val{"WM"}モデルで、1次元でも2次元でも使える。\val{"CZ"}、\key{Physics.Slip}、\key{Physics.Centrifugal.Coriolis}との併用は指定できない。
+
+\begin{keytable}{\key{Fluid.Rheology}のキー\label{tab:fluid-rheology-keys}}\key{Model} & string & \val{"Newtonian"} & \val{"Newtonian"}、\val{"Ellis"}、\val{"Carreau"}のいずれか。 \\
+\key{HalfStress} & double & \val{1} & Ellis：粘度が$\mu_0(c)$の半分になるせん断応力$\tau_{1/2}$。単位は\si{\pascal}、正。 \\
+\key{Alpha} & double & \val{2} & Ellis：指数$\alpha$。1以上（1は粘度が半分のニュートン流体）。 \\
+\key{TimeConstant} & double & \val{0} & Carreau：時定数$\lambda$。単位は\si{\second}、0以上（0はニュートン流体）。 \\
+\key{PowerIndex} & double & \val{1} & Carreau：べき指数$n$。正（1未満でずり流動化、1より大きいとずり粘稠化）。 \\
+\key{InfiniteViscosity} & double & \val{0} & Carreau：無限せん断粘度$\mu_\infty$。\key{Fluid.Viscosity}の\key{BaseConc}での値で、単位は\si{\pascal\second}。0以上で\key{Fluid.Viscosity.BaseValue}未満。濃度で$\mu_0(c)$が変わっても比$\mu_\infty/\mu_0$を保つ。 \\
 \end{keytable}

@@ -280,6 +280,25 @@ static bool CheckMeaningful(Input &inp)
 		if(cf.ArmSet && !cf.Enable)
 			Global::Warning<<"Physics.Centrifugal.Arm is given with Physics.Centrifugal.Enable = false: the centrifugal term is off and the arm is not used."<<nl;
 	}
+	//  A generalized Newtonian viscosity ([Fluid.Rheology]; Rheology.h,
+	//  RheologyKernel.h): the well-mixed model only (CZ resolves its own
+	//  profile across the film with a Newtonian viscosity), and neither with
+	//  slip nor with the Coriolis factors, whose profiles are those of a
+	//  Newtonian liquid.
+	if(inp.Fluid.Rheology.Model.compare("Newtonian") != 0)
+	{
+		const char *k = "Fluid.Rheology.Model";
+		if(inp.Physics.ConcField.Model.compare("CZ") == 0)
+			r.Refuse(k, 1, "other than \"Newtonian\" is not implemented for Physics.ConcField.Model = \"CZ\" (use \"WM\")");
+		if(inp.Physics.Slip.Enable && inp.Physics.Slip.Length > 0)
+			r.Refuse(k, 1, "other than \"Newtonian\" cannot be combined with Physics.Slip");
+		if(inp.Physics.Centrifugal.Enable && inp.Physics.Centrifugal.Coriolis)
+			r.Refuse(k, 1, "other than \"Newtonian\" cannot be combined with Physics.Centrifugal.Coriolis");
+		if(inp.Fluid.Rheology.Model.compare("Carreau") == 0
+		   && !(inp.Fluid.Rheology.InfiniteViscosity < inp.Fluid.Viscosity.BaseValue))
+			r.Refuse("Fluid.Rheology.InfiniteViscosity", inp.Fluid.Rheology.InfiniteViscosity,
+			         "must be below Fluid.Viscosity.BaseValue (the zero-shear viscosity)");
+	}
 	if(inp.Physics.Slip.Enable && inp.Physics.Slip.Length == 0)
 		Global::Warning<<"Physics.Slip.Enable = true with Physics.Slip.Length = 0: no slip, the run is the same as without the block."<<nl;
 	if(inp.Physics.Source.Enable)

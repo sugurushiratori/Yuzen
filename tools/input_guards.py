@@ -226,6 +226,29 @@ def plan():
          "needs Fluid.Viscosity.Exponent = 0"),
         ("coriolis_no_spin", arm(mu_const(lv), "Coriolis = true"), True,
          "the frame does not rotate and the Coriolis factors are not used"),
+        #  [Fluid.Rheology]: Ellis and Carreau run, in 1-D and 2-D; CZ, slip
+        #  and the Coriolis factors are refused, and so are values outside
+        #  the laws' range.
+        ("rheology_ellis_1d", lv + rheo('Model = "Ellis"\nHalfStress = 50.0\nAlpha = 2.5'), True,
+         "Program normally terminated"),
+        ("rheology_carreau_2d", few_steps(case("leveling_2d_reg")) + rheo('Model = "Carreau"\nTimeConstant = 1e-3\nPowerIndex = 0.5\nInfiniteViscosity = 1e-3'), True,
+         "Program normally terminated"),
+        ("rheology_cz", cz + rheo('Model = "Ellis"'), False,
+         "other than \"Newtonian\" is not implemented for Physics.ConcField.Model = \"CZ\""),
+        ("rheology_slip", lv + rheo('Model = "Ellis"') + "\n[Physics.Slip]\nEnable = true\nLength = 1e-6\n", False,
+         "other than \"Newtonian\" cannot be combined with Physics.Slip"),
+        ("rheology_coriolis", arm(spin(mu_const(lv)), "Coriolis = true") + rheo('Model = "Carreau"'), False,
+         "other than \"Newtonian\" cannot be combined with Physics.Centrifugal.Coriolis"),
+        ("rheology_model", lv + rheo('Model = "Bingham"'), False,
+         "Fluid.Rheology.Model must be one of"),
+        ("rheology_halfstress", lv + rheo('Model = "Ellis"\nHalfStress = 0.0'), False,
+         "Fluid.Rheology.HalfStress must be a positive finite stress"),
+        ("rheology_alpha", lv + rheo('Model = "Ellis"\nAlpha = 0.5'), False,
+         "Fluid.Rheology.Alpha must be a finite number of at least 1"),
+        ("rheology_powerindex", lv + rheo('Model = "Carreau"\nPowerIndex = 0.0'), False,
+         "Fluid.Rheology.PowerIndex must be a positive finite number"),
+        ("rheology_infinite", lv + rheo('Model = "Carreau"\nInfiniteViscosity = 1.0'), False,
+         "Fluid.Rheology.InfiniteViscosity = 1: must be below Fluid.Viscosity.BaseValue"),
         #  The nozzle's liquid at its own concentration (ConcType =
         #  "supplied") takes Conc as a mass fraction: outside [0, 1] it is
         #  refused; with the default "local" Conc is not used, and runs.
@@ -523,6 +546,11 @@ def spin(s):
 def zero_rate(s):
     """The case with Physics.Centrifugal.RotationRate = 0."""
     return sub(s, r"^(\[Physics\.Centrifugal\]\n(?:[^\[\n].*\n)*?)RotationRate = [^\n]*$", r"\g<1>RotationRate = 0.0")
+
+
+def rheo(keys):
+    """A [Fluid.Rheology] block with these keys (lines), to append."""
+    return "\n[Fluid.Rheology]\n" + keys + "\n"
 
 
 def mu_const(s):

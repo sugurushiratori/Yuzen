@@ -42,6 +42,8 @@
 #include "BoundaryCondition.h"
 #include "CRS_Matrix.h"
 #include "WellMixedTraits.h"
+#include "RheologyKernel.h"
+#include <type_traits>
 #include "FiniteDifferences.h"
 
 using namespace yuzen;
@@ -51,7 +53,7 @@ namespace {
 
 const double PI = 3.14159265358979323846;
 
-enum Term { tLaplace, tVertical, tParallel, tCentrifugal, tSoluto, tDisjoining, tCoriolis, tCross, tCorPar };
+enum Term { tLaplace, tVertical, tParallel, tCentrifugal, tSoluto, tDisjoining, tCoriolis, tCross, tCorPar, tAll };
 
 const char *Name(Term t)
 {
@@ -64,6 +66,7 @@ const char *Name(Term t)
 	case tSoluto:      return "Marangoni";
 	case tCoriolis:    return "centrifugal and Euler across G (Coriolis)";
 	case tCorPar:      return "in-plane gravity across g (Coriolis)";
+	case tAll:         return "every term";
 	case tCross:       return "potential terms and Marangoni across the gradient (Coriolis)";
 	default:           return "disjoining pressure";
 	}
@@ -92,6 +95,15 @@ struct CoriolisScope
 {
 	explicit CoriolisScope(double sign) { gCoriolis = sign; }
 	~CoriolisScope() { gCoriolis = 0.0; }
+};
+//  A generalized Newtonian viscosity ([Fluid.Rheology]) for one case:
+//  the model and its parameters, set through RheoScope
+std::string gRheo = "Newtonian";
+double gRheoA = 0, gRheoB = 0, gRheoC = 0;
+struct RheoScope
+{
+	RheoScope(const char *m, double a, double b, double c) { gRheo = m; gRheoA = a; gRheoB = b; gRheoC = c; }
+	~RheoScope() { gRheo = "Newtonian"; }
 };
 struct ArmScope
 {
@@ -135,15 +147,15 @@ Input MakeInput(Term t)
 	inp.Initial.SurfaceShape.PrecursorRatio = 0.1;
 
 	inp.Physics.ConcField.Model            = "WM";
-	inp.Physics.LaplacePressure.Enable     = (t == tLaplace || t == tCross);
-	inp.Physics.SolutoCapillarity.Enable   = (t == tSoluto || t == tCross);
-	inp.Physics.VerticalGravity.Enable     = (t == tVertical || t == tCross);
+	inp.Physics.LaplacePressure.Enable     = (t == tLaplace || t == tCross || t == tAll);
+	inp.Physics.SolutoCapillarity.Enable   = (t == tSoluto || t == tCross || t == tAll);
+	inp.Physics.VerticalGravity.Enable     = (t == tVertical || t == tCross || t == tAll);
 	inp.Physics.VerticalGravity.Acceleration     = 9.80665;
-	inp.Physics.HorizontalGravity.Enable   = (t == tParallel || t == tCorPar);
+	inp.Physics.HorizontalGravity.Enable   = (t == tParallel || t == tCorPar || t == tAll);
 	inp.Physics.HorizontalGravity.Acceleration.assign(2, 0.0);
 	inp.Physics.HorizontalGravity.Acceleration[0] = 4.903;
 	inp.Physics.HorizontalGravity.Acceleration[1] = -2.0;
-	inp.Physics.Centrifugal.Enable         = (t == tCentrifugal);
+	inp.Physics.Centrifugal.Enable         = (t == tCentrifugal || t == tAll);
 	inp.Physics.Centrifugal.RotationRate   = 40.0;
 	inp.Physics.Centrifugal.RotationAxis.assign(2, 0.0);
 	inp.Physics.Centrifugal.RotationAxis[0] = 0.13e-3;
@@ -153,12 +165,16 @@ Input MakeInput(Term t)
 	inp.Physics.Centrifugal.ArmDirection    = 0.6;
 	inp.Physics.Evaporation.Enable         = false;
 	inp.Physics.Evaporation.Coef           = 0.0;
-	inp.Physics.DisjoiningPressure.Enable       = (t == tDisjoining || t == tCross);
+	inp.Physics.DisjoiningPressure.Enable       = (t == tDisjoining || t == tCross || t == tAll);
 	inp.Physics.DisjoiningPressure.ContactAngle = 10.0;
 	inp.Physics.DisjoiningPressure.ExponentN    = 3.0;
 	inp.Physics.DisjoiningPressure.ExponentM    = 2.0;
 	inp.Physics.Slip.Enable = gSlipLength > 0;
 	inp.Physics.Slip.Length = gSlipLength;
+	inp.Fluid.Rheology.Model = gRheo;
+	if(gRheo == "Ellis")   { inp.Fluid.Rheology.HalfStress = gRheoA; inp.Fluid.Rheology.Alpha = gRheoB; }
+	if(gRheo == "Carreau") { inp.Fluid.Rheology.TimeConstant = gRheoA; inp.Fluid.Rheology.PowerIndex = gRheoB;
+	                         inp.Fluid.Rheology.InfiniteViscosity = gRheoC; }
 	inp.Physics.Centrifugal.Coriolis = (gCoriolis != 0);
 	inp.Physics.Centrifugal.Schedule.Present = false;
 	if(gCoriolis != 0)
@@ -1093,5 +1109,138 @@ TEST_CASE("Coriolis 2-D: the in-plane gravity across g, Jacobian, walls, face fl
 			CHECK(share < 1e-13);
 		}
 		CHECK(Leak(true, tCorPar, BoundaryCondition::Periodic, IB::KK) > 1e-3);
+	}
+}
+
+
+//--------------------------------------------------------------------------
+//  A generalized Newtonian viscosity ([Fluid.Rheology]; RheologyKernel.h):
+//  every term on at once, the factors of every face from the stress state
+//  they make together. The Jacobian of the whole (the terms' own, with the
+//  factors constant, and what the rheology kernel adds for their change)
+//  against the finite difference of the sum of A h.
+//--------------------------------------------------------------------------
+namespace {
+template<class Tr, class FieldT, class Terms>
+double JacobianErrorMulti(Terms &terms, FieldT &field, const Shapes &sh, double eps)
+{
+	typedef typename Tr::Grid Grid;
+	typedef typename Tr::Site Site;
+	Grid *G = field.GetGridPtr();
+	int n = 0;
+	for(Site s = G->template First<Site>(); s != G->template Last<Site>(); ++s)
+		n = std::max(n, Tr::Index(G, s) + 1);
+	std::vector<double> h0(n, 0.0), v(n, 0.0);
+	std::vector<char> inside(n, 0);
+	for(Site s = G->template First<Site>(); s != G->template Last<Site>(); ++s)
+	{
+		double x, y;
+		Tr::SiteXY(G, s, x, y);
+		const int i = Tr::Index(G, s);
+		h0[i] = sh.H(x, y);
+		field.HH(s) = h0[i];
+		field.SS(s) = sh.S(x, y);
+		field.CC(s) = sh.C(x, y);
+		inside[i] = (G->CheckGhost(s) == Grid::Inside);
+		if(inside[i]) v[i] = sh.V(i);
+	}
+	auto setH = [&](double e)
+	{
+		for(Site s = G->template First<Site>(); s != G->template Last<Site>(); ++s)
+		{ const int i = Tr::Index(G, s); field.HH(s) = h0[i] + e * v[i]; }
+	};
+	auto assembleA = [&](CRS_Matrix &A)
+	{
+		A.Build(n);
+		for(int i = 0; i < n; ++i) { A(i, i) = 0.0; if(!inside[i]) A.SetAsBC(i); }
+		for(auto *t : terms) if(t->Enabled()) t->SetMatrixA(A, field);
+	};
+	auto residual = [&](double e, Vector<double> &R)
+	{
+		setH(e);
+		CRS_Matrix A;
+		assembleA(A);
+		Vector<double> h(n);
+		for(int i = 0; i < n; ++i) h[i] = h0[i] + e * v[i];
+		R.resize(n);
+		A.MatVec(R, h);
+	};
+	setH(0.0);
+	CRS_Matrix J;
+	assembleA(J);
+	for(auto *t : terms) if(t->Enabled()) t->SetJacobiMatrix(J, field);
+	Vector<double> vv(n), Jv(n);
+	for(int i = 0; i < n; ++i) vv[i] = v[i];
+	J.MatVec(Jv, vv);
+	Vector<double> Rp(n), Rm(n);
+	residual(+eps, Rp);
+	residual(-eps, Rm);
+	setH(0.0);
+	double worst = 0, scale = 0;
+	for(int i = 0; i < n; ++i)
+	{
+		if(!inside[i]) continue;
+		const double fd = (Rp[i] - Rm[i]) / (2.0 * eps);
+		scale = std::max(scale, std::fabs(fd));
+		worst = std::max(worst, std::fabs(Jv[i] - fd));
+	}
+	return scale > 0 ? worst / scale : 0.0;
+}
+
+//  Every term and the rheology kernel, 1-D or 2-D
+template<class Traits, class FieldT, class BCT>
+double RheoError(bool twoD, BoundaryCondition::tBoundaryCondition e, IB::t_Scheme scheme, double eps, Term only = tAll)
+{
+	typedef typename Traits::Physics::Tr Gr;
+	Input inp = MakeInput(only);
+	NonDimensionalNumbers nd;
+	nd.Build(inp, inp.Initial.SurfaceShape.TotalHeight);
+	Input::I_Grid g = MakeGrid(twoD, twoD ? 18 : 28, 14, nd.ExtentScale());
+	FieldT field;
+	field.Build(g, FlatSubstrate(), nd.ExtentScale());
+	BCT *bc = nullptr;
+	if constexpr (std::is_same<BCT, BoundaryCondition2D>::value)
+		bc = new BCT(field.GetGridPtr()->nx(), field.GetGridPtr()->ny(), e, e, e, e);
+	else
+		bc = new BCT(field.GetGridPtr()->nx(), e, e);
+	Shapes sh = {g.Xmax, twoD ? g.Ymax : 1.0, 0.15, LimitedScheme(scheme)};
+	RheologyKernel<Gr> rh;
+	typename Traits::LaplacePressure lp; typename Traits::VerticalGravity vg; typename Traits::ParallelGravity pg;
+	typename Traits::Centrifugal cf; typename Traits::SolutoCapillarity sc; typename Traits::DisjoiningPressure dp;
+	rh.Build(inp.Physics, field.GetGridPtr(), &nd, bc);
+	lp.Build(inp.Physics, field.GetGridPtr(), &nd, bc); vg.Build(inp.Physics, field.GetGridPtr(), &nd, bc);
+	pg.Build(inp.Physics, field.GetGridPtr(), &nd, bc); cf.Build(inp.Physics, field.GetGridPtr(), &nd, bc);
+	sc.Build(inp.Physics, field.GetGridPtr(), &nd, bc); dp.Build(inp.Physics, field.GetGridPtr(), &nd, bc);
+	pg.SetConvectionScheme(scheme); cf.SetConvectionScheme(scheme); sc.SetConvectionScheme(scheme);
+	std::vector<PhysicsTermBase<Gr>*> all = {&rh, &lp, &vg, &pg, &sc, &cf, &dp};
+	for(auto *t : all) t->SetRheology(rh.Table());
+	std::vector<PhysicsTermBase<Gr>*> gt = {&lp, &vg, &pg, &cf, &dp};
+	rh.SetTerms(gt, &sc, &cf);
+	if(gRheo != "Newtonian") REQUIRE(rh.Enabled());
+	const double err = JacobianErrorMulti<Gr>(all, field, sh, eps);
+	delete bc;
+	return err;
+}
+}
+
+TEST_CASE("Rheology: the Jacobian of every term with a generalized Newtonian viscosity")
+{
+	struct M { const char *m; double a, b, c; };
+	//  Ellis with tau_1/2 of the order of the stresses here (the factors
+	//  run from 1 to about 4), alpha 2.6 and 1.5; Carreau shear thinning
+	const M models[] = {{"Ellis", 2.0e3, 2.6, 0}, {"Ellis", 2.0e3, 1.5, 0}, {"Carreau", 3.0e-3, 0.4, 0.01}};
+	const BoundaryCondition::tBoundaryCondition walls[] = {BoundaryCondition::Symmetry, BoundaryCondition::Pinning};
+	for(const M &md : models)
+	for(int fz = 0; fz < 2; ++fz)
+	{
+		RheoScope rs(md.m, md.a, md.b, md.c);
+		ArmScope arm(fz ? 0.4e-3 : 0.0);
+		CAPTURE(md.m); CAPTURE(md.b); CAPTURE(fz);
+		for(BoundaryCondition::tBoundaryCondition e : walls)
+		{
+			CAPTURE((int)e);
+			CHECK(RheoError<WM1D_Traits, Field_WM1D, BoundaryCondition1D>(false, e, IB::KK, 1e-6) < kTol);
+			CHECK(RheoError<WM2D_Traits, Field_WM2D, BoundaryCondition2D>(true, e, IB::KK, 1e-6) < kTol);
+		}
 	}
 }

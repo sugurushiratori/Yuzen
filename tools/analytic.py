@@ -79,6 +79,13 @@ should fall at a known rate, it is the rate that is checked, from two runs:
                     carries downstream); _ctrl without the factors fails;
                     _2d_* the same on the square about the axis, where the
                     film also flows round the axis
+    spin_rheo_*     a generalized Newtonian viscosity ([Fluid.Rheology],
+                    Ellis and Carreau): the uniform film on the frozen arm
+                    against q/r0 + rho w^2 dq/dG with q = int z gdot(G z) dz
+                    integrated here (Ellis in closed form), with and without
+                    the schedule (whose Euler force across the arm adds to
+                    the stress), 1-D and 2-D, second order in dt; _ctrl the
+                    Newtonian thinning misses it
     spin_arm_balance  the frozen arm on a patterned periodic substrate,
                     drying, 1-D and 2-D: |VolErr| and |ResinVolErr| at
                     rounding, the spin-off counted as outflowed
@@ -1737,6 +1744,207 @@ def check_spin_cor_radial_2d(workdir, exe, nx=40, cor=True, ref=None, dt=2e-3, s
     return (inner, outer), None
 
 
+def _gl(n):
+    """Gauss-Legendre nodes and weights on [0, 1]."""
+    xs, ws = [], []
+    for i in range(n):
+        z = math.cos(math.pi * (i + 0.75) / (n + 0.5))
+        for _ in range(100):
+            p0, p1 = 1.0, 0.0
+            for j in range(1, n + 1):
+                p0, p1 = ((2 * j - 1) * z * p0 - (j - 1) * p1) / j, p0
+            dp = n * (z * p0 - p1) / (z * z - 1)
+            dz = p0 / dp
+            z -= dz
+            if abs(dz) < 1e-16:
+                break
+        xs.append(0.5 * (1 - z))
+        ws.append(1.0 / ((1 - z * z) * dp * dp))
+    return xs, ws
+
+
+_GL8 = _gl(8)
+RHEO = {"Ellis": {"HalfStress": 300.0, "Alpha": 2.5},
+        "Carreau": {"TimeConstant": 1e-3, "PowerIndex": 0.5, "InfiniteViscosity": 0.0}}
+
+
+def shear_rate(tau, model, mu0=MU):
+    """gdot(tau) and dgdot/dtau of the generalized Newtonian liquid (tau >= 0),
+    written here on their own: Ellis explicitly, Carreau by bisection."""
+    p = RHEO[model]
+    if model == "Ellis":
+        r = (tau / p["HalfStress"]) ** (p["Alpha"] - 1)
+        return tau / mu0 * (1 + r), (1 + p["Alpha"] * r) / mu0
+    lam, n, mi = p["TimeConstant"], p["PowerIndex"], p["InfiniteViscosity"]
+    mu = lambda g: mi + (mu0 - mi) * (1 + (lam * g) ** 2) ** ((n - 1) / 2)
+    dmu = lambda g: (mu0 - mi) * (n - 1) * lam * lam * g * (1 + (lam * g) ** 2) ** ((n - 3) / 2)
+    if tau <= 0:
+        return 0.0, 1.0 / mu0
+    lo, hi = 0.0, tau / mu0
+    while mu(hi) * hi < tau:
+        lo, hi = hi, 2 * hi
+    g = 0.5 * (lo + hi)
+    for _ in range(100):                # Newton, kept in the bracket
+        r = mu(g) * g - tau
+        if r < 0:
+            lo = g
+        else:
+            hi = g
+        gn = g - r / (mu(g) + g * dmu(g))
+        if not lo < gn < hi:
+            gn = 0.5 * (lo + hi)
+        if abs(gn - g) <= 1e-15 * g:
+            g = gn
+            break
+        g = gn
+    return g, 1.0 / (mu(g) + g * dmu(g))
+
+
+def rheo_flux(G, h, model, panels=40):
+    """q = int_0^h z gdot(G z) dz and dq/dG = int_0^h z^2 gdot'(G z) dz."""
+    q = dq = 0.0
+    xs, ws = _GL8
+    for k in range(panels):
+        a, b = h * k / panels, h * (k + 1) / panels
+        for x, w in zip(xs, ws):
+            z = a + (b - a) * x
+            g, dg = shear_rate(G * z, model)
+            q += w * (b - a) * z * g
+            dq += w * (b - a) * z * z * dg
+    return q, dq
+
+
+_RHEO_ODE = {}
+
+
+def rheo_arm_ode(T, model, n=400):
+    """The uniform film on the frozen arm with a generalized Newtonian
+    viscosity: h' = -(q/r0 + rho w^2 dq/dG), G = rho w^2 r0 (the
+    axisymmetric divergence (1/r) d(r q)/dr at r0 of a uniform film). Ellis:
+    h' = -(2 rho w^2 h^3/3mu0)[1 + 3(alpha + 1)/(2(alpha + 2)) (tau_w/tau_1/2)^(alpha-1)],
+    tau_w = rho w^2 r0 h. Returns h/h0 at T, by RK4."""
+    key = (T, model)
+    if key in _RHEO_ODE:
+        return _RHEO_ODE[key]
+    G = RHO * ARM_W ** 2 * ARM_R0
+    def rhs(h):
+        q, dq = rheo_flux(G, h, model, panels=12)
+        return -(q / ARM_R0 + RHO * ARM_W ** 2 * dq)
+    h, dt = H0, T / n
+    for _ in range(n):
+        k1 = rhs(h); k2 = rhs(h + 0.5 * dt * k1); k3 = rhs(h + 0.5 * dt * k2); k4_ = rhs(h + dt * k3)
+        h += dt * (k1 + 2 * k2 + 2 * k3 + k4_) / 6
+    _RHEO_ODE[key] = h / H0
+    return h / H0
+
+
+def rheo_sched_rate(h, w, dw, model, panels=12):
+    """-h' of the uniform film on the frozen arm under a changing rate: the
+    forcing G = rho r0 (w^2, -dw/dt) (centrifugal, Euler), the flux
+    q = K2(|G|) G with K2 = int_0^h z^2 phi(|G| z) dz, phi = gdot/tau, and
+    -h' = q_r/r0 + (dq_r/dG) . dG/dr, dG/dr = rho (w^2, -dw/dt)."""
+    Gr, Gt = RHO * ARM_R0 * w * w, -RHO * ARM_R0 * dw
+    Gm = math.hypot(Gr, Gt)
+    K2 = dK2 = 0.0
+    xs, ws = _GL8
+    for k in range(panels):
+        a, b = h * k / panels, h * (k + 1) / panels
+        for x, wq in zip(xs, ws):
+            z = a + (b - a) * x
+            tau = Gm * z
+            g, dg = shear_rate(tau, model)
+            phi = g / tau if tau > 0 else dg
+            dphi = (dg * tau - g) / (tau * tau) if tau > 0 else 0.0
+            K2 += wq * (b - a) * z * z * phi
+            dK2 += wq * (b - a) * z ** 3 * dphi
+    dr, dt_ = RHO * w * w, -RHO * dw
+    qr_r0 = K2 * Gr / ARM_R0
+    if Gm == 0:
+        return qr_r0 + K2 * dr
+    return qr_r0 + (K2 + Gr * Gr * dK2 / Gm) * dr + (Gr * Gt * dK2 / Gm) * dt_
+
+
+def rheo_sched_ode(T, model, n=400):
+    """rheo_arm_ode with the rate of SCHED_T, SCHED_W (the Euler force across
+    the arm adds to the stress the viscosity feels). RK4 in n steps per
+    interval of the schedule, so that no step straddles a change of slope."""
+    key = ("s", T, model)
+    if key in _RHEO_ODE:
+        return _RHEO_ODE[key]
+    h, t = H0, 0.0
+    cuts = [c for c in SCHED_T if 0 < c < T] + [T]
+    for c in cuts:
+        m = max(1, int(round(n * (c - t) / T)))
+        dt = (c - t) / m
+        for _ in range(m):
+            def rhs(tt, hh):
+                for k in range(len(SCHED_T) - 1):
+                    if tt < SCHED_T[k + 1] or k == len(SCHED_T) - 2:
+                        a, b = SCHED_T[k], SCHED_T[k + 1]
+                        break
+                sl = (SCHED_W[k + 1] - SCHED_W[k]) / (b - a) if tt < SCHED_T[-1] else 0.0
+                return -rheo_sched_rate(hh, sched_w(tt), sl, model)
+            tm = t + 0.5 * dt
+            k1 = rhs(t + 1e-12 * dt, h); k2 = rhs(tm, h + 0.5 * dt * k1)
+            k3 = rhs(tm, h + 0.5 * dt * k2); k4_ = rhs(t + dt * (1 - 1e-12), h + dt * k3)
+            h += dt * (k1 + 2 * k2 + 2 * k3 + k4_) / 6
+            t += dt
+    _RHEO_ODE[key] = h / H0
+    return h / H0
+
+
+def check_spin_rheo_sched(workdir, exe, model, dt=1e-2, steps=40, twoD=False):
+    """check_spin_rheo under the schedule SCHED_T, SCHED_W (up from rest,
+    held, down): the Euler force across the arm stresses the film as well."""
+    rh = dict({"Model": '"%s"' % model}, **{k: repr(v) for k, v in RHEO[model].items()})
+    s = with_schedule(arm_flat(twoD, {"Fluid.Rheology": rh}))
+    interval = dt * steps / 4
+    s = fixed_steps(s, dt, steps, interval)
+    d = os.path.join(workdir, "spin_rheo_sched_%s_%s_%g" % (model, "2d" if twoD else "1d", dt))
+    rc, log = run(exe, d, "a", s, 900)
+    if rc != 0:
+        return None, "run failed: " + log[-400:]
+    worst = 0.0
+    for t, (f, nx, ny, nz) in fields(os.path.join(d, "a"), interval):
+        if t == 0:
+            continue
+        hr = rheo_sched_ode(t, model)
+        for k in range(len(f["HH"])):
+            if f["HH"][k] <= 0:
+                continue
+            worst = max(worst, abs(f["HH"][k] * 1e-6 / H0 - hr) / (1.0 - hr))
+    return worst, None
+
+
+def check_spin_rheo(workdir, exe, model, dt=1e-2, steps=30, twoD=False, ctrl=False):
+    """A uniform periodic film spinning on the frozen arm with the
+    generalized Newtonian viscosity of RHEO[model] ([Fluid.Rheology]): the
+    wall stress rho w^2 r0 h is 600 Pa at the start, twice the Ellis
+    tau_1/2, and the Carreau lambda gdot about 6. Against rheo_arm_ode; with
+    ctrl, against the Newtonian thinning (it must miss)."""
+    rh = dict({"Model": '"%s"' % model}, **{k: repr(v) for k, v in RHEO[model].items()})
+    s = arm_flat(twoD, {"Fluid.Rheology": rh})
+    interval = dt * steps / 3
+    s = fixed_steps(s, dt, steps, interval)
+    d = os.path.join(workdir, "spin_rheo_%s_%s_%g" % (model, "2d" if twoD else "1d", dt))
+    rc, log = run(exe, d, "a", s, 900)
+    if rc != 0:
+        return None, "run failed: " + log[-400:]
+    worst = 0.0
+    for t, (f, nx, ny, nz) in fields(os.path.join(d, "a"), interval):
+        if t == 0:
+            continue
+        if ctrl:
+            hr = 1.0 / math.sqrt(1.0 + 4.0 * RHO * ARM_W ** 2 * H0 * H0 * t / (3.0 * MU))
+        else:
+            hr = rheo_arm_ode(t, model)
+        for k in range(len(f["HH"])):
+            if f["HH"][k] <= 0:
+                continue
+            worst = max(worst, abs(f["HH"][k] * 1e-6 / H0 - hr) / (1.0 - hr))
+    return worst, None
+
+
 def check_spin_sched_cz(workdir, exe, dts=(4e-3, 2e-3), ref=5e-4):
     """ConcZ with the schedule: a 1-D closed box over a bump (closed_box,
     spinning about an axis off the box, the rate of the schedule), the film
@@ -2475,6 +2683,16 @@ def plan():
             b, _ = check_spin_cor(W, X, dt=5e-5, steps=80, sched=sched)
             return order(a, b)
         return f
+    def rho(model, twoD, sched=False):
+        def f():
+            if sched:
+                a, _ = check_spin_rheo_sched(W, X, model, dt=1e-2, steps=40, twoD=twoD)
+                b, _ = check_spin_rheo_sched(W, X, model, dt=5e-3, steps=80, twoD=twoD)
+            else:
+                a, _ = check_spin_rheo(W, X, model, dt=1e-2, steps=30, twoD=twoD)
+                b, _ = check_spin_rheo(W, X, model, dt=5e-3, steps=60, twoD=twoD)
+            return order(a, b)
+        return f
     def evo(fn):
         def f():
             T = 0.4
@@ -2570,6 +2788,18 @@ def plan():
          lambda: check_spin_cor_radial_2d(W, X, nx=40, ref=False)[0][0], 0.1, float("inf")),
         ("spin_cor_radial_out", "... beyond 1.5 R against the root of r q = S R^2/2, order in dx (100, 200 cells; first order from the kink at R)",
          lambda: order(check_spin_cor_radial(W, X, nx=100)[0][1], check_spin_cor_radial(W, X, nx=200)[0][1]), 0.9, 1.2),
+        ("spin_rheo_ellis_1d", "Ellis viscosity (tau_w = 2 tau_1/2, alpha 2.5), frozen arm, uniform film: h' = -(2 rho w^2 h^3/3mu0)[1 + 3(alpha+1)/(2(alpha+2)) (tau_w/tau_1/2)^(alpha-1)], order in dt",
+         rho("Ellis", False), 1.9, 2.1),
+        ("spin_rheo_ellis_2d", "the same in 2-D, the arm along 0.7 rad (the tangent of the flux along it), order in dt",
+         rho("Ellis", True), 1.9, 2.1),
+        ("spin_rheo_ellis_ctrl", "... the Newtonian thinning misses it (error relative to the change)",
+         lambda: check_spin_rheo(W, X, "Ellis", dt=5e-3, steps=60, ctrl=True)[0], 0.3, float("inf")),
+        ("spin_rheo_carreau_1d", "Carreau viscosity (lambda gdot ~ 6, n 0.5), frozen arm, uniform film, against q/r0 + rho w^2 dq/dG integrated here, order in dt",
+         rho("Carreau", False), 1.9, 2.1),
+        ("spin_rheo_sched_ellis_1d", "Ellis under the schedule (up from rest): the Euler force across the arm stresses the film too, order in dt",
+         rho("Ellis", False, True), 1.9, 2.1),
+        ("spin_rheo_sched_carreau_2d", "Carreau under the schedule, 2-D, order in dt",
+         rho("Carreau", True, True), 1.9, 2.1),
         ("spin_sched_cz", "ConcZ with the schedule, a spinning closed box: order in dt (4, 2 ms)",
          lambda: check_spin_sched_cz(W, X)[0], 1.8, 2.3),
         ("evap_wm", "drying flat film against the ODE, order in dt (10, 5 ms)",

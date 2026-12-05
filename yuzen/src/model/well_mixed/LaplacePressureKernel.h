@@ -157,7 +157,7 @@ protected:
 		double val =  this->_NonDim->Mob().General() ? this->_NonDim->Mob().FaceDK(Hoo, Haj)
 		                                          : 2.0*(Hoo*Hoo)*(Haj*Haj) / denom;
 		sig = this->_NonDim->SurfaceTension(Cfc);
-		vis = this->_NonDim->Viscosity(Cfc);
+		vis = this->FaceVisc(s, tedge, Cfc);
 		return val * sig / vis;
 	}
 
@@ -276,7 +276,7 @@ double LaplacePressureKernel<T>::NonlinearTerm(Site &s, tEdge tedge, const Field
 		double val =  this->_NonDim->Mob().General() ? this->_NonDim->Mob().FaceDK(Hoo, Haj)
 		                                          : 2.0*(Hoo*Hoo)*(Haj*Haj) / denom;
 	double Sigma = this->_NonDim->SurfaceTension(Cfc);
-	double Visco = this->_NonDim->Viscosity(Cfc);
+	double Visco = this->FaceVisc(s, tedge, Cfc);
 	return val * Sigma /  Visco;
 }
 
@@ -317,7 +317,7 @@ double LaplacePressureKernel<T>::NonlinearJacobi(Site &s, tEdge tedge, tAdjacent
 		WarningIn("NonlinearJacobi(), denom=0"), Global::Warning<<"tc="<<(int)tc<<nl;
 
 	double Sigma = this->_NonDim->SurfaceTension(Cfc);
-	double Visco = this->_NonDim->Viscosity(Cfc);
+	double Visco = this->FaceVisc(s, tedge, Cfc);
 	double val =  this->_NonDim->Mob().General() ? this->_NonDim->Mob().FaceDK_d1(H1, H2)
 		                                          : 2.0* (H1*H2*H2) * (H1+H2+H2) / denom;
 	return val * Sigma / Visco;

@@ -109,8 +109,8 @@ Calling the executable directly prints the counts.
 
 \begin{plain}
 $ ./build/bin/yuzen_tests
-[doctest] test cases:    134 |    134 passed | 0 failed | 0 skipped
-[doctest] assertions: 185014 | 185014 passed | 0 failed |
+[doctest] test cases:    136 |    136 passed | 0 failed | 0 skipped
+[doctest] assertions: 185105 | 185105 passed | 0 failed |
 \end{plain}
 
 \Cref{tab:testfiles} breaks that down by file.
@@ -127,15 +127,15 @@ $ ./build/bin/yuzen_tests
 \file{test\_restart.cpp}            & 12 & 193 & The correspondence between lines of the ASCII restart file and grid points; the marker search of the binary reader; the restart state file; damaged restart files refused \\
 \file{test\_config.cpp}             & 11 & 76 & Interpretation of the input file, in TOML and in the \file{.inp} format, the report of unknown entries, and the strict conversions \\
 \file{test\_vector.cpp}             & 5 & 34 & Basic operations and bit reproducibility of the reductions \\
-\file{test\_positivity\_mobility.cpp}& 11 & 858 & That the face mobility is the positivity-preserving form of Diez \& Kondic; with Navier slip, against a reference without cancellation, continuous at its series, its derivative; zero against a \val{"Pinning"} ghost \\
+\file{test\_positivity\_mobility.cpp}& 12 & 901 & That the face mobility is the positivity-preserving form of Diez \& Kondic; with Navier slip, against a reference without cancellation, continuous at its series, its derivative; zero against a \val{"Pinning"} ghost; the integrals of a generalized Newtonian viscosity against references and limits, their derivatives \\
 \file{test\_crs\_matrix.cpp}        & 4 & 28 & Element access in CRS and \code{MatVec} \\
 \file{test\_timesteps.cpp}          & 14 & 181 & Time advance and output intervals; the output schedule after a restart; the clock advances by the step solved; steps land on the times of a rotation schedule \\
 \file{test\_newton\_convergence.cpp}& 9 & 23 & How the outer iteration exits, and when a stagnation fails the step \\
 \file{test\_source.cpp}            & 2 & 15 & The nozzle arm's angle against the integral of its rotation rate \\
 \file{test\_opt.cpp}               & 2 & 29 & The \env{YUZEN\_OPT} and \env{YUZEN\_GRAIN} switches parsed \\
 \file{test\_thread\_cap.cpp}        & 5 & 65 & The limit on the thread count \\
-\file{test\_jacobian.cpp}          & 14 & 2,523 & Each term's Jacobian against a finite difference of the term, 1-D and 2-D, with every convection scheme, with and without slip, with the arm frozen, with the Coriolis factors in both senses of rotation (in 2-D the fluxes across the gradient too); no flux through a wall; the capillary and gravity $A\cdot h$ face by face; each term's face fluxes against its $A\cdot h$ \\ \midrule
-Total                               & 134 & 185,014 & \\
+\file{test\_jacobian.cpp}          & 15 & 2,571 & Each term's Jacobian against a finite difference of the term, 1-D and 2-D, with every convection scheme, with and without slip, with the arm frozen, with the Coriolis factors in both senses of rotation (in 2-D the fluxes across the gradient too), every term together with a generalized Newtonian viscosity; no flux through a wall; the capillary and gravity $A\cdot h$ face by face; each term's face fluxes against its $A\cdot h$ \\ \midrule
+Total                               & 136 & 185,105 & \\
 \end{yzntable}
 
 Read the assertion column with care. \textbf{It reflects the number of times a
@@ -550,6 +550,9 @@ $1.5\hstar$, in the linear range (the unstable one grows 1.85 times).
 \code{spin\_cor\_sched\_1d} & the same under a schedule up from rest in \SI{1}{\milli\second}, held, and reversed through rest to \SI{-60}{\radian\per\second}: the Euler force turned outwards by $\operatorname{Im}\varphi$ thickens the film 2.7 times while the rate rises; without the factors the reference misses by 7.5 & order 2.04 in $\Delta t$ \\
 \code{spin\_cor\_radial\_*} & the strip from the axis (\val{"Symmetry"}) to an \val{"Outlet"} at \SI{5}{\milli\metre}, fed over $r < \SI{1}{\milli\metre}$, no capillary pressure, run to the steady state $r q = S\min(r,R)^2/2$ with the Coriolis factors: uniform under the nozzle; beyond $1.5R$ first order in $\Delta x$ (the supply's edge is a kink the upwinding carries downstream); without the factors the reference misses by 0.23 & $1.6\times10^{-15}$ under the nozzle; order 1.02 (100, 200 cells) \\
 \code{spin\_cor\_radial\_2d\_*} & the same in 2-D on the square $[-5, 5]^2$~\si{\milli\metre} about the axis, \val{"Outlet"} edges, $40\times40$ cells: the film also flows round the axis (the centrifugal force turned by $\operatorname{Im}\varphi$), a flux whose divergence vanishes; without the factors the reference misses by 0.23 & $1.1\times10^{-15}$ under the nozzle; $9.0\times10^{-3}$ between $1.5R$ and $4$~\si{\milli\metre} \\
+\code{spin\_rheo\_ellis\_1d}, \code{\_2d} & \key{Fluid.Rheology} Ellis ($\tau_{1/2} = \SI{300}{\pascal}$, $\alpha = 2.5$), a flat periodic film on a frozen arm, the wall stress twice $\tau_{1/2}$ at the start: $h' = -\frac{2\rho\omega^2h^3}{3\mu_0}\big[1 + \frac{3(\alpha+1)}{2(\alpha+2)}(\tau_w/\tau_{1/2})^{\alpha-1}\big]$, $\Delta t$ = 10 and \SI{5}{\milli\second}; in 2-D the arm along 0.7~rad; the Newtonian thinning misses by 2.05 of the change & order 2.00 in $\Delta t$ ($1.8\times10^{-4}$) \\
+\code{spin\_rheo\_carreau\_1d} & Carreau ($\lambda = \SI{1}{\milli\second}$, $n = 0.5$, $\lambda\dot\gamma \approx 6$), against $q/r_0 + \rho\omega^2\,\mathrm{d}q/\mathrm{d}G$ with $q = \int_0^h z\,\dot\gamma(Gz)\,\mathrm{d}z$ integrated by the script & order 2.00 in $\Delta t$ \\
+\code{spin\_rheo\_sched\_*} & the same under the schedule of \code{spin\_sched\_*} (up from rest): the Euler force across the arm adds to the stress, and to the tangent of the flux; Ellis in 1-D, Carreau in 2-D & order 2.00 and 2.01 in $\Delta t$ \\
 \code{spin\_arm\_balance} & the arm frozen over the patterned periodic substrate of \file{periodic\_1d\_reg} (adaptive step) and over a plateau in 2-D, drying, with $\mu(c)$ and the Marangoni flux: $|\code{VolErr}|$, $|\code{ResinVolErr}|$ with the sink counted & $\le 10^{-12}$ ($4\times10^{-15}$) \\
 \code{evap\_wm} & drying flat film against the ODE, $\Delta t$ = 10 and \SI{5}{\milli\second} & order 2.00 in $\Delta t$ \\
 \code{evap\_cz} & the same with \val{"CZ"} & order 2.16 \\
@@ -829,6 +832,11 @@ from the solver's own code.
 \val{"WM"}, 1-D, Coriolis, arm & $2.9\times10^{-3} \to 6.8\times10^{-4}$ (64, 128): 2.10 ($h$ 2.10, $c$ 2.02) & $1.1\times10^{-3} \to 2.5\times10^{-4}$ (1, \SI{0.5}{\milli\second}): 2.12 \\
 \val{"WM"}, 2-D, Coriolis & $3.6\times10^{-2} \to 8.2\times10^{-3}$ (24, 48): 2.11 ($h$ 2.11, $c$ 2.39) & $5.3\times10^{-3} \to 1.3\times10^{-3}$ (0.5, \SI{0.25}{\milli\second}): 2.09 \\
 \val{"WM"}, 2-D, Coriolis, arm & $3.7\times10^{-2} \to 1.0\times10^{-2}$ (24, 48): 1.88 ($h$ 1.88, $c$ 1.48) & $8.2\times10^{-3} \to 2.1\times10^{-3}$ (0.5, \SI{0.25}{\milli\second}): 1.97 \\
+\val{"WM"}, 1-D, all, Ellis & $1.5\times10^{-3} \to 4.0\times10^{-4}$ (64, 128): 1.89 ($h$ 1.89, $c$ 1.89) & $8.2\times10^{-4} \to 2.0\times10^{-4}$ (1, \SI{0.5}{\milli\second}): 2.07 \\
+\val{"WM"}, 1-D, all, Carreau & $1.1\times10^{-3} \to 2.9\times10^{-4}$ (64, 128): 1.88 ($h$ 1.88, $c$ 1.89) & $9.3\times10^{-4} \to 2.2\times10^{-4}$ (1, \SI{0.5}{\milli\second}): 2.07 \\
+\val{"WM"}, 1-D, all, arm, schedule, Ellis & $1.2\times10^{-3} \to 3.2\times10^{-4}$ (64, 128): 1.85 ($h$ 1.85, $c$ 1.89) & $8.2\times10^{-4} \to 1.9\times10^{-4}$ (1, \SI{0.5}{\milli\second}): 2.08 \\
+\val{"WM"}, 2-D, all, Ellis$^{*}$ & $1.1\times10^{-2} \to 2.9\times10^{-3}$ (24, 48): 1.92 ($h$ 1.99, $c$ 1.92) & $4.9\times10^{-3} \to 1.2\times10^{-3}$ (2, \SI{1}{\milli\second}): 2.10 \\
+\val{"WM"}, 2-D, all, arm, schedule, Carreau$^{*}$ & $8.6\times10^{-3} \to 2.1\times10^{-3}$ (24, 48): 2.06 ($h$ 2.15, $c$ 2.06) & $3.7\times10^{-3} \to 8.8\times10^{-4}$ (2, \SI{1}{\milli\second}): 2.07 \\
 \end{yzntable}
 \noindent$^{*}$\,With a tenth of the diffusivity and half the relief of the 1-D case (see below).
 The rows marked ``slip'' are \code{wm\_slip\_1d} and \code{wm\_all\_slip\_1d}: the
@@ -868,6 +876,19 @@ are on 16 cells at 0.5 and \SI{0.25}{\milli\second}: at 1 and
 stepped (1.70, then 2.09). In the 2-D case with the arm frozen $c$ comes
 toward 2 from below (1.48 on 24 to 48 cells, 1.60 on 32 to 64; without the
 Coriolis factors 2.13).
+The rows marked Ellis and Carreau are \code{wm\_ellis\_1d}, \code{wm\_carreau\_1d},
+\code{wm\_ellis\_arm\_sched\_1d}, \code{wm\_ellis\_2d} and
+\code{wm\_carreau\_arm\_sched\_2d}: the ``all'' cases with \key{Fluid.Rheology},
+Ellis with $\tau_{1/2} = \SI{20}{\pascal}$ and $\alpha = 2.5$, Carreau with
+$\lambda = \SI{5}{\milli\second}$ and $n = 0.5$ (and a uniform viscosity),
+against wall stresses of 10 to \SI{40}{\pascal}, so that the factors of
+\cref{eq:rheo-flux} run from about 1.5 to 4. \file{tools/mms\_generate.py}
+writes the flux as $h^3 f_G\mathbf{G}/(3\mu) + h^2 f_T\mathbf{T}/(2\mu)$ with the
+factors and their first partial derivatives by $h$, $\mathbf{G}$ and $\mathbf{T}$
+as symbols, which the solver's own \file{Rheology.h} supplies at the point
+(its integrals are checked against references apart, in
+\file{test\_positivity\_mobility.cpp}). With the factors left out of the
+solver, the 1-D Ellis case misses by 3.3 times the amplitude.
 
 The well-mixed orders above two in $\Delta x$ are the pre-asymptotic mixture
 of a second-order capillary term and a third-order upwinded in-plane gravity,
@@ -1100,7 +1121,8 @@ that the totals of what crossed them go on from the state; and two
 periodic patterned substrate, so that the spin-off counted goes on as well;
 three (\code{wm1d\_sched}, \code{wm2d\_sched}, \code{cz1d\_sched}) follow a
 rotation schedule and are restarted in the middle of its ramps, and two
-(\code{wm1d\_cor}, \code{wm2d\_cor}) do so with the Coriolis factors. Every field file, every row of
+(\code{wm1d\_cor}, \code{wm2d\_cor}) do so with the Coriolis factors, and two
+(\code{wm1d\_ellis}, \code{wm2d\_carreau}) with a generalized Newtonian viscosity. Every field file, every row of
 \file{History.dat}, \file{CalcInfo.dat} and the probes, and the step counts
 summed over the parts must be identical, bit for bit. Without the state file
 (\cref{sec:ref-numerics:restart}) two fixed-step cases must keep the output

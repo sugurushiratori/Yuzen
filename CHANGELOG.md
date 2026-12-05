@@ -70,6 +70,27 @@ bit-identical output (the shipped cases compared file by file).
   fall to 0.15 or below), by the Jacobian of every term against finite differences for
   both senses of rotation, and by a restart chain, bit for bit.
 
+- **A generalized Newtonian viscosity** (`[Fluid.Rheology]`, well-mixed
+  model, 1-D and 2-D): Ellis (`HalfStress`, `Alpha`) or Carreau
+  (`TimeConstant`, `PowerIndex`, `InfiniteViscosity`) about the zero-shear
+  viscosity mu0(c) of `Fluid.Viscosity`. The stress across the film is
+  linear, tau = T + G zeta, and the flux is exactly
+  h^3 f_G G/(3 mu0) + h^2 f_T T/(2 mu0): each term keeps its flux and has
+  its viscosity divided by the factor of its face's stress state (all the
+  terms together, the Marangoni stress included, along and in 2-D across
+  the face), by Gauss-Legendre quadrature split where the stress is
+  smallest; the side sink of the centrifugal term takes the tangent of the
+  flux with a frozen arm. The Jacobian carries the change of the factors
+  exactly (dual numbers). Not with CZ, slip or the Coriolis factors; without
+  the block every result is bit-identical. Verified against the ODE of a
+  uniform film on a frozen arm (Ellis in closed form, Carreau integrated
+  apart; with and without a schedule; second order in dt, 1-D and 2-D), by
+  manufactured solutions with every term (`wm_ellis_*`, `wm_carreau_*`;
+  without the factors in the solver the error is 3.3 times the amplitude),
+  by the Jacobian of every term together against finite differences, by the
+  factor integrals against references computed apart, and by restart chains,
+  bit for bit.
+
 ### Changed
 
 - **After a breakdown of AMGCL's BiCGStab the system is solved with the

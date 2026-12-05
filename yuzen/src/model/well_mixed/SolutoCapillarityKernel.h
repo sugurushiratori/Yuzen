@@ -115,7 +115,7 @@ public:
 			const double up = Up(dc);
 			const double hf = this->_scheme.FaceValue(f, up);
 			this->_scheme.FaceWeights(f, up, -1, wt);
-			S = this->WallFace(st, T::Dir(d)) ? 0.0 : dc / this->_NonDim->Viscosity(cc)
+			S = this->WallFace(st, T::Dir(d)) ? 0.0 : dc / this->FaceViscT(st, T::Dir(d), cc)
 			    * (this->_NonDim->Mob().General() ? this->_NonDim->Mob().Shear(hf) : hf);
 			for(int q = 0; q < 4; ++q) hs += wt[q] * f[q];
 		}
@@ -127,7 +127,7 @@ public:
 				const int idx = T::FaceStencil(d, q);
 				hs += (this->C(d)[idx] + Up(dc)*this->C2(d)[idx]) * field.HH(svec[idx]);
 			}
-			S = this->WallFace(st, T::Dir(d)) ? 0.0 : dc / this->_NonDim->Viscosity(cc)
+			S = this->WallFace(st, T::Dir(d)) ? 0.0 : dc / this->FaceViscT(st, T::Dir(d), cc)
 			    * (this->_NonDim->Mob().General() ? this->_NonDim->Mob().Shear(hs) : hs);
 		}
 		return this->_Magnitude * (S * hs / h);
@@ -203,7 +203,7 @@ double SolutoCapillarityKernel<T>::NonlinearTerm(Site &st, tEdge tedge, const Fi
 	for(int s = 0; s < this->_n_stencil; s++)
 		hh += (this->C(d)[s] + Up(dc) * this->C2(d)[s]) * field.HH(svec[s]);
 
-	double Visco = this->_NonDim->Viscosity(cc);
+	double Visco = this->FaceViscT(st, tedge, cc);
 	//  With slip the shear mobility over h is h + 2 Lambda (Mobility.h)
 	if(this->_NonDim->Mob().General()) return dc / Visco * this->_NonDim->Mob().Shear(hh);
 	return dc / Visco * hh;
@@ -225,7 +225,7 @@ double SolutoCapillarityKernel<T>::NonlinearJacobi(Site &st, tEdge tedge, tAdjac
 	this->FaceConc(svec, d, field, dc, cc);
 
 	double dHrdH = this->C(d)[(int)tc] + Up(dc) * this->C2(d)[(int)tc];
-	double Visco = this->_NonDim->Viscosity(cc);
+	double Visco = this->FaceViscT(st, tedge, cc);
 	//  With the Coriolis factors the shear mobility over h is h Re psi(E h):
 	//  its derivative at the face height
 	if(this->_NonDim->Mob().Coriolis())
@@ -279,7 +279,7 @@ void SolutoCapillarityKernel<T>::SetMatrixA(CRS_Matrix &crsA, const Field &field
 					double hh = 0;
 					for(s = 0; s < this->_n_stencil; s++)
 						hh += (this->C(j)[s] + Up(dc[j]) * this->C2(j)[s]) * field.HH(svec[s]);
-					double Visco = this->_NonDim->Viscosity(cc);
+					double Visco = this->FaceViscT(st, T::Dir(j), cc);
 					S[j] = this->_NonDim->Mob().General() ? dc[j] / Visco * this->_NonDim->Mob().Shear(hh)
 					                                   : dc[j] / Visco * hh;
 				}
@@ -367,7 +367,7 @@ void SolutoCapillarityKernel<T>::SetJacobiMatrix(CRS_Matrix &crsJ, const Field &
 					//  NonlinearJacobi with this face's dc and c, its
 					//  viscosity once
 					const bool none = !T::IsFace(T::Dir(d)) || this->WallFace(st, T::Dir(d));
-					const double Visco = none ? 1.0 : this->_NonDim->Viscosity(cc);
+					const double Visco = none ? 1.0 : this->FaceViscT(st, T::Dir(d), cc);
 					//  With the Coriolis factors, d Shear / d h at the face
 					//  height (a[d] = sg h_f / h); 1 otherwise, slip included
 					const bool cor = this->_NonDim->Mob().Coriolis();
@@ -450,8 +450,8 @@ void SolutoCapillarityKernel<T>::SetMatrixA_Limited(CRS_Matrix &crsA, const Fiel
 				this->_scheme.FaceWeights(f, up, -1, wt);
 				const double S  = this->WallFace(st, T::Dir(d)) ? 0.0
 				                : this->_NonDim->Mob().General()
-				                  ? dc / this->_NonDim->Viscosity(cc) * this->_NonDim->Mob().Shear(hf)
-				                  : dc / this->_NonDim->Viscosity(cc) * hf;
+				                  ? dc / this->FaceViscT(st, T::Dir(d), cc) * this->_NonDim->Mob().Shear(hf)
+				                  : dc / this->FaceViscT(st, T::Dir(d), cc) * hf;
 				const double h  = T::Spacing(this->_G, d/2);
 				const double sg = (d % 2 == 0) ? -1.0 : +1.0;
 				for(int q = 0; q < 4; ++q) Val[T::FaceStencil(d, q)] += sg*wt[q]*S/h;
@@ -497,7 +497,7 @@ void SolutoCapillarityKernel<T>::SetJacobiMatrix_Limited(CRS_Matrix &crsJ, const
 				const double hf = this->_scheme.FaceDerivative(f, up, gd);
 				this->_scheme.FaceWeights(f, up, -1, wt);
 				const double r  = this->WallFace(st, T::Dir(d)) ? 0.0
-				                : dc / this->_NonDim->Viscosity(cc);
+				                : dc / this->FaceViscT(st, T::Dir(d), cc);
 				const double h  = T::Spacing(this->_G, d/2);
 				const double sg = (d % 2 == 0) ? -1.0 : +1.0;
 				if(this->_NonDim->Mob().Slip())

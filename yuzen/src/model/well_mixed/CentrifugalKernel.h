@@ -166,6 +166,17 @@ protected:
 	 * face flux in either dimension.
 	 */
 	virtual bool SideOutflow() const { return _frozen || T::nAxis == 1; }
+	/**
+	 * @brief With a generalized Newtonian viscosity the side sink of each
+	 *        cell is the table's (RheologyKernel: the factor of the cell's
+	 *        stress state, and with a frozen arm the tangent of the flux to
+	 *        the force as well), times Mag(0).
+	 */
+	virtual double SideCoef(Site &s) const
+	{
+		if(this->RheoOn()) return this->Mag(0) * this->_rheo->Side(this->_G, s);
+		return this->SideMag();
+	}
 	/** @brief 2 with a frozen arm (spin-off sink), 1 for the 1-D sideways outflow. */
 	virtual double SideFactor() const { return (_frozen ? 2.0 : 1.0) * (_sched ? this->_NonDim->SpinF2() : 1.0); }
 

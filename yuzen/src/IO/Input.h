@@ -515,6 +515,20 @@ public:
 			double Resin;
 		};
 		I_MolarMass MolarMass;
+		//  [Fluid.Rheology]: a generalized Newtonian viscosity (well-mixed
+		//  model). Initialized here: a test that fills an Input by hand and
+		//  does not know the block gets the Newtonian liquid.
+		class I_Rheology
+		{
+		public:
+			string Model = "Newtonian";		// "Newtonian", "Ellis" or "Carreau"
+			double HalfStress = 1.0;		// Ellis: tau_1/2 [Pa], > 0
+			double Alpha = 2.0;				// Ellis: alpha, >= 1
+			double TimeConstant = 0.0;		// Carreau: lambda [s], >= 0
+			double PowerIndex = 1.0;		// Carreau: n, > 0
+			double InfiniteViscosity = 0.0;	// Carreau: mu_inf [Pa s] at BaseConc, in [0, BaseValue)
+		};
+		I_Rheology Rheology;
 	};
 	I_Fluid Fluid;
 	/**

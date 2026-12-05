@@ -426,8 +426,9 @@ and \key{Amplitude} are fractions of \key{Substrate.TotalHeight} here.
 \label{sec:ref-domain:fluid}
 
 \key{Fluid} is required and appears exactly once. It has one key of its own,
-and five sub-blocks that are \textbf{all required} --- a missing one aborts the
-run --- even though every key inside them has a default.
+five sub-blocks that are \textbf{all required} --- a missing one aborts the
+run --- even though every key inside them has a default, and the optional
+\key{Fluid.Rheology}.
 
 \begin{keytable}{Keys of \key{Fluid}\label{tab:fluid-keys}}\key{Name} & string & \val{"CR-EX"} & Label for the liquid. Recorded and printed in the log only; it selects no property set. \\
 \end{keytable}
@@ -493,4 +494,21 @@ pair of units will do.
 
 \begin{keytable}{Keys of \key{Fluid.MolarMass}\label{tab:fluid-molar-keys}}\key{Solvent} & double & \val{106} & Molar mass of the solvent, positive; \si{\gram\per\mole} in practice, but any unit consistent with \key{Resin}. \\
 \key{Resin} & double & \val{2200} & Molar mass of the solute, positive, in the same unit as \key{Solvent}. \\
+\end{keytable}
+
+\subsection{\key{Fluid.Rheology}}
+\label{sec:ref-domain:rheology}
+
+Optional: without it the liquid is Newtonian, and nothing changes, bit for
+bit. With it the viscosity follows the shear (\cref{sec:terms:rheology}), the
+zero-shear viscosity being $\mu_0(c)$ of \key{Fluid.Viscosity}. The
+\val{"WM"} model takes it, in 1-D and 2-D; it is refused with \val{"CZ"},
+with \key{Physics.Slip} and with \key{Physics.Centrifugal.Coriolis}.
+
+\begin{keytable}{Keys of \key{Fluid.Rheology}\label{tab:fluid-rheology-keys}}\key{Model} & string & \val{"Newtonian"} & \val{"Newtonian"}, \val{"Ellis"} or \val{"Carreau"}. \\
+\key{HalfStress} & double & \val{1} & Ellis: the shear stress $\tau_{1/2}$ at which the viscosity is half of $\mu_0(c)$, in \si{\pascal}, positive. \\
+\key{Alpha} & double & \val{2} & Ellis: the exponent $\alpha$, at least 1 (1: a Newtonian liquid of half the viscosity). \\
+\key{TimeConstant} & double & \val{0} & Carreau: the time constant $\lambda$ in \si{\second}, at least 0 (0: Newtonian). \\
+\key{PowerIndex} & double & \val{1} & Carreau: the power-law index $n$, positive (below 1 shear thinning, above 1 thickening). \\
+\key{InfiniteViscosity} & double & \val{0} & Carreau: the viscosity $\mu_\infty$ at infinite shear, at \key{BaseConc} of \key{Fluid.Viscosity}, in \si{\pascal\second}; at least 0 and below \key{Fluid.Viscosity.BaseValue}. The ratio $\mu_\infty/\mu_0$ is kept as the concentration changes $\mu_0(c)$. \\
 \end{keytable}

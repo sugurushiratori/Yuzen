@@ -54,6 +54,25 @@ rests: an equilibrium (a uniform driving potential, §4.2) is the same with
 and without it. Slip is implemented for the well-mixed model only; `CZ`
 solves the velocity profile across the film itself and refuses the block.
 
+**A generalized Newtonian viscosity.** With `[Fluid.Rheology]` the liquid
+shears at $`\dot\gamma = \phi(|\tau|)\,\tau`$: Ellis,
+$`1/\mu = (1/\mu_0(c))[1 + (|\tau|/\tau_{1/2})^{\alpha-1}]`$, or Carreau,
+$`\mu = \mu_\infty + (\mu_0(c) - \mu_\infty)[1 + (\lambda\dot\gamma)^2]^{(n-1)/2}`$.
+The stress across the film is linear, $`\tau(\zeta) = \mathbf{T} + \mathbf{G}\zeta`$
+($`\zeta`$ the depth below the surface, $`\mathbf{G}`$ the forcing of every
+term together, $`\mathbf{T}`$ the Marangoni stress), and the flux is exactly
+
+```math
+\mathbf{Q} = \int_0^h \zeta\,\phi\,\tau\,d\zeta
+ = \frac{h^{3} f_G}{3\mu_0}\,\mathbf{G} + \frac{h^{2} f_T}{2\mu_0}\,\mathbf{T},\quad
+f_G = 3\int_0^1 x^2 g\,dx,\quad f_T = 2\int_0^1 x\,g\,dx,
+```
+
+$`g = \mu_0\phi`$ at $`|\mathbf{T} + h\mathbf{G}x|`$: every term keeps its own
+flux, its viscosity divided by $`f_G`$ ($`f_T`$ for the Marangoni flux), the
+factors those of the face's stress state (RheologyKernel.h). Well-mixed
+model only; not with slip or the Coriolis factors.
+
 ### 1.2 The dimensional form
 
 ```math

@@ -88,6 +88,17 @@ struct MmsParams
 	bool   fz;							// the arm is frozen: the *Arm residuals
 	double Om;							// the rotation rate [rad/s] of the moment (signed)
 	bool   cor;							// the Coriolis factors: the *Cor residuals
+	int    rheo;						// [Fluid.Rheology]: 0 Newtonian, 1 Ellis, 2 Carreau (the *Rheo residuals)
+	double rA, rB, rC;					// Ellis tau_1/2 [Pa], alpha; Carreau lambda [s], n, mu_inf [Pa s]
+};
+
+//  The factors of a generalized Newtonian viscosity at a point and their
+//  first partial derivatives by h, G and T (SI; see build_rheo in
+//  tools/mms_generate.py and Rheology.h).
+struct MmsRheo
+{
+	double fG, fG_h, fG_Gx, fG_Gy, fG_Tx, fG_Ty;
+	double fT, fT_h, fT_Gx, fT_Gy, fT_Tx, fT_Ty;
 };
 
 //  The Coriolis mobilities at a point and their derivatives by h (SI; see

@@ -31,6 +31,7 @@
 #include "YuzenUtil.h"
 #include "NewtonKantorovich.h"
 #include "WellMixedTraits.h"
+#include "RheologyKernel.h"
 #include "BoundaryCondition.h"
 #include "NonDimensionalNumbers.h"
 #include "FluidProperty.h"
@@ -410,6 +411,7 @@ public:
 	 */
 	double SideOutflowAll(const Field &f, double *resin) const
 	{
+		if(_Rheology.Enabled()) _Rheology.Update(f);
 		double q = _Centrifugal.SideOutflowRate(_crsA, f, resin);
 		if(_CoriolisBody.Enabled())
 		{
@@ -447,6 +449,7 @@ protected:
 	void SetIterate(const Field &f);
 
 	// Physical models
+	RheologyKernel<typename T::Physics::Tr> _Rheology;	// [Fluid.Rheology]: the factors of every face (first)
 	typename T::LaplacePressure   _LaplacePressure;
 	typename T::VerticalGravity   _VerticalGravity;
 	typename T::ParallelGravity   _ParallelGravity;
@@ -586,6 +589,9 @@ template<class T>
 void WellMixed_HeightEquationBase<T>::RegisterPhysics()
 {
 	_physics.clear();
+	//  First: its SetMatrixA and CalVelocity fill the factors the others
+	//  read (off, and never called, without [Fluid.Rheology])
+	_physics.push_back(&_Rheology);
 	_physics.push_back(&_LaplacePressure);
 	_physics.push_back(&_VerticalGravity);
 	_physics.push_back(&_ParallelGravity);
@@ -626,6 +632,7 @@ void WellMixed_HeightEquationBase<T>::Build(Input &inp, C_Fluid *prop, C_TimeSte
 	_VecB = 0;
 
 	//Build the physical models
+	_Rheology.Build(inp.Physics, G, _NonDim, _boundary);
 	_LaplacePressure.Build(inp.Physics, G, _NonDim, _boundary);
 	_VerticalGravity.Build(inp.Physics, G, _NonDim, _boundary);
 	_ParallelGravity.Build(inp.Physics, G, _NonDim, _boundary);
@@ -649,6 +656,14 @@ void WellMixed_HeightEquationBase<T>::Build(Input &inp, C_Fluid *prop, C_TimeSte
 	_mms.Build(inp, *_NonDim, T::nAxis == 2);
 
 	RegisterPhysics();
+	if(_Rheology.Enabled())
+	{
+		for(size_t k = 0; k < _physics.size(); ++k) _physics[k]->SetRheology(_Rheology.Table());
+		std::vector<typename T::Physics*> g;
+		g.push_back(&_LaplacePressure); g.push_back(&_VerticalGravity); g.push_back(&_ParallelGravity);
+		g.push_back(&_Centrifugal); g.push_back(&_DisjoiningPressure);
+		_Rheology.SetTerms(g, &_SolutoCapillarity, &_Centrifugal);
+	}
 
 	_openEdges = false;
 	for(int d = 0; d < T::nDir; ++d)
@@ -885,6 +900,8 @@ double WellMixed_HeightEquationBase<T>::EvapAt(const Field &f, Site &s, double d
 template<class T>
 void WellMixed_HeightEquationBase<T>::FaceVolumeFluxes(const Field &f, std::vector<double> *F, Vector<double> &r)
 {
+	//  The factors of a generalized Newtonian viscosity for this film
+	if(_Rheology.Enabled()) _Rheology.Update(f);
 	for(int a = 0; a < T::nAxis; ++a) F[a].assign((size_t)_nRows, 0.0);
 	if(r.size() != _nRows) r.resize(_nRows);
 	r = 0;
@@ -934,6 +951,7 @@ template<class T>
 double WellMixed_HeightEquationBase<T>::EdgeFluxRate(const Field &f) const
 {
 	if(!_openEdges) return 0;
+	if(_Rheology.Enabled()) _Rheology.Update(f);
 	std::vector<Site> svec(T::nStencil);
 	double q = 0;
 	for(int ii = G->imin(); ii <= G->imax(); ii++)

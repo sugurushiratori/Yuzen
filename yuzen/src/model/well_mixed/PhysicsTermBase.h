@@ -16,6 +16,8 @@
 #include "Vector.h"
 #include "Grids.h"
 #include "GridTraits.h"
+#include "RheoFaceTable.h"
+#include "NonDimensionalNumbers.h"
 
 #ifdef _DEF_YUZEN_
 namespace yuzen{
@@ -185,8 +187,33 @@ public:
 	 */
 	virtual double SideRate(Site &s, const Field &field) const
 	{ (void)s; (void)field; return 0; }
+	/** @brief The factors of a generalized Newtonian viscosity (RheologyKernel), or none. */
+	void SetRheology(const RheoFaceTable<T> *r) { _rheo = r; }
 
 protected:
+	//  The table of RheologyKernel; null (and the viscosity as it is) for
+	//  the Newtonian liquid
+	const RheoFaceTable<T> *_rheo = nullptr;
+	bool RheoOn() const { return _rheo && _rheo->on; }
+	/**
+	 * @brief The viscosity of face te of s at the face concentration cc,
+	 *        over the factor f_G of a generalized Newtonian viscosity (the
+	 *        terms driven by a forcing); mu(cc) itself without one.
+	 */
+	double FaceVisc(Site &s, tEdge te, double cc) const
+	{
+		const double v = _NonDim->Viscosity(cc);
+		if(!RheoOn() || !T::IsFace(te)) return v;
+		return v / _rheo->FaceG(_G, s, te);
+	}
+	/** @brief The same over the factor f_T of the Marangoni flux. */
+	double FaceViscT(Site &s, tEdge te, double cc) const
+	{
+		const double v = _NonDim->Viscosity(cc);
+		if(!RheoOn() || !T::IsFace(te)) return v;
+		return v / _rheo->FaceT(_G, s, te);
+	}
+
 	/** @brief Finite-difference coefficients of direction d (0:Xm, 1:Xp, 2:Ym, 3:Yp). */
 	Vector<double>&       C(int d)       { return _c[d]; }
 	const Vector<double>& C(int d) const { return _c[d]; }

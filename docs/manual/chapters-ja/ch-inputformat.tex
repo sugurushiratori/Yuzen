@@ -157,7 +157,7 @@ Type = "Outlet"
 \section{ファイルの対応表}
 \label{sec:inputformat:map}
 
-入力ファイルのトップレベルに書けるすべてのブロックと、そのキーをマニュアルのこの部のどこに記載したかを\cref{tab:file-map}に示す。このバージョンのパーサーが読むブロックパスは59個、そのうちキーを持つものは55個、キー項目は合計234個である。
+入力ファイルのトップレベルに書けるすべてのブロックと、そのキーをマニュアルのこの部のどこに記載したかを\cref{tab:file-map}に示す。このバージョンのパーサーが読むブロックパスは60個、そのうちキーを持つものは56個、キー項目は合計240個である。
 
 \begin{yzntable}{トップレベルのブロックと記載箇所\label{tab:file-map}}{@{}L{0.20\textwidth} L{0.13\textwidth} L{0.11\textwidth} L{0.44\textwidth}@{}}
 \textsf{\bfseries ブロック} & \textsf{\bfseries 必須} & \textsf{\bfseries 繰り返し} &
@@ -166,7 +166,7 @@ Type = "Outlet"
 \key{Grid} & はい & いいえ & 次元、セル数、領域の範囲。\Cref{sec:ref-domain:grid}。 \\
 \key{Initial} & はい & いいえ & 初期濃度と膜形状。繰り返せる形状サブブロックを含む。\Cref{sec:ref-domain:initial}。 \\
 \key{Substrate} & いいえ & いいえ & 基板形状。同じ形状サブブロックを含む。\Cref{sec:ref-domain:substrate}。 \\
-\key{Fluid} & はい & いいえ & 密度、表面張力、粘度、拡散係数、モル質量。\Cref{sec:ref-domain:fluid}。 \\
+\key{Fluid} & はい & いいえ & 密度、表面張力、粘度、拡散係数、モル質量。省略可能な一般化ニュートン粘度（\key{Fluid.Rheology}）。\Cref{sec:ref-domain:fluid}。 \\
 \key{Physics} & はい & いいえ & 有効にする項とそのパラメータ。\Cref{ch:ref-physics}。 \\
 \key{Boundary} & はい & いいえ & 領域の辺ごとの境界条件。\Cref{sec:ref-bcout:boundary}。 \\
 \key{Output} & はい & いいえ & 出力する内容と頻度。\Cref{sec:ref-bcout:output}。 \\

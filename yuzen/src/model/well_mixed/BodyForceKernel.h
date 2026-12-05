@@ -99,8 +99,8 @@ public:
 				Site st = this->_G->template Of<Site>(ii);
 				if( crs.IsBC(T::Index(this->_G, st)) ) continue;
 				const double hoo = field.HH(st), coo = field.CC(st);
-				const double r = SideGeneral() ? SideMag()*(SideD(hoo)/this->_NonDim->Viscosity(coo))
-				                                : SideMag()*(hoo*hoo/this->_NonDim->Viscosity(coo))*hoo;
+				const double r = SideGeneral() ? SideCoef(st)*(SideD(hoo)/this->_NonDim->Viscosity(coo))
+				                                : SideCoef(st)*(hoo*hoo/this->_NonDim->Viscosity(coo))*hoo;
 				q  += r;
 				qr += r*coo;
 			}
@@ -139,7 +139,7 @@ public:
 				    * ( this->_scheme.c1((C_Interpolation_base4::t_iShift)q)
 				      + Math::Sign(pp) * this->_scheme.c2((C_Interpolation_base4::t_iShift)q) );
 			const double cc = 0.5 * (field.CC(st) + field.CC(T::Adj(this->_G, st, te)));
-			D = (MobGeneral() ? MobUp(hh) : hh*hh) / this->_NonDim->Viscosity(cc);
+			D = (MobGeneral() ? MobUp(hh) : hh*hh) / this->FaceVisc(st, te, cc);
 			const double dv = DriveFace(st, te);
 			for(int q = 0; q < 4; ++q)
 			{
@@ -154,8 +154,8 @@ public:
 	{
 		if(!(this->_enabled && SideOutflow())) return 0;
 		const double hoo = field.HH(st), coo = field.CC(st);
-		if(SideGeneral()) return SideMag()*(SideD(hoo)/this->_NonDim->Viscosity(coo));
-		return SideMag()*(hoo*hoo/this->_NonDim->Viscosity(coo))*hoo;
+		if(SideGeneral()) return SideCoef(st)*(SideD(hoo)/this->_NonDim->Viscosity(coo));
+		return SideCoef(st)*(hoo*hoo/this->_NonDim->Viscosity(coo))*hoo;
 	}
 
 protected:
@@ -214,6 +214,12 @@ protected:
 	virtual double SideFactor() const { return 1.0; }
 	/** @brief The coefficient of the sideways outflow, Mag(0) SideFactor(); Mag(0) itself at factor 1. */
 	double SideMag() const { return Mag(0) * SideFactor(); }
+	/**
+	 * @brief The coefficient of the sideways outflow of cell s: SideMag(),
+	 *        or what a generalized Newtonian viscosity makes of it
+	 *        (CentrifugalKernel).
+	 */
+	virtual double SideCoef(Site &s) const { (void)s; return SideMag(); }
 
 	/**
 	 * @brief The slot of the velocity field this term writes its velocity into.
@@ -320,7 +326,7 @@ double BodyForceKernel<T>::NonlinearTerm(Site &st, tEdge tedge, const Field &fie
 	}
 
 	double val = MobGeneral() ? MobUp(hh) : hh*hh;
-	double Visco = this->_NonDim->Viscosity(cc);
+	double Visco = this->FaceVisc(st, tedge, cc);
 	return val / Visco;
 }
 
@@ -359,7 +365,7 @@ double BodyForceKernel<T>::NonlinearJacobi(Site &st, tEdge tedge, tAdjacent tc, 
 	}
 
 	double val = MobGeneral() ? MobdUp(hh)*dhdhk : 2.0*hh*dhdhk;
-	double Visco = this->_NonDim->Viscosity(cc);
+	double Visco = this->FaceVisc(st, tedge, cc);
 	return val / Visco;
 }
 
@@ -419,7 +425,7 @@ void BodyForceKernel<T>::SetMatrixA(CRS_Matrix &crsA, const Field &field)
 			hoo = field.HH(st);
 			coo = field.CC(st);
 			visco = this->_NonDim->Viscosity(coo);
-			crsA.Diag(irow) += SideGeneral() ? SideMag()*(SideDperH(hoo)/visco) : SideMag()*(hoo*hoo/visco);
+			crsA.Diag(irow) += SideGeneral() ? SideCoef(st)*(SideDperH(hoo)/visco) : SideCoef(st)*(hoo*hoo/visco);
 		}
 	}
 }
@@ -504,8 +510,8 @@ void BodyForceKernel<T>::SetJacobiMatrix(CRS_Matrix &crsJ, const Field &field)
 				visco = this->_NonDim->Viscosity(coo);
 				//  A holds Mag h^2/mu here, so A h = Mag h^3/mu and the
 				//  Jacobian needs 2 Mag h^2/mu on top.
-				crsJ.Diag(irow) += SideGeneral() ? SideMag()*((SidedD(hoo) - SideDperH(hoo))/visco)
-				                                 : SideMag()*(2.0*hoo*hoo/visco);
+				crsJ.Diag(irow) += SideGeneral() ? SideCoef(st)*((SidedD(hoo) - SideDperH(hoo))/visco)
+				                                 : SideCoef(st)*(2.0*hoo*hoo/visco);
 			}
 		}
 #if defined(_OPENMP) || defined(OMP)
@@ -603,7 +609,7 @@ void BodyForceKernel<T>::LimitedFace(Site &st, const std::vector<Site> &svec, in
 	this->_scheme.FaceWeights(f, dv, -1, wt);
 	for(int q = 0; q < 4; ++q) wt[q] /= hs;
 	const double cc = 0.5 * (field.CC(st) + field.CC(T::Adj(this->_G, st, te)));
-	D = (MobGeneral() ? MobUp(hf) : hf*hf) / this->_NonDim->Viscosity(cc);
+	D = (MobGeneral() ? MobUp(hf) : hf*hf) / this->FaceVisc(st, te, cc);
 	//  No flux through the face of a wall: D = 0 takes it out of A, the
 	//  Jacobian (whose every entry of the face is a multiple of D) and the
 	//  velocity
@@ -652,8 +658,8 @@ void BodyForceKernel<T>::SetMatrixA_Limited(CRS_Matrix &crsA, const Field &field
 			if(side)
 			{
 				const double hoo = field.HH(st);
-				crsA.Diag(irow) += SideGeneral() ? SideMag()*(SideDperH(hoo)/this->_NonDim->Viscosity(field.CC(st)))
-				                                : SideMag()*(hoo*hoo/this->_NonDim->Viscosity(field.CC(st)));
+				crsA.Diag(irow) += SideGeneral() ? SideCoef(st)*(SideDperH(hoo)/this->_NonDim->Viscosity(field.CC(st)))
+				                                : SideCoef(st)*(hoo*hoo/this->_NonDim->Viscosity(field.CC(st)));
 			}
 		}
 #if defined(_OPENMP) || defined(OMP)
@@ -708,8 +714,8 @@ void BodyForceKernel<T>::SetJacobiMatrix_Limited(CRS_Matrix &crsJ, const Field &
 			if(side)
 			{
 				const double hoo = field.HH(st);
-				crsJ.Diag(irow) += SideGeneral() ? SideMag()*((SidedD(hoo) - SideDperH(hoo))/this->_NonDim->Viscosity(field.CC(st)))
-				                                : SideMag()*(2.0*hoo*hoo/this->_NonDim->Viscosity(field.CC(st)));
+				crsJ.Diag(irow) += SideGeneral() ? SideCoef(st)*((SidedD(hoo) - SideDperH(hoo))/this->_NonDim->Viscosity(field.CC(st)))
+				                                : SideCoef(st)*(2.0*hoo*hoo/this->_NonDim->Viscosity(field.CC(st)));
 			}
 		}
 #if defined(_OPENMP) || defined(OMP)

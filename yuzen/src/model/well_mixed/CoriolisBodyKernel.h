@@ -106,6 +106,8 @@ protected:
 	virtual double SideFactor() const
 	{ return (this->_frozen ? 2.0 : 1.0) * (this->_sched ? this->_NonDim->SpinF1() : 0.0); }
 
+	//  (the Coriolis factors and a generalized Newtonian viscosity are not combined)
+	virtual double SideCoef(Site &s) const { (void)s; return this->SideMag(); }
 	/** @brief Added to the centrifugal velocity, which CentrifugalKernel wrote first. */
 	virtual bool AddVelocity() const { return true; }
 

@@ -369,6 +369,57 @@ precursor film does by other means. It leaves the driving potential, and
 therefore every equilibrium, unchanged. The keys are in
 \cref{sec:ref-physics:slip}; the well-mixed model only.
 
+\section{A generalized Newtonian viscosity}
+\label{sec:terms:rheology}
+
+Coating liquids thin under shear. With \key{Fluid.Rheology}
+(\cref{sec:ref-domain:rheology}) the liquid shears at
+$\dot\gamma = \phi(|\vec\tau|)\,\vec\tau$, the viscosity
+$|\vec\tau|/\dot\gamma$ falling from $\mu_0(c)$ as the stress grows:
+%
+\begin{equation}\label{eq:rheo-models}
+  \text{Ellis: } \frac{1}{\mu} = \frac{1}{\mu_0(c)}\Big[1 + \Big(\frac{|\tau|}{\tau_{1/2}}\Big)^{\alpha-1}\Big],
+  \qquad
+  \text{Carreau: } \mu = \mu_\infty + (\mu_0(c) - \mu_\infty)\big[1 + (\lambda\dot\gamma)^2\big]^{(n-1)/2}.
+\end{equation}
+%
+In the lubrication approximation the stress across the film is linear,
+$\vec\tau(\zeta) = \mathbf{T} + \mathbf{G}\zeta$, $\zeta$ the depth below
+the surface, $\mathbf{G}$ the forcing (the body forces and the gradient of
+the pressure, every term together) and $\mathbf{T}$ the Marangoni stress.
+The flux is then exactly
+%
+\begin{equation}\label{eq:rheo-flux}
+  \mathbf{q} = \int_0^h \zeta\,\phi\,\vec\tau\,\mathrm{d}\zeta
+   = \frac{h^3 f_G}{3\mu_0}\,\mathbf{G} + \frac{h^2 f_T}{2\mu_0}\,\mathbf{T},
+  \quad
+  f_G = 3\int_0^1 x^2 g\,\mathrm{d}x,\quad f_T = 2\int_0^1 x\,g\,\mathrm{d}x
+\end{equation}
+%
+$g = \mu_0\phi$ at $|\mathbf{T} + h\mathbf{G}x|$ (1 for a Newtonian liquid), so
+that each term keeps its own flux and only its mobility changes: the
+viscosity of every face is divided by $f_G$ (by $f_T$ for the Marangoni flux).
+On a uniform film under a body force alone, Ellis gives
+$f_G = 1 + \frac{3}{\alpha+2}(\tau_w/\tau_{1/2})^{\alpha-1}$, $\tau_w = h|\mathbf{G}|$
+the wall stress. The factors of a face come from the stress state of that
+face: $\mathbf{G}$ and $\mathbf{T}$ across it from the differences of the two
+cells, and in 2-D along it from the mean of their central differences;
+$h$ the mean of the two. The integrals are by Gauss--Legendre quadrature,
+split where $|\vec\tau|$ is smallest (the kink of the Ellis fluidity
+where the stress changes sign), and the Carreau shear rate by an inner
+Newton iteration. In 1-D the stress across the strip of the Euler force of a
+schedule counts too. The side sink of the centrifugal term follows: on a
+1-D strip $\partial_y q_y$, in which $f_G$ of the cell takes the place of 1;
+with a frozen arm $q_r/r_0 + (\partial q_r/\partial\mathbf{G})\cdot\partial_r\mathbf{G}$,
+the second the tangent of the flux, in place of the Newtonian $1 + 1$.
+
+The Jacobian of each term takes the factors as constants;
+\file{RheologyKernel.h} adds what their change with the film gives, the
+factors differentiated exactly through the same quadrature (dual numbers),
+so that the Newton iteration converges as fast as with a Newtonian liquid.
+The \val{"CZ"} model, \key{Physics.Slip} and
+\key{Physics.Centrifugal.Coriolis} are not combined with it.
+
 \section{Evaporation}
 \label{sec:terms:evaporation}
 

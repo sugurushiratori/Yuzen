@@ -29,7 +29,9 @@ MmsConcResidualSlip: h^3/3 + lam h^2 for h^3/3 and h^2/2 + lam h for h^2/2;
 with the arm frozen at (r0x, r0y), MmsHeightResidualArm[Slip] and
 MmsConcResidualArm[Slip]: r - axis -> (r0x, r0y) and the spin-off sink
 2 rho Om^2 h^3/(3 mu) added to h_t + div Q; with the Coriolis factors,
-MmsHeightResidual[Arm]Cor and MmsConcResidual[Arm]Cor, see build_cor())
+MmsHeightResidual[Arm]Cor and MmsConcResidual[Arm]Cor, see build_cor();
+with a generalized Newtonian viscosity, MmsHeightResidual[Arm]Rheo and
+MmsConcResidual[Arm]Rheo, see build_rheo())
     c_t + conv (Q/h) . grad c - diff (1/h) div(D h grad c) = S_c + E c / h
 
     sigma = sig0 + ms sigma_c (c - c0s),   mu = mu0 exp(mue (c - c0m)),
@@ -197,6 +199,79 @@ def build_cor(frozen=False, explicit=None):
     return x, y, t, at_point(Sh), at_point(Sc)
 
 
+def build_rheo(frozen=False):
+    """The well-mixed model with a generalized Newtonian viscosity
+    ([Fluid.Rheology]; Rheology.h). With the stress across the film
+    tau = T + G zeta, G the bracket b of build() and T = ms sigc grad c, the
+    flux is exactly
+
+        Q = h^3 fG/(3 mu) G + h^2 fT/(2 mu) T,
+
+    fG and fT the factors of Rheology.h, functions of h, G and T. They enter
+    as symbols with their first partial derivatives (m.fG, m.fG_h, m.fG_Gx,
+    m.fG_Gy, m.fG_Tx, m.fG_Ty and the same for fT), which
+    ManufacturedSource.cpp forms from the solver's Rheology.h at the point,
+    with G and T from MmsRheoG and MmsRheoT generated here; the divergence
+    takes them by the chain rule. The viscosity is mu(c) as in build() (the
+    Carreau factors are taken at mu0(c) = mu0: the cases keep the viscosity
+    uniform).
+
+    frozen: the arm frozen at (r0x, r0y), the body force rho Om2 r0 + Euler,
+    and the sink q_r/r0 + (dq_r/dG) . dG/dr, dG/dr = rho (Om2 e_r - dOm e_theta),
+    q_r = e_r . Q (RheologyKernel.h)."""
+    x, y, t = sp.symbols("x y t", real=True)
+    p = {n: sp.Symbol("p." + n, real=True) for n in PARAMS}
+    h = p["M"] + p["A"] * sp.cos(p["kx"] * x - p["w"] * t) * sp.cos(p["ky"] * y)
+    c = p["CM"] + p["CA"] * sp.cos(p["ckx"] * x - p["cw"] * t + p["cph"]) * sp.cos(p["cky"] * y)
+    s = p["SB"] + p["SA"] * sp.cos(p["skx"] * x) * sp.cos(p["sky"] * y)
+    sig = p["sig0"] + p["ms"] * p["sigc"] * (c - p["c0s"])
+    mu = p["mu0"] * sp.exp(p["mue"] * (c - p["c0m"]))
+    D = p["D0"] * sp.exp(p["De"] * (c - p["c0D"]))
+    Pi = (p["hs"] / h) ** p["pn"] - (p["hs"] / h) ** p["pm"]
+    f = h + s
+    lap = sp.diff(f, x, 2) + sp.diff(f, y, 2)
+    armx = p["r0x"] if frozen else (x - p["ax"])
+    army = p["r0y"] if frozen else (y - p["ay"])
+    Gx = (p["cap"] * sig * sp.diff(lap, x) - p["rho"] * p["g"] * sp.diff(f, x)
+          + p["P"] * sp.diff(Pi, x) + p["rho"] * p["gx"] + p["rho"] * p["Om2"] * armx
+          + p["rho"] * p["dOm"] * army)
+    Gy = (p["cap"] * sig * sp.diff(lap, y) - p["rho"] * p["g"] * sp.diff(f, y)
+          + p["P"] * sp.diff(Pi, y) + p["rho"] * p["gy"] + p["rho"] * p["Om2"] * army
+          - p["rho"] * p["dOm"] * armx)
+    Tx = p["ms"] * p["sigc"] * sp.diff(c, x)
+    Ty = p["ms"] * p["sigc"] * sp.diff(c, y)
+    m = {n: sp.Symbol("m." + n, real=True) for n in
+         ("fG", "fG_h", "fG_Gx", "fG_Gy", "fG_Tx", "fG_Ty", "fT", "fT_h", "fT_Gx", "fT_Gy", "fT_Tx", "fT_Ty")}
+    def dF(F, v):
+        return (m[F + "_h"] * sp.diff(h, v) + m[F + "_Gx"] * sp.diff(Gx, v) + m[F + "_Gy"] * sp.diff(Gy, v)
+                + m[F + "_Tx"] * sp.diff(Tx, v) + m[F + "_Ty"] * sp.diff(Ty, v))
+    A2 = h ** 3 / (3 * mu)
+    A1 = h ** 2 / (2 * mu)
+    div = 0
+    for v, Gv, Tv in ((x, Gx, Tx), (y, Gy, Ty)):
+        div += (sp.diff(A2, v) * m["fG"] * Gv + A2 * dF("fG", v) * Gv + A2 * m["fG"] * sp.diff(Gv, v)
+                + sp.diff(A1, v) * m["fT"] * Tv + A1 * dF("fT", v) * Tv + A1 * m["fT"] * sp.diff(Tv, v))
+    Sh = sp.diff(h, t) + div
+    if frozen:
+        r0 = sp.sqrt(p["r0x"] ** 2 + p["r0y"] ** 2)
+        erx, ery = p["r0x"] / r0, p["r0y"] / r0
+        dGx = p["rho"] * (p["Om2"] * erx + p["dOm"] * ery)      # Om2 e_r - dOm e_theta, e_theta = (-ery, erx)
+        dGy = p["rho"] * (p["Om2"] * ery - p["dOm"] * erx)
+        Gr, Tr = erx * Gx + ery * Gy, erx * Tx + ery * Ty
+        K2, K1 = A2 * m["fG"], A1 * m["fT"]
+        dK2 = {"x": A2 * m["fG_Gx"], "y": A2 * m["fG_Gy"]}
+        dK1 = {"x": A1 * m["fT_Gx"], "y": A1 * m["fT_Gy"]}
+        tangent = ((K2 * erx + Gr * dK2["x"] + Tr * dK1["x"]) * dGx
+                   + (K2 * ery + Gr * dK2["y"] + Tr * dK1["y"]) * dGy)
+        Sh = Sh + K2 * p["rho"] * p["Om2"] + tangent
+    ux = (A2 * m["fG"] * Gx + A1 * m["fT"] * Tx) / h
+    uy = (A2 * m["fG"] * Gy + A1 * m["fT"] * Ty) / h
+    Sc = (sp.diff(c, t)
+          + p["conv"] * (ux * sp.diff(c, x) + uy * sp.diff(c, y))
+          - p["diff"] / h * (sp.diff(D * h * sp.diff(c, x), x) + sp.diff(D * h * sp.diff(c, y), y)))
+    return x, y, t, Sh, Sc, (Gx, Gy, Tx, Ty)
+
+
 def build_cz():
     """ConcZ. The concentration lives on (x, y, zeta), zeta = (z - s)/h in
     [0, 1], and the manufactured one varies through the thickness:
@@ -293,6 +368,8 @@ def text():
     z = build_cz()
     _, _, _, ShC, ScC = build_cor()
     _, _, _, ShCF, ScCF = build_cor(frozen=True)
+    _, _, _, ShR, ScR, GT = build_rheo()
+    _, _, _, ShRF, ScRF, GTF = build_rheo(frozen=True)
     # The head of the generated file, license header included. The SPDX tag
     # below is text written to that file, not a tag of this one, so `reuse
     # lint` is told to skip it: REUSE-IgnoreStart
@@ -308,6 +385,7 @@ def text():
     fs = "double x, double y, double s, double t"
     zs = "double x, double y, double zeta, double t"
     cs = "double x, double y, double t, const MmsCor &m"
+    rs = "double x, double y, double t, const MmsRheo &m"
     parts = [ccode("MmsHeightResidual", Sh), ccode("MmsConcResidual", Sc),
              ccode("MmsCZKx", z["Kx"], fs), ccode("MmsCZKy", z["Ky"], fs), ccode("MmsCZDv", z["Dv"], fs),
              ccode("MmsCZHt", z["Ht"]), ccode("MmsCZLocal", z["Loc"], zs),
@@ -316,7 +394,11 @@ def text():
              ccode("MmsHeightResidualArm", ShF), ccode("MmsConcResidualArm", ScF),
              ccode("MmsHeightResidualArmSlip", ShFS), ccode("MmsConcResidualArmSlip", ScFS),
              ccode("MmsHeightResidualCor", ShC, cs), ccode("MmsConcResidualCor", ScC, cs),
-             ccode("MmsHeightResidualArmCor", ShCF, cs), ccode("MmsConcResidualArmCor", ScCF, cs)]
+             ccode("MmsHeightResidualArmCor", ShCF, cs), ccode("MmsConcResidualArmCor", ScCF, cs),
+             ccode("MmsRheoGx", GT[0]), ccode("MmsRheoGy", GT[1]), ccode("MmsRheoTx", GT[2]), ccode("MmsRheoTy", GT[3]),
+             ccode("MmsRheoGxArm", GTF[0]), ccode("MmsRheoGyArm", GTF[1]),
+             ccode("MmsHeightResidualRheo", ShR, rs), ccode("MmsConcResidualRheo", ScR, rs),
+             ccode("MmsHeightResidualArmRheo", ShRF, rs), ccode("MmsConcResidualArmRheo", ScRF, rs)]
     return head + "\n" + "\n\n".join(parts) + "\n"
 
 

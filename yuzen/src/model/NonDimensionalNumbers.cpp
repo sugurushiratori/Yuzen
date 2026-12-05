@@ -157,6 +157,17 @@ void NonDimensionalNumbers::Build(Input& inp, double H0)
 	//  Navier slip: Lambda = lambda / h0 (0, and the kernels' no-slip code
 	//  paths, unless the block enables it with a positive length)
 	if(inp.Physics.Slip.Enable) _mob.Set(inp.Physics.Slip.Length / _h0);
+	//  [Fluid.Rheology] (Rheology.h): the stress and shear-rate scales of the
+	//  flux are tau0 = mu0 L0/(h0 T0) and L0/(h0 T0)
+	_rheology = Rheology();
+	{
+		const Input::I_Fluid::I_Rheology &rh = inp.Fluid.Rheology;
+		const double gd0 = _L0 / (_h0 * _T0);
+		if(Rheology::KindOf(rh.Model) == Rheology::Ellis)
+			_rheology.SetEllis(mu0 * gd0 / rh.HalfStress, rh.Alpha);
+		else if(Rheology::KindOf(rh.Model) == Rheology::Carreau)
+			_rheology.SetCarreau(rh.TimeConstant * gd0, rh.PowerIndex, rh.InfiniteViscosity / mu0);
+	}
 
 	Input iev = inp;
 	iev.Physics.Evaporation.Coef = 1.0; iev.Fluid.MolarMass.Resin = _Mr; iev.Fluid.MolarMass.Solvent = 1.0;
@@ -218,6 +229,11 @@ std::string NonDimensionalNumbers::ToString() const
 	oss<<" Mr = "<< _Mr << std::endl;
 	//  Only with slip, so that the listing of a run without it is as it was
 	if(_mob.Slip()) oss<<" Lambda = "<< _mob.Lambda() << "  (slip length / h0)" << std::endl;
+	if(_rheology.Model() == Rheology::Ellis)
+		oss<<" El = "<< _rheology.EllisE() << "  (Ellis: mu0 L0/(h0 T0) / tau_1/2), alpha = " << _rheology.Alpha() << std::endl;
+	if(_rheology.Model() == Rheology::Carreau)
+		oss<<" Wi = "<< _rheology.Wi() << "  (Carreau: lambda L0/(h0 T0)), n = " << _rheology.PowerN()
+		   << ", mu_inf/mu0 = " << _rheology.Beta() << std::endl;
 	if(_coriolis)   oss<<" E = "<< _ekmanScale*std::sqrt(std::fabs(_omegaRef))
 	                   << "  (h0 / Ekman depth sqrt(mu0/(rho w)), Coriolis; at the reference rate)" << std::endl;
 	oss<<"#####################################################"<<std::endl;

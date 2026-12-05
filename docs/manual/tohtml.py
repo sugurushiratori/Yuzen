@@ -380,7 +380,7 @@ SIUNITS = {
     r"\milli\second": "ms", r"\micro\second": "µs", r"\nano\second": "ns", r"\cubic\metre": "m³",
     r"\second": "s", r"\per\second\squared": "1/s²", r"\per\second": "1/s",
     r"\metre\per\second\squared": "m/s²", r"\metre\per\second": "m/s",
-    r"\pascal\second": "Pa·s", r"\percent": "%", r"\giga\hertz": "GHz",
+    r"\pascal\second": "Pa·s", r"\pascal": "Pa", r"\percent": "%", r"\giga\hertz": "GHz",
     r"\giga\byte": "GB", r"\mega\byte": "MB", r"\kilo\byte": "kB",
     r"\squared": "²", r"\kilo\gram": "kg", r"\newton\per\metre": "N/m",
     r"\kilogram\per\metre\cubed": "kg/m³", r"\gram\per\mole": "g/mol",

@@ -193,6 +193,26 @@ def sched_terms(twoD, law, arm=False):
     return t
 
 
+def rheo_terms(model, twoD, arm=False, sched=False):
+    """full_terms (arm: arm_terms; sched: sched_terms) with a generalized
+    Newtonian viscosity ([Fluid.Rheology]): Ellis with tau_1/2 = 20 Pa and
+    alpha 2.5, or Carreau with lambda = 5 ms and n = 0.5, against wall
+    stresses of 10 to 40 Pa (a shear rate of a few hundred per second), so
+    that the factors run from about 1.5 to 4. The Carreau cases keep the
+    viscosity uniform (mms_generate.py build_rheo takes its factors at
+    mu0)."""
+    if sched:
+        t = sched_terms(twoD, "Raoult" if twoD else "PowerN", arm=arm)
+    else:
+        t = arm_terms(twoD, "Raoult" if twoD else "PowerN") if arm else full_terms(twoD, "Raoult" if twoD else "PowerN")
+    if model == "Ellis":
+        t["Fluid.Rheology"] = {"Model": '"Ellis"', "HalfStress": "20.0", "Alpha": "2.5"}
+    else:
+        t["Fluid.Rheology"] = {"Model": '"Carreau"', "TimeConstant": "5.0e-3", "PowerIndex": "0.5"}
+        t["Fluid.Viscosity"] = dict(t["Fluid.Viscosity"], Exponent="0.0")
+    return t
+
+
 def cor_terms(arm=False, sign=1.0, twoD=False):
     """The Coriolis factors (Physics.Centrifugal.Coriolis) under a rotation
     schedule. The factors matter where the film is about an Ekman depth
@@ -540,6 +560,12 @@ PLAN = [("wm_1d", "WM", False, (32, 64), 2.5e-5, 128, (1e-3, 5e-4), None),
         #  schedule's ramp of 8 ms still too coarsely stepped)
         ("wm_cor_2d", "WM", True, (24, 48), 2.5e-4, 16, (5e-4, 2.5e-4), cor_terms(twoD=True)),
         ("wm_cor_arm_2d", "WM", True, (24, 48), 2.5e-4, 16, (5e-4, 2.5e-4), cor_terms(arm=True, twoD=True)),
+        #  wm_ellis_*, wm_carreau_*: a generalized Newtonian viscosity (rheo_terms)
+        ("wm_ellis_1d", "WM", False, (64, 128), 2.5e-5, 128, (1e-3, 5e-4), rheo_terms("Ellis", False)),
+        ("wm_carreau_1d", "WM", False, (64, 128), 2.5e-5, 128, (1e-3, 5e-4), rheo_terms("Carreau", False)),
+        ("wm_ellis_arm_sched_1d", "WM", False, (64, 128), 2.5e-5, 128, (1e-3, 5e-4), rheo_terms("Ellis", False, arm=True, sched=True)),
+        ("wm_ellis_2d", "WM", True, (24, 48), 2.5e-4, 32, (2e-3, 1e-3), rheo_terms("Ellis", True)),
+        ("wm_carreau_arm_sched_2d", "WM", True, (24, 48), 2.5e-4, 32, (2e-3, 1e-3), rheo_terms("Carreau", True, arm=True, sched=True)),
         ("cz_sched_2d", "CZ", True, (16, 32), 1e-4, 32, (2e-3, 1e-3),
          dict(cz_terms(True), **{"Physics.Centrifugal": dict(cz_terms(True)["Physics.Centrifugal"], RotationRate="0.0"),
                                  "Physics.Centrifugal.Schedule": {"Times": arr(0.0, 0.01, T_END),

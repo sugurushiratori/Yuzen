@@ -185,7 +185,7 @@ double VerticalGravityKernel<T>::NonlinearTerm(Site &s, tEdge tedge, const Field
 	double Cfc = 0.5*(Coo + Caj);
 
 	double val = this->_NonDim->Mob().Face(Hoo, Haj);
-	double Visco = this->_NonDim->Viscosity(Cfc);
+	double Visco = this->FaceVisc(s, tedge, Cfc);
 	return val / Visco;
 }
 
@@ -203,7 +203,7 @@ double VerticalGravityKernel<T>::NonlinearJacobi(Site &s, tEdge tedge, tAdjacent
 	double Caj = field.CC(a);
 	double Cfc = 0.5*(Coo + Caj);
 
-	double Visco = this->_NonDim->Viscosity(Cfc);
+	double Visco = this->FaceVisc(s, tedge, Cfc);
 	const Mobility &mob = this->_NonDim->Mob();
 	return (((int)tc == T::CenterIdx()) ? mob.Face_d1(ho, ha) : mob.Face_d1(ha, ho)) / Visco;
 }
@@ -221,7 +221,7 @@ double VerticalGravityKernel<T>::TopographyShare(Site &s, tEdge tedge, const Fie
 	const Site a = T::Adj(this->_G, s, tedge);
 	const double ho = field.HH(s), ha = field.HH(a);
 	const double g = this->_NonDim->Mob().Face(ho, ha);
-	const double Visco = this->_NonDim->Viscosity(0.5 * (field.CC(s) + field.CC(a)));
+	const double Visco = this->FaceVisc(s, tedge, 0.5 * (field.CC(s) + field.CC(a)));
 	return (g == 0) ? 0.0 : g / (ho + ha) / Visco;
 }
 
@@ -255,7 +255,7 @@ void VerticalGravityKernel<T>::AddConservative(Vector<double> &y, const Vector<d
 			else           { lo = st; hi = a;  }
 			dn = T::Spacing(this->_G, d / 2);
 			hl = field.HH(lo);	hh = field.HH(hi);
-			mu = this->_NonDim->Viscosity(0.5 * (field.CC(lo) + field.CC(hi)));
+			mu = this->FaceVisc(st, T::Dir(d), 0.5 * (field.CC(lo) + field.CC(hi)));
 			gf = mob.Face(hl, hh);
 			tk = (gf == 0) ? 0.0 : gf / (hl + hh) / mu;
 			gf /= mu;
@@ -277,7 +277,7 @@ double VerticalGravityKernel<T>::FaceFlux(Site &st, int d, const Field &field, c
 	const Site lo = (d % 2 == 0) ? a : st, hi = (d % 2 == 0) ? st : a;
 	const double dn = T::Spacing(this->_G, d / 2);
 	const double hl = field.HH(lo), hh = field.HH(hi);
-	const double mu = this->_NonDim->Viscosity(0.5 * (field.CC(lo) + field.CC(hi)));
+	const double mu = this->FaceVisc(st, T::Dir(d), 0.5 * (field.CC(lo) + field.CC(hi)));
 	double gf = this->_NonDim->Mob().Face(hl, hh);
 	const double tk = (gf == 0) ? 0.0 : gf / (hl + hh) / mu;
 	gf /= mu;

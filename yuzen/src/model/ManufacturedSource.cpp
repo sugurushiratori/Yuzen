@@ -379,6 +379,14 @@ static double ConcFull(const MmsParams &p, double x, double y, double t, double 
 	return p.lam > 0 ? MmsConcResidualSlipFull(p, x, y, t) : MmsConcResidualFull(p, x, y, t);
 }
 
+//  The ConcZ integrands, with the arm frozen or not
+static double CZKx(const MmsParams &p, double x, double y, double s, double t)
+{ return p.fz ? MmsCZKxArm(p, x, y, s, t) : MmsCZKx(p, x, y, s, t); }
+static double CZKy(const MmsParams &p, double x, double y, double s, double t)
+{ return p.fz ? MmsCZKyArm(p, x, y, s, t) : MmsCZKy(p, x, y, s, t); }
+static double CZDv(const MmsParams &p, double x, double y, double s, double t)
+{ return p.fz ? MmsCZDvArm(p, x, y, s, t) : MmsCZDv(p, x, y, s, t); }
+
 double C_ManufacturedSource::S(double x, double y, double t) const
 {
 	if(!_enabled) return 0.0;
@@ -390,7 +398,7 @@ double C_ManufacturedSource::S(double x, double y, double t) const
 		const GaussLegendre &g = GLDepth();
 		double q = 0.0;
 		for(size_t i = 0; i < g.x.size(); i++)
-			q += g.w[i] * (1.0 - g.x[i]) * MmsCZDv(p, x, yy, g.x[i], t);
+			q += g.w[i] * (1.0 - g.x[i]) * CZDv(p, x, yy, g.x[i], t);
 		return MmsCZHt(p, x, yy, t) + q;
 	}
 	if(p.fc) return HeightFull(p, x, yy, t, H(x, yy, t)) + Evap(H(x, yy, t), C(x, yy, t), x, yy);
@@ -455,9 +463,9 @@ void C_ManufacturedSource::SCZColumn(double x, double y, double t, const double 
 		for(size_t i = 0; i < g.x.size(); i++)
 		{
 			const double s = z0 + dz * g.x[i], w = dz * g.w[i];
-			const double dv = MmsCZDv(p, x, yy, s, t);
-			u  += w * MmsCZKx(p, x, yy, s, t);
-			v  += w * MmsCZKy(p, x, yy, s, t);
+			const double dv = CZDv(p, x, yy, s, t);
+			u  += w * CZKx(p, x, yy, s, t);
+			v  += w * CZKy(p, x, yy, s, t);
 			F0 += w * dv;
 			F1 += w * s * dv;
 		}

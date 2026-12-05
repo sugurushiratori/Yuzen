@@ -1377,6 +1377,117 @@ inline double MmsConcResidualArmRheo(const MmsParams &p, double x, double y, dou
 	return p.CA*(-p.D0*p.diff*q9*(pow(q1, 2)*q20*q23*pow(q3, 2) + pow(q10, 2)*pow(q18, 2)*q22*q23 + q14*q15 + q17*q19 - q20*q21 - q21*q22)*exp(p.De*(-p.c0D + q12)) - 1.0/6.0*p.conv*q8*(q15*(-q15*q25 + q36*(p.gx*p.rho + p.r0x*q26 + p.r0y*q27 + q14*q34 + q32*(q14 + q31) + q35*(pow(p.kx, 3)*q13 + pow(p.ky, 2)*q14 + pow(p.skx, 3)*q30 + pow(p.sky, 2)*q31))) + q19*(-q19*q25 + q36*(p.gy*p.rho - p.r0x*q27 + p.r0y*q26 + q17*q34 + q32*(q17 + q38) + q35*(pow(p.kx, 2)*q17 + pow(p.ky, 3)*q16 + pow(p.skx, 2)*q38 + pow(p.sky, 3)*q37))))*exp(-p.mue*(-p.c0m + q12))/p.mu0 + p.cw*q1*q3);
 }
 
+inline double MmsCZKxArm(const MmsParams &p, double x, double y, double s, double t)
+{
+	const double q0 = p.kx*x - p.w*t;
+	const double q1 = p.A*cos(p.ky*y);
+	const double q2 = p.M + q1*cos(q0);
+	const double q3 = p.bkx*x - p.bw*t;
+	const double q4 = p.CB*cos(p.bky*y);
+	const double q5 = q4*cos(q3);
+	const double q6 = p.ckx*x + p.cph - p.cw*t;
+	const double q7 = p.CA*cos(p.cky*y);
+	const double q8 = p.CM + q7*cos(q6);
+	const double q9 = p.ms*p.sigc;
+	const double q10 = p.SA*sin(p.skx*x)*cos(p.sky*y);
+	const double q11 = p.skx*q10;
+	const double q12 = q1*sin(q0);
+	const double q13 = p.kx*q12;
+	return -q2*(q2*(s - 1)*(p.Om2*p.r0x*p.rho + p.cap*(p.sig0 + q9*(-p.c0s - q5 + q8))*(pow(p.kx, 3)*q12 + pow(p.ky, 2)*q13 + pow(p.skx, 3)*q10 + pow(p.sky, 2)*q11) + p.dOm*p.r0y*p.rho + p.g*p.rho*(q11 + q13) + p.gx*p.rho) + q9*(-p.bkx*q4*sin(q3) + p.ckx*q7*sin(q6)))*exp(-p.mue*(-p.c0m + q5*cos(M_PI*s) + q8))/p.mu0;
+}
+
+inline double MmsCZKyArm(const MmsParams &p, double x, double y, double s, double t)
+{
+	const double q0 = p.ky*y;
+	const double q1 = p.A*cos(p.kx*x - p.w*t);
+	const double q2 = p.M + q1*cos(q0);
+	const double q3 = p.bky*y;
+	const double q4 = p.CB*cos(p.bkx*x - p.bw*t);
+	const double q5 = q4*cos(q3);
+	const double q6 = p.cky*y;
+	const double q7 = p.CA*cos(p.ckx*x + p.cph - p.cw*t);
+	const double q8 = p.CM + q7*cos(q6);
+	const double q9 = p.ms*p.sigc;
+	const double q10 = p.SA*sin(p.sky*y)*cos(p.skx*x);
+	const double q11 = p.sky*q10;
+	const double q12 = q1*sin(q0);
+	const double q13 = p.ky*q12;
+	return -q2*(q2*(s - 1)*(p.Om2*p.r0y*p.rho + p.cap*(p.sig0 + q9*(-p.c0s - q5 + q8))*(pow(p.kx, 2)*q13 + pow(p.ky, 3)*q12 + pow(p.skx, 2)*q11 + pow(p.sky, 3)*q10) - p.dOm*p.r0x*p.rho + p.g*p.rho*(q11 + q13) + p.gy*p.rho) + q9*(-p.bky*q4*sin(q3) + p.cky*q7*sin(q6)))*exp(-p.mue*(-p.c0m + q5*cos(M_PI*s) + q8))/p.mu0;
+}
+
+inline double MmsCZDvArm(const MmsParams &p, double x, double y, double s, double t)
+{
+	const double q0 = p.kx*x - p.w*t;
+	const double q1 = cos(q0);
+	const double q2 = p.ky*y;
+	const double q3 = cos(q2);
+	const double q4 = p.A*q3;
+	const double q5 = q1*q4;
+	const double q6 = p.M + q5;
+	const double q7 = cos(M_PI*s);
+	const double q8 = p.bkx*x - p.bw*t;
+	const double q9 = cos(q8);
+	const double q10 = p.bky*y;
+	const double q11 = cos(q10);
+	const double q12 = p.CB*q11;
+	const double q13 = q12*q9;
+	const double q14 = p.ckx*x + p.cph - p.cw*t;
+	const double q15 = cos(q14);
+	const double q16 = p.cky*y;
+	const double q17 = p.CA*cos(q16);
+	const double q18 = q15*q17;
+	const double q19 = p.CM + q18;
+	const double q20 = pow(q6, 2);
+	const double q21 = s - 1;
+	const double q22 = p.Om2*p.rho;
+	const double q23 = p.ckx*q17*sin(q14);
+	const double q24 = sin(q8);
+	const double q25 = -p.CB*p.bkx*q11*q24 + q23;
+	const double q26 = -q25;
+	const double q27 = p.ms*p.sigc;
+	const double q28 = sin(q0);
+	const double q29 = q28*q4;
+	const double q30 = p.kx*q29;
+	const double q31 = p.CA*p.cky*q15*sin(q16);
+	const double q32 = sin(q10);
+	const double q33 = -p.CB*p.bky*q32*q9 + q31;
+	const double q34 = -q33;
+	const double q35 = sin(q2);
+	const double q36 = p.A*q1*q35;
+	const double q37 = p.ky*q36;
+	const double q38 = p.dOm*p.rho;
+	const double q39 = p.skx*x;
+	const double q40 = p.sky*y;
+	const double q41 = p.SA*cos(q40);
+	const double q42 = q41*sin(q39);
+	const double q43 = p.skx*q42;
+	const double q44 = p.g*p.rho;
+	const double q45 = pow(p.sky, 2);
+	const double q46 = pow(p.ky, 2);
+	const double q47 = pow(p.kx, 3)*q29 + pow(p.skx, 3)*q42 + q30*q46 + q43*q45;
+	const double q48 = p.cap*(p.sig0 + q27*(-p.c0s - q13 + q19));
+	const double q49 = p.gx*p.rho + p.r0x*q22 + p.r0y*q38 + q44*(q30 + q43) + q47*q48;
+	const double q50 = -q21;
+	const double q51 = 2*q50*q6;
+	const double q52 = cos(q39);
+	const double q53 = p.SA*q52*sin(q40);
+	const double q54 = p.sky*q53;
+	const double q55 = pow(p.skx, 2);
+	const double q56 = pow(p.kx, 2);
+	const double q57 = pow(p.ky, 3)*q36 + pow(p.sky, 3)*q53 + q37*q56 + q54*q55;
+	const double q58 = p.gy*p.rho - p.r0x*q38 + p.r0y*q22 + q44*(q37 + q54) + q48*q57;
+	const double q59 = q21*q6;
+	const double q60 = q25*q27 + q49*q59;
+	const double q61 = q27*q33 + q58*q59;
+	const double q62 = p.mue*q6;
+	const double q63 = q41*q52;
+	const double q64 = q55*q63;
+	const double q65 = q5*q56;
+	const double q66 = p.cap*q27;
+	const double q67 = q45*q64 + q46*q65;
+	return q6*(p.A*p.kx*q28*q3*q60 + p.A*p.ky*q1*q35*q61 + p.ms*p.sigc*q6*(p.CB*pow(p.bkx, 2)*q11*q9 - pow(p.ckx, 2)*q18) + p.ms*p.sigc*q6*(p.CB*pow(p.bky, 2)*q11*q9 - pow(p.cky, 2)*q18) - 2*q20*q21*q22 + q20*q50*(q26*q47*q66 + q44*(q64 + q65) + q48*(pow(p.kx, 4)*q5 + pow(p.skx, 4)*q63 + q67)) + q20*q50*(q34*q57*q66 + q44*(q45*q63 + q46*q5) + q48*(pow(p.ky, 4)*q5 + pow(p.sky, 4)*q63 + q67)) - q26*q27*q30 - q27*q34*q37 - q30*q49*q51 - q37*q51*q58 - q60*q62*(p.bkx*q12*q24*q7 + q23) - q61*q62*(p.CB*p.bky*q32*q7*q9 + q31))*exp(-p.mue*(-p.c0m + q13*q7 + q19))/p.mu0;
+}
+
 inline double MmsHeightResidualFull(const MmsParams &p, double x, double y, double t)
 {
 	const double q0 = p.kx*x - p.w*t;

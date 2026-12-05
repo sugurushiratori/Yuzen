@@ -271,7 +271,7 @@ public:
 	double ColumnSinks(double cellMeasure, const Field_CZ &f, const ScalarField3D<> &cStart,
 	                   double &evaporated, double *sideResin) const;
 	/** @brief Whether the film is flung sideways (the 1-D centrifugal term). */
-	bool HasSideOutflow() const { return _sw_Centrifugal && _Ny == 1; }
+	bool HasSideOutflow() const { return SideOut(); }
 
 	// Grid index to matrix row: (i, j) on the 2-D grid, (i, j, k) on the 3-D one
 	inline int IL(const int i, const int j) const {return j*_Nx + i;}
@@ -371,15 +371,29 @@ private:
 	//  CentrifugalKernel on the well-mixed side, the driving force is the face
 	//  coordinate minus this.
 	double _rotCenter[2];
+	//  The frozen arm (Physics.Centrifugal.Arm; CentrifugalKernel on the
+	//  well-mixed side): r0 (cos phi, sin phi), non-dimensional, along +x in
+	//  1-D. The arm of the centrifugal and the Euler force is then this
+	//  constant instead of the coordinate minus _rotCenter, and every column
+	//  loses the spin-off 2 Sp D (Emslie, Bonner and Peck) in 1-D and 2-D,
+	//  where the strip of 1-D without it loses Sp D sideways.
+	bool _frozen = false;
+	double _arm[2] = {0.0, 0.0};
+	double ArmX(double x) const { return _frozen ? _arm[0] : x - _rotCenter[0]; }
+	double ArmY(double y) const { return _frozen ? _arm[1] : y - _rotCenter[1]; }
+	//  Whether a column loses film sideways (the strip of 1-D, or the
+	//  spin-off of a frozen arm), and the factor of Sp D it loses
+	bool SideOut() const { return _sw_Centrifugal && (_Ny == 1 || _frozen); }
+	double SideFactor() const { return _frozen ? 2.0 : 1.0; }
 	//  The Euler force of a rotation schedule, per unit mobility at an x
 	//  face (EulerX) and a y face (EulerY): Sp_ref (dw/dt)/w_ref^2 times
 	//  (y − y0) and −(x − x0), the coordinate across the face that of the
 	//  cell. Only in 2-D with a schedule (Euler()).
 	bool Euler() const { return _Ny > 1 && _NonDim->SpinScheduled(); }
 	double EulerX(int ix, int jy) const
-	{ return _NonDim->SpRef() * _NonDim->SpinF1() * (_G2->YOf<Yedge>(ix, jy) - _rotCenter[1]); }
+	{ return _NonDim->SpRef() * _NonDim->SpinF1() * ArmY(_G2->YOf<Yedge>(ix, jy)); }
 	double EulerY(int ix, int jy) const
-	{ return -_NonDim->SpRef() * _NonDim->SpinF1() * (_G2->XOf<Xedge>(ix, jy) - _rotCenter[0]); }
+	{ return -_NonDim->SpRef() * _NonDim->SpinF1() * ArmX(_G2->XOf<Xedge>(ix, jy)); }
 
 	C_FiniteDifferences _fdm;
 

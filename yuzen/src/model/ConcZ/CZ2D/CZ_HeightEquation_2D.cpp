@@ -63,6 +63,14 @@ void CZ_HeightEquation_2D::Build(Input &inp, C_Fluid *prop, C_TimeSteps *ts, CZ_
 	_rotCenter[0] = _rotCenter[1] = 0.0;
 	for(size_t a = 0; a < inp.Physics.Centrifugal.RotationAxis.size() && a < 2; ++a)
 		_rotCenter[a] = inp.Physics.Centrifugal.RotationAxis[a] / nonDim->ExtentScale();
+	_frozen = inp.Physics.Centrifugal.Enable && inp.Physics.Centrifugal.ArmSet;
+	if(_frozen)
+	{
+		const double r0  = inp.Physics.Centrifugal.Arm / nonDim->ExtentScale();
+		const double phi = inp.Physics.Centrifugal.ArmDirection;
+		_arm[0] = (_Ny == 1) ? r0 : r0 * std::cos(phi);
+		_arm[1] = (_Ny == 1) ? 0.0 : r0 * std::sin(phi);
+	}
 
 	_dtdh.resize(_Nx*_Ny);
 	{
@@ -949,8 +957,8 @@ void CZ_HeightEquation_2D::SetMatrixA()
 		}
 		if(_sw_Centrifugal)
 		{
-			const double xR = _G2->XOf<Yedge>(ix+1, jy) - _rotCenter[0];
-			const double xL = _G2->XOf<Yedge>(ix  , jy) - _rotCenter[0];
+			const double xR = ArmX(_G2->XOf<Yedge>(ix+1, jy));
+			const double xL = ArmX(_G2->XOf<Yedge>(ix  , jy));
 			dhdt -= (DR*_NonDim->Sp()*xR - DL*_NonDim->Sp()*xL)*rdx;
 			//  The Euler force of a changing rotation rate (2-D)
 			if(Euler()) dhdt -= (DR*EulerX(ix+1, jy) - DL*EulerX(ix, jy))*rdx;
@@ -960,9 +968,10 @@ void CZ_HeightEquation_2D::SetMatrixA()
 			//  agree on a spinning strip.
 			//  (The mobility of the column itself: that of its two faces
 			//  as the film has them, a wall or not.)
-			if(_Ny == 1)
+			//  With the arm frozen the column loses 2 Sp D, in 1-D and 2-D.
+			if(SideOut())
 			{
-				side = 0.5*(OpenFaceMobility(ix, jy, FaceX) + OpenFaceMobility(ix+1, jy, FaceX))*_NonDim->Sp();
+				side = SideFactor()*(0.5*(OpenFaceMobility(ix, jy, FaceX) + OpenFaceMobility(ix+1, jy, FaceX))*_NonDim->Sp());
 				dhdt -= side;
 			}
 		}
@@ -1033,8 +1042,8 @@ void CZ_HeightEquation_2D::SetMatrixA()
 
 			if(_sw_Centrifugal)
 			{
-				const double yT = _G2->YOf<Xedge>(ix, jy+1) - _rotCenter[1];
-				const double yB = _G2->YOf<Xedge>(ix, jy  ) - _rotCenter[1];
+				const double yT = ArmY(_G2->YOf<Xedge>(ix, jy+1));
+				const double yB = ArmY(_G2->YOf<Xedge>(ix, jy  ));
 				dhdt -= (DT*_NonDim->Sp()*yT - DB*_NonDim->Sp()*yB)*rdy;
 				if(Euler()) dhdt -= (DT*EulerY(ix, jy+1) - DB*EulerY(ix, jy))*rdy;
 			}
@@ -1198,7 +1207,7 @@ void CZ_HeightEquation_2D::StoreFaceFluxParts()
 		if(_sw_HorizontalGravity)
 			expl += D*_NonDim->Pgx();
 		if(_sw_Centrifugal)
-			expl += D*_NonDim->Sp()*(_G2->XOf<Yedge>(ix, jy) - _rotCenter[0]);
+			expl += D*_NonDim->Sp()*ArmX(_G2->XOf<Yedge>(ix, jy));
 		if(_sw_Centrifugal && Euler())
 			expl += D*EulerX(ix, jy);
 		if(_sw_SolutoCapillarity)
@@ -1229,7 +1238,7 @@ void CZ_HeightEquation_2D::StoreFaceFluxParts()
 		if(_sw_HorizontalGravity)
 			expl += D*_NonDim->Pgy();
 		if(_sw_Centrifugal)
-			expl += D*_NonDim->Sp()*(_G2->YOf<Xedge>(ix, jy) - _rotCenter[1]);
+			expl += D*_NonDim->Sp()*ArmY(_G2->YOf<Xedge>(ix, jy));
 		if(_sw_Centrifugal && Euler())
 			expl += D*EulerY(ix, jy);
 		if(_sw_SolutoCapillarity)
@@ -1412,7 +1421,7 @@ void CZ_HeightEquation_2D::CalVelocity()
 	//  In 1-D with the centrifugal term the velocity profile PP is kept at
 	//  every x face, for the sideways divergence Sp PP of the vertical
 	//  velocity below.
-	const bool sideOut = (_Ny == 1 && _sw_Centrifugal);
+	const bool sideOut = SideOut();
 	if(sideOut && _ppSide.size() != (size_t)(_G3->imax() + 1)) _ppSide.assign(_G3->imax() + 1, 0.0);
 
 	//Cal Ux
@@ -1443,7 +1452,7 @@ void CZ_HeightEquation_2D::CalVelocity()
 		//  From the center of rotation, as in the film-height equation and in
 		//  y. (Taken from the coordinate itself, an axis off x = 0 would move
 		//  the film, but not the velocity the solute is carried with.)
-		xL = _G2->XOf<Yedge>(ix, jy) - _rotCenter[0];
+		xL = ArmX(_G2->XOf<Yedge>(ix, jy));
 		//yL = _G2->YOf<Zface>(ix, jy);
 
 		Cpoo = _field->CC(_G3->At<Cell>(ix+1, jy, _Nz-2));
@@ -1608,7 +1617,7 @@ void CZ_HeightEquation_2D::CalVelocity()
 			hB = 0.5*(hom+hoo_);
 			sB = 0.5*(som+soo_);
 
-			yB = _G2->YOf<Xedge>(ixx, jyy) - _rotCenter[1];
+			yB = ArmY(_G2->YOf<Xedge>(ixx, jyy));
 
 			Copo = _field->CC(_G3->At<Cell>(ixx, jyy+1, _Nz-2));
 			Cooo_= _field->CC(_G3->At<Cell>(ixx, jyy  , _Nz-2));
@@ -1871,12 +1880,13 @@ void CZ_HeightEquation_2D::CalVelocity()
 				vi += dzeta * 0.5*(vS + vN);
 				vf = 0.25*(vS + vN + _field->Uy(_G3->At<Yface>(ix, jy, kz+1)) + _field->Uy(_G3->At<Yface>(ix, jy+1, kz+1)));
 			}
-			else if(_sw_Centrifugal)
+			if(SideOut())
 			{
 				//  The sideways outflow of 1-D, dv/dy = Sp PP (see the height
-				//  equation), at the cell from its two faces
-				dudx += _NonDim->Sp() * 0.5*(_ppSide[_G3->At<Xface>(ix, jy, kz).Index()]
-				                            + _ppSide[_G3->At<Xface>(ix+1, jy, kz).Index()]);
+				//  equation), and the spin-off of a frozen arm, 2 Sp PP, at
+				//  the cell from its two faces
+				dudx += SideFactor()*(_NonDim->Sp() * 0.5*(_ppSide[_G3->At<Xface>(ix, jy, kz).Index()]
+				                                         + _ppSide[_G3->At<Xface>(ix+1, jy, kz).Index()]));
 			}
 			wT = wB - dz*dudx;
 			wB = wT;

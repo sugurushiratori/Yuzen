@@ -111,7 +111,7 @@ $S$は$H+S$の形でしか式に入らず、それも\cref{eq:q-cap,eq:q-vg}に�
   \partial_t H + \dots = -\frac{2\Spn}{3}\,\frac{H^{3}}{\hat{\mu}} .
 \end{equation}
 %
-有次元で書けば、$\er$方向の体積力$\rho\omega^2 r_0$と、Emslie、Bonner、Peck（1958）のスピンオフ$2\rho\omega^2h^3/(3\mu)$である。一様な膜では$1/h^2 = 1/h_0^2 + 4\rho\omega^2 t/(3\mu)$となる。\key{Physics.Centrifugal.Arm}に$r_0$をメートル単位で、2次元ではさらに\key{Physics.Centrifugal.ArmDirection}に$\phi$を与える。$\er = (\cos\phi, \sin\phi)$である（\cref{sec:ref-physics:centrifugal}）。こうすると項は区画内のどこでも同じになり、\val{"Periodic"}の辺を使える。区画をパターンの1周期にとることができる。1次元では、上に述べた側方流出の係数1が2に置き換わる。各セルのアームを$r_0$に固定し、アームの微分を吸い込みに移した、同じモデルである。吸い込みで出ていく液はそのセルの濃度をもつので、それだけでは$C$を変えない。出ていった量は\code{OutflowedVol}と\code{OutflowedResin}に計上する（\cref{sec:output:history}）。\val{"CZ"}モデルでは\key{Arm}を指定できない。
+有次元で書けば、$\er$方向の体積力$\rho\omega^2 r_0$と、Emslie、Bonner、Peck（1958）のスピンオフ$2\rho\omega^2h^3/(3\mu)$である。一様な膜では$1/h^2 = 1/h_0^2 + 4\rho\omega^2 t/(3\mu)$となる。\key{Physics.Centrifugal.Arm}に$r_0$をメートル単位で、2次元ではさらに\key{Physics.Centrifugal.ArmDirection}に$\phi$を与える。$\er = (\cos\phi, \sin\phi)$である（\cref{sec:ref-physics:centrifugal}）。こうすると項は区画内のどこでも同じになり、\val{"Periodic"}の辺を使える。区画をパターンの1周期にとることができる。1次元では、上に述べた側方流出の係数1が2に置き換わる。各セルのアームを$r_0$に固定し、アームの微分を吸い込みに移した、同じモデルである。吸い込みで出ていく液はそのセルの濃度をもつので、それだけでは$C$を変えない。出ていった量は\code{OutflowedVol}と\code{OutflowedResin}に計上する（\cref{sec:output:history}）。\val{"CZ"}モデルでもこれを使える。各柱はその移動度の$2\,\mathit{Sp}$倍を失い、液は1次元の帯の側方流出と同じく、柱自身の速度分布に従って各層から取り去る。\val{"CZ"}は体積力を陽的かつ中心差分で扱う。そのため軸から遠い区画では、体積力のクーラン数$\rho\omega^{2}r_0 h^{2}\Delta t/(\mu\Delta x)$を1より十分小さく保つ必要がある。この値が3から6では、一様な2次元膜の丸め誤差が波に成長する。0.1では成長しない。
 
 アームの固定は$\ell/r_0$の次数の近似である。軸から\SI{30}{\milli\metre}の位置にある\SI{20}{\micro\metre}のピッチなら、$7\times10^{-4}$となる。$r_0$程度の距離にわたって変わるものはモデルの外にある。別の半径の区画は、その$r_0$による別の計算になる。
 

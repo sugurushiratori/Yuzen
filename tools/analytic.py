@@ -15,6 +15,10 @@ should fall at a known rate, it is the rate that is checked, from two runs:
     leveling_2d    the same in plan view, cos(kx x) cos(ky y)
     leveling_dt    the same rate, second order in dt (Crank-Nicolson)
     leveling_cz    ConcZ gives the rate well-mixed gives
+    spin_arm_cz_*  the frozen arm with ConcZ (a patch at 1 mm): the same
+                    thinning, with drying, under the schedule; arm_cz_vs_wm_*
+                    ConcZ against well-mixed (Central2) over a pattern, the
+                    difference at second order in dx; spin_arm_balance_cz
     curv_drop_1d   the full curvature (Physics.LaplacePressure.Curvature =
                     "full"): a ridge at 60 deg comes to rest as the exact
                     equilibrium of its area with the disjoining pressure
@@ -1577,10 +1581,10 @@ def check_spin_balance(workdir, exe, dt=2e-3, steps=50):
 ARM_W, ARM_R0, ARM_PHI = 2000.0, 0.03, 0.7    # rad/s, m, rad (2-D)
 
 
-def arm_flat(twoD, extra, nx=10):
+def arm_flat(twoD, extra, nx=10, r0=ARM_R0):
     """A flat film of h0 = 5 um, periodic, spinning with the arm frozen at
-    ARM_R0 (Physics.Centrifugal.Arm; in 2-D along ARM_PHI)."""
-    cf = {"Enable": "true", "RotationRate": repr(ARM_W), "Arm": repr(ARM_R0)}
+    r0 (Physics.Centrifugal.Arm; in 2-D along ARM_PHI)."""
+    cf = {"Enable": "true", "RotationRate": repr(ARM_W), "Arm": repr(r0)}
     if twoD:
         cf["ArmDirection"] = repr(ARM_PHI)
         s = quiet(case("leveling_2d_reg"), twoD=True)
@@ -1612,13 +1616,15 @@ def spin_arm_ode(T, E0=0.0, c0=0.5, mr=20.0, mue=0.0, c0m=0.5, n=20000):
     return y
 
 
-def check_spin_arm(workdir, exe, dt=1e-2, steps=30, twoD=False, evap=False):
+def check_spin_arm(workdir, exe, dt=1e-2, steps=30, twoD=False, evap=False, cz=False):
     """A uniform periodic film spinning with the arm frozen (Physics.
     Centrifugal.Arm): the body force moves nothing, and the spin-off sink
     thins it as h0 / sqrt(1 + 4 rho w^2 h0^2 t / 3mu) (Emslie, Bonner and
     Peck); with evap, Raoult drying and mu(c) as well, against spin_arm_ode.
     The largest error over the cells and the outputs, relative to the change
-    of h (and of c); in 2-D the arm along ARM_PHI."""
+    of h (and of c); in 2-D the arm along ARM_PHI. cz: the same with the
+    ConcZ model (its column loses the spin-off with its own profile; the
+    concentration, through the film, then follows the solute's balance)."""
     extra = {}
     mue = 0.0
     if evap:
@@ -1627,10 +1633,18 @@ def check_spin_arm(workdir, exe, dt=1e-2, steps=30, twoD=False, evap=False):
                                          "ConcFunc": '"Raoult"', "SpatialFunc": '"uniform"'},
                  "Fluid.Viscosity": {"Exponent": repr(mue), "BaseConc": "0.5"},
                  "Fluid.Diffusivity": {"BaseValue": "1e-6", "Exponent": "0.0"}}
-    s = arm_flat(twoD, extra)
+    #  (ConcZ takes the body forces explicitly and centered: on the patch
+    #  at ARM_R0 their Courant number rho w^2 r0 h^2 dt/(mu dx) is 3 to 6,
+    #  where it amplifies the rounding of 2-D into a growing wave. The
+    #  spin-off does not depend on r0, so ConcZ takes a patch at 1 mm,
+    #  where that number is below 0.1.)
+    s = arm_flat(twoD, extra, r0=1.0e-3 if cz else ARM_R0)
+    if cz:
+        s = cz_box(s)
     interval = dt * steps / 3
     s = fixed_steps(s, dt, steps, interval)
-    d = os.path.join(workdir, "spin_arm_%s%s_%g" % ("2d" if twoD else "1d", "_evap" if evap else "", dt))
+    d = os.path.join(workdir, "spin_arm_%s%s%s_%g" % ("2d" if twoD else "1d", "_evap" if evap else "",
+                                                      "_cz" if cz else "", dt))
     rc, log = run(exe, d, "a", s, 900)
     if rc != 0:
         return None, "run failed: " + log[-400:]
@@ -1706,11 +1720,12 @@ def sched_ode(T, E0=0.0, c0=0.5, mr=20.0, mue=0.0, c0m=0.5, n=20000):
     return y
 
 
-def check_spin_sched(workdir, exe, dt=1e-2, steps=40, twoD=False, evap=False):
+def check_spin_sched(workdir, exe, dt=1e-2, steps=40, twoD=False, evap=False, cz=False):
     """check_spin_arm with the rate following SCHED_T, SCHED_W (up from rest
     in 0.1 s, held, down): 1/h^2 = 1/h0^2 + (4 rho/(3 mu)) int w^2 dt for
     the film alone; with evap against sched_ode. On a uniform film the
-    Euler force (2-D) moves nothing."""
+    Euler force (2-D) moves nothing. cz: with ConcZ (the patch at 1 mm, see
+    check_spin_arm)."""
     extra, mue = {}, 0.0
     if evap:
         E0, mue = 5e-6, 3.0
@@ -1718,10 +1733,14 @@ def check_spin_sched(workdir, exe, dt=1e-2, steps=40, twoD=False, evap=False):
                                          "ConcFunc": '"Raoult"', "SpatialFunc": '"uniform"'},
                  "Fluid.Viscosity": {"Exponent": repr(mue), "BaseConc": "0.5"},
                  "Fluid.Diffusivity": {"BaseValue": "1e-6", "Exponent": "0.0"}}
-    s = with_schedule(arm_flat(twoD, extra))
+    s = arm_flat(twoD, extra, r0=1.0e-3 if cz else ARM_R0)
+    if cz:
+        s = cz_box(s)
+    s = with_schedule(s)
     interval = dt * steps / 4
     s = fixed_steps(s, dt, steps, interval)
-    d = os.path.join(workdir, "spin_sched_%s%s_%g" % ("2d" if twoD else "1d", "_evap" if evap else "", dt))
+    d = os.path.join(workdir, "spin_sched_%s%s%s_%g" % ("2d" if twoD else "1d", "_evap" if evap else "",
+                                                        "_cz" if cz else "", dt))
     rc, log = run(exe, d, "a", s, 900)
     if rc != 0:
         return None, "run failed: " + log[-400:]
@@ -2160,13 +2179,14 @@ def check_spin_sched_cz(workdir, exe, dts=(4e-3, 2e-3), ref=5e-4):
     return order(e[0], e[1], dts[0] / dts[1]), None
 
 
-def check_spin_arm_balance(workdir, exe):
+def check_spin_arm_balance(workdir, exe, cz=False):
     """A film over a patterned substrate, periodic, spinning with the arm
     frozen, drying (Raoult) with mu(c) and the Marangoni flux: the liquid of
     the spin-off sink is counted in OutflowedVol and its solute in
     OutflowedResin, so |VolErr| and |ResinVolErr| are at rounding; 1-D
-    (periodic_1d_reg, adaptive dt) and 2-D (a plateau on a plateau)."""
-    cf = {"Enable": "true", "RotationRate": "3000.0", "Arm": "0.03"}
+    (periodic_1d_reg, adaptive dt) and 2-D (a plateau on a plateau). cz:
+    the same with ConcZ, the patch at 1 mm (see check_spin_arm)."""
+    cf = {"Enable": "true", "RotationRate": "3000.0", "Arm": "1e-3" if cz else "0.03"}
     one = edit_toml(case("periodic_1d_reg"), {}, {
         "Physics.Centrifugal": cf, "Grid": {"Nx": "100"},
         "Numerics": {"EndTime": "0.05"}})
@@ -2187,9 +2207,11 @@ def check_spin_arm_balance(workdir, exe):
         "Physics.Evaporation": {"Enable": "true", "Coef": "1e-6",
                                 "ConcFunc": '"Raoult"', "SpatialFunc": '"uniform"'}})
     two = fixed_steps(two, 1e-3, 50, 2.5e-2)
+    if cz:
+        one, two = cz_box(one), cz_box(two)
     worst = 0.0
     for tag, src in (("1d", one), ("2d", two)):
-        d = os.path.join(workdir, "spin_arm_balance_%s" % tag)
+        d = os.path.join(workdir, "spin_arm_balance_%s%s" % (tag, "_cz" if cz else ""))
         rc, log = run(exe, d, "a", src, 900)
         if rc != 0:
             return None, "run failed: " + log[-400:]
@@ -2198,6 +2220,47 @@ def check_spin_arm_balance(workdir, exe):
         worst = max(worst, max_volerr(os.path.join(d, "a")),
                     max_volerr(os.path.join(d, "a"), "ResinVolErr"))
     return worst, None
+
+
+def check_arm_cz_vs_wm(workdir, exe, twoD, dt=2e-5, steps=100, nx=None):
+    """The frozen arm (Physics.Centrifugal.Arm) in both models: a film over a
+    patterned periodic substrate (in 2-D a film with waves of 30 % on a flat
+    one) spinning on a patch at 1 mm, the viscosity
+    and the surface tension uniform, no drying, so that ConcZ solves the
+    film of the well-mixed model (tools/concz_vs_wm.py); the well-mixed
+    body force taken centered (Central2), as ConcZ takes it. The largest
+    |h_CZ - h_WM| at the end, relative to the largest change of h: the two
+    discretizations differ at O(dx^2) (the sink of a cell from its own h^3
+    in one, from the mobility of its x faces in the other)."""
+    if twoD:
+        #  a smooth periodic film, 30 % waves over the 1 mm square
+        s = quiet(case("leveling_2d_reg"), twoD=True)
+        s = wave_film(s, 0.5, 0.15, 1.0e-3, 1.0e-3)
+        s = edit_toml(s, {}, {"Grid": {"Nx": str(nx or 24), "Ny": str(nx or 24),
+                                       "Ymin": "-0.5e-3", "Ymax": "0.5e-3"}})
+    else:
+        s = quiet(case("periodic_1d_reg"), twoD=False)
+        s = edit_toml(s, {}, {"Grid": {"Nx": str(nx or 60)}, "Fluid.Viscosity": {"Exponent": "0.0"},
+                              "Physics.SolutoCapillarity": {"Enable": "false"},
+                              "Physics.Evaporation": {"Enable": "false"}})
+    cf = {"Enable": "true", "RotationRate": "3000.0", "Arm": "1e-3"}
+    if twoD:
+        cf["ArmDirection"] = "2.2"
+    s = edit_toml(s, {}, {"Physics.Centrifugal": cf, "Initial.SurfaceShape": {"PrecursorRatio": "0.5"}})
+    s = fixed_steps(s, dt, steps, dt * steps)
+    out = {}
+    for model in ("WM", "CZ"):
+        src = cz_box(s) if model == "CZ" else edit_toml(s, {}, {"Numerics.Convection": {"Height": '"Central2"'}})
+        d = os.path.join(workdir, "arm_cz_vs_wm_%s_n%d_%s" % ("2d" if twoD else "1d", nx or 0, model))
+        rc, log = run(exe, d, "a", src, 900)
+        if rc != 0:
+            return None, "%s run failed: %s" % (model, log[-400:])
+        fs = fields(os.path.join(d, "a"), dt * steps)
+        out[model] = (fs[0][1][0]["HH"], fs[-1][1][0]["HH"])
+    h0, hw = out["WM"]
+    _, hc = out["CZ"]
+    change = max(abs(a - b) for a, b in zip(hw, h0))
+    return max(abs(a - b) for a, b in zip(hc, hw)) / change, None
 
 
 def check_wall_balance(workdir, exe, twoD, pinned=None, schemes=("Koren", "KK", "UTOPIA", "QUICK"),
@@ -2859,18 +2922,18 @@ def plan():
     def wvczph():
         a, _ = check_wave_cz(W, X, nx=32)
         return a[1]
-    def arm(twoD, evap):
+    def arm(twoD, evap, cz=False):
         def f():
             T = 0.3
-            a, _ = check_spin_arm(W, X, dt=1e-2, steps=int(round(T / 1e-2)), twoD=twoD, evap=evap)
-            b, _ = check_spin_arm(W, X, dt=5e-3, steps=int(round(T / 5e-3)), twoD=twoD, evap=evap)
+            a, _ = check_spin_arm(W, X, dt=1e-2, steps=int(round(T / 1e-2)), twoD=twoD, evap=evap, cz=cz)
+            b, _ = check_spin_arm(W, X, dt=5e-3, steps=int(round(T / 5e-3)), twoD=twoD, evap=evap, cz=cz)
             return order(a, b)
         return f
-    def sch(twoD, evap):
+    def sch(twoD, evap, cz=False):
         def f():
             T = 0.4
-            a, _ = check_spin_sched(W, X, dt=1e-2, steps=int(round(T / 1e-2)), twoD=twoD, evap=evap)
-            b, _ = check_spin_sched(W, X, dt=5e-3, steps=int(round(T / 5e-3)), twoD=twoD, evap=evap)
+            a, _ = check_spin_sched(W, X, dt=1e-2, steps=int(round(T / 1e-2)), twoD=twoD, evap=evap, cz=cz)
+            b, _ = check_spin_sched(W, X, dt=5e-3, steps=int(round(T / 5e-3)), twoD=twoD, evap=evap, cz=cz)
             return order(a, b)
         return f
     def cor(sched):
@@ -2974,6 +3037,12 @@ def plan():
         ("spin_arm_evap_1d", "frozen arm with Raoult drying and mu(c), against the ODE, order in dt",
          arm(False, True), 1.9, 2.1),
         ("spin_arm_evap_2d", "the same in 2-D, order in dt", arm(True, True), 1.9, 2.1),
+        ("spin_arm_cz_1d", "frozen arm with ConcZ: EBP thinning, order in dt", arm(False, False, True), 1.9, 2.1),
+        ("spin_arm_cz_2d", "the same in 2-D, order in dt", arm(True, False, True), 1.9, 2.1),
+        ("spin_sched_arm_cz_2d", "ConcZ, frozen arm under the schedule (the Euler force uniform), order in dt",
+         sch(True, False, True), 1.9, 2.1),
+        ("spin_arm_cz_evap_1d", "ConcZ, frozen arm with Raoult drying and mu(c), against the ODE, order in dt",
+         arm(False, True, True), 1.9, 2.1),
         ("spin_sched_1d", "rotation schedule (up, hold, down), frozen arm: 1/h^2 = 1/h0^2 + 4 rho int w^2 dt/3mu, order in dt",
          sch(False, False), 1.9, 2.1),
         ("spin_sched_2d", "the same in 2-D (the Euler force moves a uniform film nowhere), order in dt",
@@ -3098,6 +3167,12 @@ def plan():
          lambda: check_spin_balance(W, X)[0], 0.0, 1e-12),
         ("spin_arm_balance", "frozen arm on a patterned periodic substrate, drying, 1-D and 2-D: |VolErr|, |ResinVolErr|",
          lambda: check_spin_arm_balance(W, X)[0], 0.0, 1e-12),
+        ("spin_arm_balance_cz", "the same with ConcZ: |VolErr|, |ResinVolErr|",
+         lambda: check_spin_arm_balance(W, X, cz=True)[0], 0.0, 1e-12),
+        ("arm_cz_vs_wm_1d", "frozen arm over a patterned periodic substrate: ConcZ against well-mixed (Central2), the difference, order in dx (60, 120)",
+         lambda: order(check_arm_cz_vs_wm(W, X, False, nx=60)[0], check_arm_cz_vs_wm(W, X, False, nx=120)[0]), 1.8, 2.5),
+        ("arm_cz_vs_wm_2d", "the same in 2-D on a film with waves, order in dx (16, 32)",
+         lambda: order(check_arm_cz_vs_wm(W, X, True, nx=16)[0], check_arm_cz_vs_wm(W, X, True, nx=32)[0]), 1.8, 2.5),
         ("nozzle_balance", "a nozzle in a closed box, adaptive dt, and on a turning arm thickening the film 100x: |VolErr|",
          lambda: max(nozzle_balance(False)[0], nozzle_balance(True)[0], nozzle_balance("thick")[0]), 0.0, 1e-12),
         ("nozzle_solute", "... |ResinVolErr| counts the solute that came with it",

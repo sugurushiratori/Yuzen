@@ -285,7 +285,7 @@ def build_rheo(frozen=False, full=False):
     return x, y, t, Sh, Sc, (Gx, Gy, Tx, Ty)
 
 
-def build_cz():
+def build_cz(frozen=False):
     """ConcZ. The concentration lives on (x, y, zeta), zeta = (z - s)/h in
     [0, 1], and the manufactured one varies through the thickness:
 
@@ -323,7 +323,13 @@ def build_cz():
 
     Returned: the integrands Kx, Ky and Dv at s, h_t, and the closed-form
     part of the concentration residual, c_t - L c - zeta h_t c_zeta / h,
-    with c_x, c_y and c_zeta for the rest."""
+    with c_x, c_y and c_zeta for the rest.
+
+    frozen: the arm frozen at (r0x, r0y) (Physics.Centrifugal.Arm): the
+    body force rho Om^2 r0 (and the Euler force) uniform, and the spin-off
+    of the column, 2 rho Om^2 h^3 (1 - s) m added to Dv as the divergence it
+    is (in the film height and in Omega, as ConcZ counts it in its column
+    and in its vertical velocity). Only Kx, Ky and Dv change."""
     x, y, t = sp.symbols("x y t", real=True)
     zeta, sv = sp.symbols("zeta s", real=True)
     p = {n: sp.Symbol("p." + n, real=True) for n in PARAMS}
@@ -340,16 +346,20 @@ def build_cz():
 
     f = h + sub
     lap = sp.diff(f, x, 2) + sp.diff(f, y, 2)
+    armx = p["r0x"] if frozen else (x - p["ax"])
+    army = p["r0y"] if frozen else (y - p["ay"])
     bx = (p["cap"] * sig * sp.diff(lap, x) - p["rho"] * p["g"] * sp.diff(f, x)
-          + p["rho"] * p["gx"] + p["rho"] * p["Om2"] * (x - p["ax"]) + p["rho"] * p["dOm"] * (y - p["ay"]))
+          + p["rho"] * p["gx"] + p["rho"] * p["Om2"] * armx + p["rho"] * p["dOm"] * army)
     by = (p["cap"] * sig * sp.diff(lap, y) - p["rho"] * p["g"] * sp.diff(f, y)
-          + p["rho"] * p["gy"] + p["rho"] * p["Om2"] * (y - p["ay"]) - p["rho"] * p["dOm"] * (x - p["ax"]))
+          + p["rho"] * p["gy"] + p["rho"] * p["Om2"] * army - p["rho"] * p["dOm"] * armx)
     Kx = (h ** 2 * (1 - sv) * bx + h * p["ms"] * p["sigc"] * sp.diff(cs, x)) * m
     Ky = (h ** 2 * (1 - sv) * by + h * p["ms"] * p["sigc"] * sp.diff(cs, y)) * m
     #  In 1-D (ky = cky = bky = 0, y = 0) d/dy of h Ky leaves the sideways
     #  centrifugal outflow rho Om^2 h^3 (1 - s) m, which ConcZ counts in the
     #  film height and in its vertical velocity.
     Dv = sp.diff(h * Kx, x) + sp.diff(h * Ky, y)
+    if frozen:
+        Dv = Dv + 2 * p["rho"] * p["Om2"] * h ** 3 * (1 - sv) * m
     Ht = sp.diff(h, t)
 
     A_x = (zeta * sp.diff(h, x) + sp.diff(sub, x)) / h
@@ -379,6 +389,7 @@ def text():
     _, _, _, ShF, ScF = build(frozen=True)
     _, _, _, ShFS, ScFS = build(slip=True, frozen=True)
     z = build_cz()
+    za = build_cz(frozen=True)
     _, _, _, ShC, ScC = build_cor()
     _, _, _, ShCF, ScCF = build_cor(frozen=True)
     _, _, _, ShR, ScR, GT = build_rheo()
@@ -411,7 +422,8 @@ def text():
              ccode("MmsRheoGx", GT[0]), ccode("MmsRheoGy", GT[1]), ccode("MmsRheoTx", GT[2]), ccode("MmsRheoTy", GT[3]),
              ccode("MmsRheoGxArm", GTF[0]), ccode("MmsRheoGyArm", GTF[1]),
              ccode("MmsHeightResidualRheo", ShR, rs), ccode("MmsConcResidualRheo", ScR, rs),
-             ccode("MmsHeightResidualArmRheo", ShRF, rs), ccode("MmsConcResidualArmRheo", ScRF, rs)]
+             ccode("MmsHeightResidualArmRheo", ShRF, rs), ccode("MmsConcResidualArmRheo", ScRF, rs),
+             ccode("MmsCZKxArm", za["Kx"], fs), ccode("MmsCZKyArm", za["Ky"], fs), ccode("MmsCZDvArm", za["Dv"], fs)]
     #  The same with the full curvature (Physics.LaplacePressure.Curvature)
     for slip in (False, True):
         for frozen in (False, True):

@@ -259,9 +259,6 @@ static bool CheckMeaningful(Input &inp)
 	//  2-D setting; in 1-D e_r is +x.
 	{
 		const Input::I_Physics::I_Centrifugal &cf = inp.Physics.Centrifugal;
-		if(cf.ArmSet && cf.Enable && inp.Physics.ConcField.Model.compare("CZ") == 0)
-			r.Refuse("Physics.Centrifugal.Arm", cf.Arm,
-			         "the frozen arm is not implemented for Physics.ConcField.Model = \"CZ\" (use \"WM\")");
 		if(cf.ArmDirection != 0 && inp.Grid.Dimension.compare("xyh") != 0)
 			r.Refuse("Physics.Centrifugal.ArmDirection", cf.ArmDirection,
 			         "is a 2-D setting (Grid.Dimension = \"xyh\"); in 1-D the arm points along +x");

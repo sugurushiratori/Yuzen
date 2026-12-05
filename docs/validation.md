@@ -699,6 +699,8 @@ wavelength (0.25 mm) long. Selected results (the manual lists every check):
 | `spin_1d` | $`h_0/\sqrt{1 + 4\rho\omega^2 h_0^2 t/3\mu}`$ on a strip | 4e-7 |
 | `spin_balance` | a spinning closed 1-D box, the sideways outflow counted | ≤ 1e-12 |
 | `spin_arm_1d`, `_2d`, `spin_arm_evap_1d`, `_2d` | the arm frozen (`Physics.Centrifugal.Arm`), a flat periodic film: the spin-off thinning above; with Raoult drying and $`\mu(c)`$ against the ODE of the uniform film | order 2.00 in Δt (1.1e-5 at 5 ms) |
+| `spin_arm_cz_*`, `spin_sched_arm_cz_2d` | `CZ` with the arm frozen (a patch at 1 mm): the same thinning, with drying against the ODE, under the schedule | order 1.97–2.01 in Δt |
+| `arm_cz_vs_wm_1d`, `_2d` | the arm frozen over a pattern: `CZ` against `WM` (Central2), uniform properties | the difference falls at order 2.27 and 2.01 in Δx |
 | `spin_arm_balance` | the arm frozen over a patterned periodic substrate, drying, 1-D and 2-D: the sink counted | ≤ 1e-12 |
 | `spin_sched_1d`, `_2d`, `spin_sched_evap_1d` | a rotation schedule (up from rest, held, down): $`1/h^2 = 1/h_0^2 + (4\rho/3\mu)\int\omega^2\,dt`$; with drying against the ODE | order 2.00 in Δt (6.0e-4, 4.8e-5 at 5 ms) |
 | `spin_sched_cz` | ConcZ in a spinning closed box with the schedule | order 2.03 in Δt |
@@ -762,6 +764,7 @@ current); the evaporation is written out by hand.
 | `WM`, 1-D / 2-D, every term | 1.89 / 2.11 | 2.07 / 2.07 |
 | `CZ`, 1-D / 2-D, every term | 2.00 / 2.05 | 2.05 / 2.01 |
 | `CZ`, c(x) / c(x,y) | 2.00 / 1.97 | 2.22 / 2.32 |
+| `CZ`, c(x) / c(x,y), arm frozen | 1.99 / 1.99 | 2.22 / 2.34 |
 | `CZ`, c(x,ζ) / c(x,y,ζ), stratified | 2.01 / 1.96 | 2.30 / 2.02 |
 | `WM`, 1-D, Navier slip / every term with slip | 2.90 / 2.03 | 2.12 / 2.07 |
 | `WM`, 1-D / 2-D / 1-D with slip, every term, arm frozen | 1.99 / 2.12 / 2.03 | 2.07 / 2.07 / 2.07 |

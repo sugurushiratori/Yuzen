@@ -98,14 +98,14 @@
 
 スピンコーティングの遠心力項である。基板が回転すると膜は外向きに振り飛ばされる。駆動場は軸からの距離$r$に比例するので、効果は外縁で最も強い。1次元（\val{"xh"}）の計算では、解かない$y$方向へ振り飛ばされた液体を流出として扱い、\file{History.dat}の\code{OutflowedVol}に計上する。回転する膜は周期的ではないため、この項と\val{"Periodic"}の辺は併用できない（\key{Numerics.ManufacturedSolution}の場合を除く）。\cref{sec:terms:centrifugal}を参照されたい。
 
-正の\key{Arm}を与えると、アームはその半径に固定される。計算領域は$r = r_0$にある小さな区画となり、体積力は区画内で一様で、軸対称な膜のスピンオフによる吸い込みが各セルから差し引かれる（\cref{sec:terms:frozen-arm}）。このとき\val{"Periodic"}の辺を使うことができ、\key{RotationAxis}は使わない。吸い込みは1次元でも2次元でも\code{OutflowedVol}と\code{OutflowedResin}に計上する。\val{"CZ"}モデルでは\key{Arm}を指定できない。\key{Arm}を与えなければ、結果はビット単位で従来と変わらない。
+正の\key{Arm}を与えると、アームはその半径に固定される。計算領域は$r = r_0$にある小さな区画となり、体積力は区画内で一様で、軸対称な膜のスピンオフによる吸い込みが各セルから差し引かれる（\cref{sec:terms:frozen-arm}）。このとき\val{"Periodic"}の辺を使うことができ、\key{RotationAxis}は使わない。吸い込みは1次元でも2次元でも\code{OutflowedVol}と\code{OutflowedResin}に計上する。どちらのモデルでも使える（\val{"CZ"}での時間刻みの注意は\cref{sec:terms:frozen-arm}を参照）。\key{Arm}を与えなければ、結果はビット単位で従来と変わらない。
 
 \key{Coriolis}を与えると、回転座標系のコリオリ力を、$h/\delta$（$\delta = \sqrt{\mu_0/(\rho|\omega|)}$）のエクマン因子として移動度に入れる（\cref{sec:terms:coriolis}）。膜厚がエクマン層の厚さ程度以上になると、駆動力方向の流束は回転のない場合より小さくなり、その一部は駆動力と直交する向きに曲がる。\val{"WM"}モデルで、1次元でも2次元でも使える。\val{"CZ"}、\key{Physics.Slip}との併用、\key{Fluid.Viscosity.Exponent}が0以外の場合（エクマン層の厚さは基準粘度で決める）は指定できない。与えなければ、結果はビット単位で従来と変わらない。
 
 \begin{keytable}{\key{Physics.Centrifugal}のキー\label{tab:physics-centrifugal-keys}}\key{Enable} & bool & \val{false} & 遠心力（スピンコーティング）項を有効にする。falseのとき$\Spn$は0に固定される。 \\
 \key{RotationRate} & double & \val{0} & 基板の角速度$\omega$。単位は\si{\radian\per\second}、値に制限はない。$\Spn = \rho\omega^2 L_0^4/(\sigma_0 h_0)$。 \\
 \key{RotationAxis} & array & \val{[0, 0]} & 回転軸の面内位置$(x,y)$。単位はメートル。長さはちょうど~2とする。\key{Arm}を与えたときは使わない。 \\
-\key{Arm} & double & \val{0} & 区画の半径$r_0$。単位はメートルで、0以上とする。0より大きければアームを$r_0$に固定する（\cref{sec:terms:frozen-arm}）。0（キーを省いたのと同じ）ならアームは\key{RotationAxis}からの距離となる。正の\key{Arm}は\key{Physics.ConcField.Model = "CZ"}では指定できない。 \\
+\key{Arm} & double & \val{0} & 区画の半径$r_0$。単位はメートルで、0以上とする。0より大きければアームを$r_0$に固定する（\cref{sec:terms:frozen-arm}）。0（キーを省いたのと同じ）ならアームは\key{RotationAxis}からの距離となる。 \\
 \key{ArmDirection} & double & \val{0} & \key{Arm}とともに、2次元でのみ使う。外向きの方向$\er = (\cos\phi, \sin\phi)$の$x$軸からの角度$\phi$。単位はラジアンで、有限の値なら制限はない。0以外の値は、\key{Arm}がないときと、$\er$が$+x$に決まる1次元では指定できない。 \\
 \key{Coriolis} & bool & \val{false} & \key{Enable}とともに使う。その時刻の回転数でのコリオリ因子をすべての移動度に入れる（\cref{sec:terms:coriolis}）。\val{"WM"}のみ。\key{Physics.Slip}との併用と、\key{Fluid.Viscosity.Exponent} $\neq 0$は指定できない。 \\
 \end{keytable}

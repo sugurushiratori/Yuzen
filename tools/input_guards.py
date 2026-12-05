@@ -168,8 +168,8 @@ def plan():
          "Program normally terminated"),
         #  With the arm frozen (Physics.Centrifugal.Arm) the body force is
         #  uniform over the patch, and Periodic is allowed; the arm must be a
-        #  positive length, its direction is a 2-D setting that belongs to
-        #  it, and CZ does not implement it.
+        #  positive length, and its direction is a 2-D setting that belongs
+        #  to it; CZ runs with it too.
         ("periodic_arm",
          arm(spin(bc(bc(lv, "Xmin", "Periodic"), "Xmax", "Periodic")), "Arm = 0.03"), True,
          "Program normally terminated"),
@@ -186,8 +186,8 @@ def plan():
          "is a 2-D setting"),
         ("arm_direction_alone", arm(spin(lv), "ArmDirection = 0.5"), False,
          "ArmDirection is given without Physics.Centrifugal.Arm"),
-        ("arm_cz", arm(spin(cz), "Arm = 0.03"), False,
-         "the frozen arm is not implemented for Physics.ConcField.Model = \"CZ\""),
+        ("arm_cz", arm(spin(cz), "Arm = 0.03"), True,
+         "Program normally terminated"),
         #  [Physics.Centrifugal.Schedule]: the rate in time. Two times or
         #  more, the first 0, ascending, a rate for each, finite; not with a
         #  RotationRate. A valid one runs, in 1-D and in 2-D.

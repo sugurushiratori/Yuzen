@@ -338,6 +338,20 @@ def cz_conc_terms(twoD):
     return t
 
 
+#  cz_conc_terms with the arm frozen (Physics.Centrifugal.Arm) at 0.4 mm,
+#  in 2-D along 0.6 rad, as arm_terms does for the well-mixed model: the
+#  uniform body force, and the spin-off of each column, 2 rho Om^2 times its
+#  mobility, taken out with the column's own velocity profile
+#  (mms_generate.py build_cz(frozen=True)).
+def cz_arm_terms(twoD):
+    t = cz_conc_terms(twoD)
+    cf = {"Enable": "true", "RotationRate": repr(math.sqrt(1.2e7)), "Arm": "0.4e-3"}
+    if twoD:
+        cf["ArmDirection"] = "0.6"
+    t["Physics.Centrifugal"] = cf
+    return t
+
+
 #  ConcZ with a concentration that varies through the film as well: on top of
 #  the c(x, y, t) of cz_conc_terms, 0.1 cos(kx x - 30 t) cos(ky y) cos(pi zeta),
 #  which has dc/dzeta = 0 at the substrate and at the surface -- the
@@ -439,11 +453,18 @@ def exact_u(x, y, zeta, t, twoD, inp):
     ce = ph["Centrifugal"]
     om2 = ce["RotationRate"] ** 2 if on(ce) else 0.0
     ax = (list(ce.get("RotationAxis", [])) + [0.0, 0.0])[:2]
+    #  the arm: frozen at r0 (cos phi, sin phi), along +x in 1-D, or from the axis
+    r0 = ce.get("Arm", 0.0) if on(ce) else 0.0
+    if r0 > 0:
+        phi = ce.get("ArmDirection", 0.0) if twoD else 0.0
+        armx, army = r0 * math.cos(phi), r0 * math.sin(phi)
+    else:
+        armx, army = x - ax[0], y - ax[1]
     k2, sk2 = kx * kx + ky * ky, skx * skx + sky * sky
     bx = (cap * sig * (-k2 * hx - sk2 * sx) - rho * g * (hx + sx) + rho * gv[0]
-          + rho * om2 * (x - ax[0]))
+          + rho * om2 * armx)
     by = (cap * sig * (-k2 * hy - sk2 * sy) - rho * g * (hy + sy) + rho * (gv[1] if twoD else 0.0)
-          + rho * om2 * (y - ax[1]))
+          + rho * om2 * army)
     #  int_0^zeta (1 - s)/mu ds and int_0^zeta 1/mu ds
     n = 64
     i1 = i0 = 0.0
@@ -620,6 +641,9 @@ PLAN = [("wm_1d", "WM", False, (32, 64), 2.5e-5, 128, (1e-3, 5e-4), None),
         ("cz_all_1d", "CZ", False, (32, 64), 2.5e-5, 128, (1e-3, 5e-4), cz_terms(False)),
         ("cz_all_2d", "CZ", True, (16, 32), 1e-4, 32, (2e-3, 1e-3), cz_terms(True)),
         ("cz_conc_1d", "CZ", False, (32, 64), 2.5e-5, 128, (1e-3, 5e-4), cz_conc_terms(False)),
+        #  cz_arm_*: cz_conc_* with the arm frozen (cz_arm_terms)
+        ("cz_arm_1d", "CZ", False, (32, 64), 2.5e-5, 128, (1e-3, 5e-4), cz_arm_terms(False)),
+        ("cz_arm_2d", "CZ", True, (24, 48), 2.5e-4, 32, (2e-3, 1e-3), cz_arm_terms(True)),
         #  (cz_conc_2d: the dx runs at the dt order's reference step, which
         #  with the coupling of the film and the concentration implicit has
         #  an error of 1e-4 of theirs, so that the finer is made once)

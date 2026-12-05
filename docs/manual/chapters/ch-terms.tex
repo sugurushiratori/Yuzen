@@ -257,7 +257,14 @@ outflow above; it is the same model, with the arm of every cell frozen at
 $r_0$ and the derivative of the arm moved into the sink. The liquid of the
 sink leaves at the concentration of its cell, so it does not change $C$ by
 itself, and it is counted in \code{OutflowedVol} and \code{OutflowedResin}
-(\cref{sec:output:history}). The \val{"CZ"} model refuses \key{Arm}.
+(\cref{sec:output:history}). The \val{"CZ"} model takes it as well: each
+column loses $2\,\mathit{Sp}$ times its mobility, the liquid taken from its
+layers with the column's own velocity profile, as the sideways outflow of
+the 1-D strip is. \val{"CZ"} takes the body forces explicitly and centered,
+so on a patch far from the axis the Courant number of the body force,
+$\rho\omega^{2}r_0 h^{2}\Delta t/(\mu\Delta x)$, should stay well below one:
+at 3 to 6 the rounding of a uniform 2-D film grows into a wave, at 0.1 it
+does not.
 
 The frozen arm is an approximation of order $\ell/r_0$: for a pitch of
 \SI{20}{\micro\metre} at \SI{30}{\milli\metre} from the axis that is

@@ -444,6 +444,15 @@ CHAIN = {
     #  CZ: predictor-corrector (c of the step before), Marangoni coupling
     #  passes, evaporation, adaptive dt
     "cz1d": chain_case("concz_1d_reg", {}, "0.03", "0.01", "0.002", [23, 41]),
+    #  ConcZ with the arm frozen (the spin-off of each column)
+    "cz1d_arm": chain_case("concz_1d_reg", {"Physics.Centrifugal": {"Enable": "true", "RotationRate": "300.0",
+                                                                    "Arm": "1e-3"}},
+                           "0.03", "0.01", "0.002", [23, 41]),
+    "cz2d_arm": chain_case("concz_2d", {"Grid": {"Nx": 12, "Ny": 12, "Nz": 6},
+                                        "Numerics": {"SteadyStateCriterion": "0"},
+                                        "Physics.Centrifugal": {"Enable": "true", "RotationRate": "300.0",
+                                                                "Arm": "1e-3", "ArmDirection": "2.0"}},
+                           "6e-4", "2e-4", "1e-4", [11, 13]),
     "cz2d": chain_case("concz_2d", {"Grid": {"Nx": 12, "Ny": 12, "Nz": 6},
                                     "Numerics": {"SteadyStateCriterion": "0"}},
                        "6e-4", "2e-4", "1e-4", [11, 13]),

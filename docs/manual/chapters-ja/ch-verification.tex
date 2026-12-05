@@ -479,6 +479,9 @@ $\omega = -\tfrac13 H_0^3k^2\bigl(k^2 + \Bo - \Dpn\,\Pihat'(H_0)\bigr)$と書け
 \code{spin\_arm\_evap\_1d}、\code{\_2d} & 同上にRaoult則の乾燥と$\mu(c)$を加え、一様な膜の常微分方程式と比較（吸い込みは$c$を変えない） & $\Delta t$について次数 2.00 \\
 \code{spin\_sched\_1d}、\code{\_2d} & \key{Physics.Centrifugal.Schedule}の回転数を、静止から\SI{0.1}{\second}で上げ、保ち、下げる。アームを固定した平坦な周期膜で$1/h^2 = 1/h_0^2 + (4\rho/3\mu)\int\omega^2\,\mathrm{d}t$と比較。$\Delta t$ = 10と\SI{5}{\milli\second}（2次元ではオイラー力は一様な膜を動かさない） & $\Delta t$について次数 2.00（\SI{5}{\milli\second}で$6.0\times10^{-4}$） \\
 \code{spin\_sched\_evap\_1d} & 同上にRaoult則の乾燥と$\mu(c)$を加え、一様な膜の常微分方程式と比較 & 次数 2.00（$4.8\times10^{-5}$） \\
+\code{spin\_arm\_cz\_1d}、\code{\_2d}、\code{spin\_arm\_cz\_evap\_1d} & アームを固定した\val{"CZ"}。\code{spin\_arm\_*}の薄化（乾燥と$\mu(c)$ありはODEと比較）を\SI{1}{\milli\metre}の区画で行う（\val{"CZ"}は体積力を陽的かつ中心差分で扱う。\code{spin\_arm\_*}の区画\SI{30}{\milli\metre}では体積力のクーラン数が3から6となり、2次元の膜の丸め誤差が波に成長する） & $\Delta t$について次数 2.01、2.01、1.97 \\
+\code{spin\_sched\_arm\_cz\_2d} & 同上を\code{spin\_sched\_*}のスケジュールで行う（オイラー力は一様） & $\Delta t$について次数 2.00 \\
+\code{arm\_cz\_vs\_wm\_1d}、\code{\_2d} & \file{periodic\_1d\_reg}の起伏のある基板（2次元では振幅 30\,\%の波をもつ膜）の上でアームを固定し、物性は一様とする。\val{"CZ"}と\val{"Central2"}の\val{"WM"}を比べる。二つの離散化は吸い込みの扱いが$O(\Delta x^2)$で異なる & 差は次数 2.27（60、120セル）と2.01（16、32）で減少 \\
 \code{spin\_sched\_cz} & スケジュールに従って回転する閉じた箱の\val{"CZ"}。刻みを四分の一にした実行と比較。$\Delta t$ = 4と\SI{2}{\milli\second} & $\Delta t$について次数 2.03 \\
 \code{spin\_cor\_1d} & \key{Physics.Centrifugal.Coriolis}。固定アーム上の\SI{160}{\micro\metre}の平坦な周期水膜を\SI{100}{\radian\per\second}で回す（$h_0/\delta = 1.6$）。吸い込み$2\rho\omega^2h^3\operatorname{Re}\varphi/(3\mu)$を一様な膜の常微分方程式と\SI{4}{\milli\second}にわたって比較。$\Delta t$ = 0.1と\SI{0.05}{\milli\second}。因子を除いた参照解は変化量の0.61だけずれる & $\Delta t$について次数 2.00（$6.5\times10^{-7}$） \\
 \code{spin\_cor\_sched\_1d} & 同上で、回転数を静止から\SI{1}{\milli\second}で上げ、保ち、静止を通って\SI{-60}{\radian\per\second}まで反転させる。$\operatorname{Im}\varphi$で外向きに曲げられたオイラー力により、回転数が上がる間に膜は2.7倍に厚くなる。因子を除いた参照解は7.5ずれる & $\Delta t$について次数 2.04 \\
@@ -487,7 +490,7 @@ $\omega = -\tfrac13 H_0^3k^2\bigl(k^2 + \Bo - \Dpn\,\Pihat'(H_0)\bigr)$と書け
 \code{spin\_rheo\_ellis\_1d}、\code{\_2d} & \key{Fluid.Rheology}のEllis（$\tau_{1/2} = \SI{300}{\pascal}$、$\alpha = 2.5$）。固定アーム上の平坦な周期膜で、壁面応力は最初$\tau_{1/2}$の2倍。$h' = -\frac{2\rho\omega^2h^3}{3\mu_0}\big[1 + \frac{3(\alpha+1)}{2(\alpha+2)}(\tau_w/\tau_{1/2})^{\alpha-1}\big]$と比較。$\Delta t$ = 10と\SI{5}{\milli\second}。2次元ではアームを0.7~radの向きにする。ニュートン流体の薄化は変化量の2.05ずれる & $\Delta t$について次数 2.00（$1.8\times10^{-4}$） \\
 \code{spin\_rheo\_carreau\_1d} & Carreau（$\lambda = \SI{1}{\milli\second}$、$n = 0.5$、$\lambda\dot\gamma \approx 6$）。スクリプトが積分する$q = \int_0^h z\,\dot\gamma(Gz)\,\mathrm{d}z$による$q/r_0 + \rho\omega^2\,\mathrm{d}q/\mathrm{d}G$と比較 & $\Delta t$について次数 2.00 \\
 \code{spin\_rheo\_sched\_*} & 同上を\code{spin\_sched\_*}のスケジュール（静止から加速）で行う。アームを横切るオイラー力が応力と流束の接線に加わる。1次元でEllis、2次元でCarreau & $\Delta t$について次数 2.00と2.01 \\
-\code{spin\_arm\_balance} & \file{periodic\_1d\_reg}の起伏のある周期基板（適応刻み）と、2次元の台地の上で、アームを固定し、$\mu(c)$とマランゴニ流束を含めて乾燥させる。吸い込みを計上した$|\code{VolErr}|$、$|\code{ResinVolErr}|$ & $\le 10^{-12}$（$4\times10^{-15}$） \\
+\code{spin\_arm\_balance} & \file{periodic\_1d\_reg}の起伏のある周期基板（適応刻み）と、2次元の台地の上で、アームを固定し、$\mu(c)$とマランゴニ流束を含めて乾燥させる。吸い込みを計上した$|\code{VolErr}|$、$|\code{ResinVolErr}|$。\val{"CZ"}でも同じ（\code{spin\_arm\_balance\_cz}、区画は\SI{1}{\milli\metre}） & $\le 10^{-12}$（$4\times10^{-15}$、$4.7\times10^{-15}$） \\
 \code{evap\_wm} & 乾燥する平坦な膜と常微分方程式の比較。$\Delta t$ = 10と\SI{5}{\milli\second} & $\Delta t$について次数 2.00 \\
 \code{evap\_cz} & 同上を\val{"CZ"}で & 次数 2.16 \\
 \code{slab\_cz} & \val{"CZ"}の分布と平板の級数解の比較。$N_z = 20$ & $3\times10^{-4}$（$N_z$について 2次） \\
@@ -714,6 +717,8 @@ SymPyがインストールされている場合、\code{ctest}はこのファイ
 \val{"CZ"}、2次元、all & $4.6\times10^{-2} \to 1.1\times10^{-2}$（16、32）：2.05 & $6.1\times10^{-3} \to 1.5\times10^{-3}$（2、\SI{1}{\milli\second}）：2.01 \\ \midrule
 \val{"CZ"}、1次元、$c(x)$ & $7.4\times10^{-3} \to 1.9\times10^{-3}$（32、64）：2.00 & $4.0\times10^{-4} \to 8.5\times10^{-5}$（1、\SI{0.5}{\milli\second}）：2.22 \\
 \val{"CZ"}、2次元、$c(x,y)$ & $2.9\times10^{-2} \to 7.4\times10^{-3}$（16、32）：1.97 & $1.6\times10^{-3} \to 3.2\times10^{-4}$（2、\SI{1}{\milli\second}）：2.32 \\
+\val{"CZ"}、1次元、$c(x)$、arm & $8.4\times10^{-3} \to 2.1\times10^{-3}$（32、64）：1.99（$h$ 1.99、$c$ 1.92、$\mathbf{u}$ 2.02） & $4.3\times10^{-4} \to 9.2\times10^{-5}$（1、\SI{0.5}{\milli\second}）：2.22 \\
+\val{"CZ"}、2次元、$c(x,y)$、arm & $1.3\times10^{-2} \to 3.3\times10^{-3}$（24、48）：1.99（$h$ 1.99、$c$ 1.88、$\mathbf{u}$ 2.01） & $1.8\times10^{-3} \to 3.5\times10^{-4}$（2、\SI{1}{\milli\second}）：2.34 \\
 \val{"CZ"}、1次元、$c(x,\zeta)$ & $2.0\times10^{-2} \to 4.9\times10^{-3}$（32、64）：2.01 & $7.5\times10^{-4} \to 1.5\times10^{-4}$（1、\SI{0.5}{\milli\second}、128セル）：2.30 \\
 \val{"CZ"}、2次元、$c(x,y,\zeta)$ & $7.7\times10^{-2} \to 2.0\times10^{-2}$（16、32）：1.96 & $6.4\times10^{-4} \to 1.6\times10^{-4}$（1、\SI{0.5}{\milli\second}、16セル）：2.02 \\ \midrule
 \val{"WM"}、1次元、slip & $2.2\times10^{-3} \to 3.0\times10^{-4}$（32、64）：2.90 & $4.5\times10^{-4} \to 1.0\times10^{-4}$（1、\SI{0.5}{\milli\second}）：2.12 \\
@@ -768,7 +773,7 @@ EllisとCarreauと記した行は\code{wm\_ellis\_1d}、\code{wm\_carreau\_1d}�
 \val{"CZ"}モデルは両者を中心差分で扱うので、明確に 2次を示す。どちらのモデルも、すべての
 項をオンにした状態で時間について 2次である。\val{"CZ"}がそうなるのは
 \cref{sec:time:newton}の予測子--修正子法によるもので、これがなければ膜厚方程式の陽的な
-項は 1次になる。「all」と記した\val{"CZ"}の行では、濃度は一様である。$c(x)$と$c(x,y)$と
+項は 1次になる。「all」と記した\val{"CZ"}の行では、濃度は一様である。「arm」と記した行は\code{cz\_arm\_1d}と\code{cz\_arm\_2d}で、$c(x)$と$c(x,y)$の行のアームを\SI{0.4}{\milli\metre}（2次元では0.6~radの向き）に固定したものである。そのソース項は柱のスピンオフを各高さの発散に加える（\file{tools/mms\_generate.py}の\code{build\_cz(frozen=True)}）。柱が移動度の$2\,\mathit{Sp}$倍ではなく$\mathit{Sp}$倍しか失わないようにすると、1次元の次数は$-0.05$に落ちる。$c(x)$と$c(x,y)$と
 記した行では、\val{"CZ"}に面内で変化する濃度
 $c = 0.5 + 0.2\cos(k_x x - 40t + 0.7)\cos(k_y y)$を与える。濃度は膜内のどの高さでも
 同じで、この範囲で粘度は$e^{1.2}$倍、拡散係数は$e^{-0.8}$倍まで変化する。他の
@@ -941,7 +946,7 @@ ASCIIリスタートの入力形式でもあるからである。\textbf{書き�
 \code{wm2d\_open}）では、膜に\val{"FreshInlet"}から液を供給して\val{"Outlet"}の辺から排出し、
 辺を通過した量の合計が状態ファイルから引き継がれるようにする。さらに二つ（\code{wm1d\_arm}、
 \code{wm2d\_arm}）はアームを固定して回転させ、前者は起伏のある周期基板の上とする。
-計上したスピンオフの量も引き継がれるようにするためである。さらに三つ（\code{wm1d\_sched}、\code{wm2d\_sched}、\code{cz1d\_sched}）は回転のスケジュールに従い、その傾きの途中でリスタートする。\code{wm1d\_cor}と\code{wm2d\_cor}はコリオリ因子を入れて、\code{wm1d\_ellis}と\code{wm2d\_carreau}は一般化ニュートン粘度で、\code{wm1d\_curv}と\code{wm2d\_curv}は完全な曲率で同じことを行う。すべての場ファイル、
+計上したスピンオフの量も引き継がれるようにするためである。さらに三つ（\code{wm1d\_sched}、\code{wm2d\_sched}、\code{cz1d\_sched}）は回転のスケジュールに従い、その傾きの途中でリスタートする。\code{wm1d\_cor}と\code{wm2d\_cor}はコリオリ因子を入れて、\code{wm1d\_ellis}と\code{wm2d\_carreau}は一般化ニュートン粘度で、\code{wm1d\_curv}と\code{wm2d\_curv}は完全な曲率で同じことを行う。\code{cz1d\_arm}と\code{cz2d\_arm}はアームを固定した\val{"CZ"}である。すべての場ファイル、
 \file{History.dat}、\file{CalcInfo.dat}、プローブの全行、各部分を通して
 合計したステップ数が、ビット単位で一致しなければならない。状態ファイルがない場合は
 （\cref{sec:ref-numerics:restart}）、固定刻みの二つのケースで出力時刻が保たれ、

@@ -396,7 +396,10 @@ $`R_0 = r_0/L_0`$, $`\mathbf{e}_r = (\cos\phi, \sin\phi)`$ with $`\phi`$ =
 translation invariant and `Periodic` edges are allowed. The sink takes the
 liquid at the cell's concentration and is counted in `OutflowedVol` and
 `OutflowedResin`, in 1-D and 2-D. `Arm = 0` (the default) is the arm from
-`RotationAxis`; the `CZ` model refuses a positive `Arm`.
+`RotationAxis`. `CZ` takes it too: each column loses 2 Sp times its mobility,
+from its layers with the column's own velocity profile; as `CZ` takes the
+body forces explicitly and centered, keep their Courant number
+$`\rho\omega^2 r_0 h^2\Delta t/(\mu\Delta x)`$ well below one.
 
 **A rate that changes in time.** `[Physics.Centrifugal.Schedule]` gives the
 rate as a piecewise-linear function, `Rates` [rad/s] at `Times` [s] (the

@@ -25,8 +25,13 @@ bit-identical output (the shipped cases compared file by file).
   allowed with it. The sink takes the liquid at the cell's concentration
   and is counted in `OutflowedVol` and `OutflowedResin`, so `VolErr` and
   `ResinVolErr` balance. `Arm = 0`, the default, is the arm from
-  `RotationAxis` as before; a negative `Arm`, an `ArmDirection` in 1-D or
-  without `Arm`, and a positive `Arm` with the CZ model are refused.
+  `RotationAxis` as before; a negative `Arm` and an `ArmDirection` in 1-D or
+  without `Arm` are refused. The CZ model takes it too: each column loses
+  the spin-off with its own velocity profile (verified against the same
+  thinning, under a schedule, by the balance, against the well-mixed model
+  at second order in dx, by manufactured solutions `cz_arm_1d`, `cz_arm_2d`
+  and restart chains); as CZ takes the body forces explicitly and centered,
+  their Courant number rho w^2 r0 h^2 dt/(mu dx) should stay well below one.
   Verified against the closed-form thinning of a uniform film (second
   order in dt, 1-D and 2-D), against the ODE of a drying uniform film with
   mu(c), by the volume and solute balance on a patterned periodic substrate

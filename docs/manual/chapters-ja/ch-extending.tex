@@ -120,8 +120,9 @@ DisjoiningPressure.\bk Enable)}の中でだけ計算する。$\Bo$、$\Pgx$、$\
 駆動場に勾配を含まない体積力の項であれば、七つのメンバーを書く必要はない。
 \code{BodyForceKernel<T>}から派生させ、\code{Drive}、\code{DriveFace}、\code{Weight}、\code{Mag}、
 \code{SideOutflow}、\code{VelocityField}、\code{VelocitySign}だけを与えれば十分である。
-\file{CentrifugalKernel.h}はライセンスヘッダーを含めて155行であり、遠心力に固有の部分は、
-駆動場が回転軸からの距離であることだけである。移動度と何かの勾配の積の形の項であれば、
+\file{CentrifugalKernel.h}はライセンスヘッダーを含めて225行で、その大半は固定アームと回転のスケジュールである。
+遠心力に固有の部分は、駆動場が回転軸からの距離であることである。
+\file{CoriolisBodyKernel.h}はさらにそこから派生し、駆動場（$\mathbf{e}_z\times\mathbf{G}$）と移動度だけを変える。移動度と何かの勾配の積の形の項であれば、
 \file{VerticalGravityKernel.h}の骨組みを写し、\cref{sec:extending:contract}の七つのメンバーと
 セル界面流束（七つのメンバーの後に述べる\code{FaceFlux}。体積力では\code{BodyForceKernel}が提供する）を
 実装する。

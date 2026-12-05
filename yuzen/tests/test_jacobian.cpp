@@ -51,7 +51,7 @@ namespace {
 
 const double PI = 3.14159265358979323846;
 
-enum Term { tLaplace, tVertical, tParallel, tCentrifugal, tSoluto, tDisjoining };
+enum Term { tLaplace, tVertical, tParallel, tCentrifugal, tSoluto, tDisjoining, tCoriolis };
 
 const char *Name(Term t)
 {
@@ -62,6 +62,7 @@ const char *Name(Term t)
 	case tParallel:    return "in-plane gravity";
 	case tCentrifugal: return "centrifugal";
 	case tSoluto:      return "Marangoni";
+	case tCoriolis:    return "centrifugal and Euler across G (Coriolis)";
 	default:           return "disjoining pressure";
 	}
 }
@@ -79,6 +80,17 @@ struct SlipScope
 //  (Physics.Centrifugal.Arm, along 0.6 rad in 2-D); 0: the arm from the
 //  axis. Set through ArmScope, for the duration of one case.
 double gArm = 0.0;
+//  The Coriolis mobility (Physics.Centrifugal.Coriolis) with a rate
+//  schedule, set through CoriolisScope for one case: water-like viscosity
+//  and rates of 5e3 -> 1e4 rad/s over 1 ms (times sign), so that E = h0/delta
+//  is 0.7 at t = 0 and x = h/delta runs from 0.2 to 2, across the switch
+//  of CoriolisProfile.h from the series to the closed form at 0.5.
+double gCoriolis = 0.0;		// 0: off; otherwise the sign of the rate
+struct CoriolisScope
+{
+	explicit CoriolisScope(double sign) { gCoriolis = sign; }
+	~CoriolisScope() { gCoriolis = 0.0; }
+};
 struct ArmScope
 {
 	explicit ArmScope(double r0) { gArm = r0; }
@@ -145,6 +157,19 @@ Input MakeInput(Term t)
 	inp.Physics.DisjoiningPressure.ExponentM    = 2.0;
 	inp.Physics.Slip.Enable = gSlipLength > 0;
 	inp.Physics.Slip.Length = gSlipLength;
+	inp.Physics.Centrifugal.Coriolis = (gCoriolis != 0);
+	inp.Physics.Centrifugal.Schedule.Present = false;
+	if(gCoriolis != 0)
+	{
+		//  The frame rotates for every term (the Coriolis factors need it);
+		//  each kernel is tested on its own, so only its own term counts
+		inp.Physics.Centrifugal.Enable = true;
+		inp.Fluid.Viscosity.BaseValue = 1.0e-3;
+		inp.Physics.Centrifugal.RotationRate = 1.0e4;
+		inp.Physics.Centrifugal.Schedule.Present = true;
+		inp.Physics.Centrifugal.Schedule.Times = {0.0, 1.0e-3};
+		inp.Physics.Centrifugal.Schedule.Rates = {gCoriolis * 5.0e3, gCoriolis * 1.0e4};
+	}
 	return inp;
 }
 
@@ -448,6 +473,7 @@ double Error1D(Term t, bool pinned = false, double eps = 1e-6, IB::t_Scheme sche
 	case tVertical:    { WM1D_Traits::VerticalGravity   k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); return JacobianError<WM1D_Grid>(k, field, sh, eps); }
 	case tParallel:    { WM1D_Traits::ParallelGravity   k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); return JacobianError<WM1D_Grid>(k, field, sh, eps); }
 	case tCentrifugal: { WM1D_Traits::Centrifugal       k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); return JacobianError<WM1D_Grid>(k, field, sh, eps); }
+	case tCoriolis:    { WM1D_Traits::CoriolisBody      k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); return JacobianError<WM1D_Grid>(k, field, sh, eps); }
 	case tSoluto:      { WM1D_Traits::SolutoCapillarity k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); return JacobianError<WM1D_Grid>(k, field, sh, eps); }
 	default:           { WM1D_Traits::DisjoiningPressure k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); return JacobianError<WM1D_Grid>(k, field, sh, eps); }
 	}
@@ -472,6 +498,7 @@ double Error2D(Term t, bool pinned = false, double eps = 1e-6, IB::t_Scheme sche
 	case tVertical:    { WM2D_Traits::VerticalGravity   k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); return JacobianError<WM2D_Grid>(k, field, sh, eps); }
 	case tParallel:    { WM2D_Traits::ParallelGravity   k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); return JacobianError<WM2D_Grid>(k, field, sh, eps); }
 	case tCentrifugal: { WM2D_Traits::Centrifugal       k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); return JacobianError<WM2D_Grid>(k, field, sh, eps); }
+	case tCoriolis:    { WM2D_Traits::CoriolisBody      k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); return JacobianError<WM2D_Grid>(k, field, sh, eps); }
 	case tSoluto:      { WM2D_Traits::SolutoCapillarity k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); return JacobianError<WM2D_Grid>(k, field, sh, eps); }
 	default:           { WM2D_Traits::DisjoiningPressure k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); return JacobianError<WM2D_Grid>(k, field, sh, eps); }
 	}
@@ -495,6 +522,7 @@ double Leak(bool twoD, Term t, BoundaryCondition::tBoundaryCondition e, IB::t_Sc
 		{
 		case tParallel:    { WM2D_Traits::ParallelGravity   k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); return WallLeak<WM2D_Grid>(k, field, sh); }
 		case tCentrifugal: { WM2D_Traits::Centrifugal       k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); return WallLeak<WM2D_Grid>(k, field, sh); }
+		case tCoriolis:    { WM2D_Traits::CoriolisBody      k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); return WallLeak<WM2D_Grid>(k, field, sh); }
 		default:           { WM2D_Traits::SolutoCapillarity k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); return WallLeak<WM2D_Grid>(k, field, sh); }
 		}
 	}
@@ -507,6 +535,7 @@ double Leak(bool twoD, Term t, BoundaryCondition::tBoundaryCondition e, IB::t_Sc
 	//  The 1-D centrifugal term also flings the film out in y (SideOutflow),
 	//  which WallLeak takes off as the sink it is
 	case tCentrifugal: { WM1D_Traits::Centrifugal       k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); return WallLeak<WM1D_Grid>(k, field, sh); }
+	case tCoriolis:    { WM1D_Traits::CoriolisBody      k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); return WallLeak<WM1D_Grid>(k, field, sh); }
 	default:           { WM1D_Traits::SolutoCapillarity k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); return WallLeak<WM1D_Grid>(k, field, sh); }
 	}
 }
@@ -601,6 +630,7 @@ void FaceFlux(bool twoD, Term t, IB::t_Scheme scheme, double &agree, double &sha
 		case tVertical:    { WM2D_Traits::VerticalGravity   k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); FaceFluxError<WM2D_Grid>(k, field, sh, agree, share); return; }
 		case tParallel:    { WM2D_Traits::ParallelGravity   k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); FaceFluxError<WM2D_Grid>(k, field, sh, agree, share); return; }
 		case tCentrifugal: { WM2D_Traits::Centrifugal       k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); FaceFluxError<WM2D_Grid>(k, field, sh, agree, share); return; }
+		case tCoriolis:    { WM2D_Traits::CoriolisBody      k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); FaceFluxError<WM2D_Grid>(k, field, sh, agree, share); return; }
 		case tSoluto:      { WM2D_Traits::SolutoCapillarity k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); FaceFluxError<WM2D_Grid>(k, field, sh, agree, share); return; }
 		default:           { WM2D_Traits::DisjoiningPressure k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); FaceFluxError<WM2D_Grid>(k, field, sh, agree, share); return; }
 		}
@@ -614,6 +644,7 @@ void FaceFlux(bool twoD, Term t, IB::t_Scheme scheme, double &agree, double &sha
 	case tVertical:    { WM1D_Traits::VerticalGravity   k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); FaceFluxError<WM1D_Grid>(k, field, sh, agree, share); return; }
 	case tParallel:    { WM1D_Traits::ParallelGravity   k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); FaceFluxError<WM1D_Grid>(k, field, sh, agree, share); return; }
 	case tCentrifugal: { WM1D_Traits::Centrifugal       k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); FaceFluxError<WM1D_Grid>(k, field, sh, agree, share); return; }
+	case tCoriolis:    { WM1D_Traits::CoriolisBody      k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); FaceFluxError<WM1D_Grid>(k, field, sh, agree, share); return; }
 	case tSoluto:      { WM1D_Traits::SolutoCapillarity k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); k.SetConvectionScheme(scheme); FaceFluxError<WM1D_Grid>(k, field, sh, agree, share); return; }
 	default:           { WM1D_Traits::DisjoiningPressure k; k.Build(inp.Physics, field.GetGridPtr(), &nd, &bc); FaceFluxError<WM1D_Grid>(k, field, sh, agree, share); return; }
 	}
@@ -914,5 +945,62 @@ TEST_CASE("Frozen arm: Jacobian, walls, one flux per face (sink in SideRate), wi
 				CHECK(share < 1e-13);
 			}
 		}
+	}
+}
+
+
+//--------------------------------------------------------------------------
+//  The Coriolis mobility (Physics.Centrifugal.Coriolis; Mobility.h,
+//  CoriolisProfile.h): every term with the Ekman factors in its mobility,
+//  and the flux across the forces of the frame (CoriolisBodyKernel: in
+//  1-D the Euler force turned outwards, with its side outflow), for both
+//  senses of rotation, with the arm from the axis and frozen. 2-D is
+//  refused at the input check for now; the terms are tested there as they
+//  stand.
+//--------------------------------------------------------------------------
+TEST_CASE("Coriolis: Jacobian of every term, walls, one flux per face, both senses, arm free and frozen")
+{
+	const Term all[] = {tLaplace, tVertical, tParallel, tCentrifugal, tSoluto, tDisjoining, tCoriolis};
+	const Term up[] = {tParallel, tCentrifugal, tSoluto, tCoriolis};
+	const IB::t_Scheme schemes[] = {IB::KK, IB::Upwind_3rd, IB::Central_4th, IB::QUICK,
+	                                IB::Upwind_1st, IB::Koren, IB::VanLeer};
+	const BoundaryCondition::tBoundaryCondition walls[] = {BoundaryCondition::Symmetry, BoundaryCondition::Pinning};
+	for(double sign : {1.0, -1.0})
+	for(int fz = 0; fz < 2; ++fz)
+	{
+		CoriolisScope cor(sign);
+		ArmScope arm(fz ? 0.4e-3 : 0.0);
+		CAPTURE(sign); CAPTURE(fz);
+		for(Term t : all)
+		{
+			CAPTURE(Name(t));
+			CHECK(Error1D(t) < kTol);
+			CHECK(Error2D(t) < kTol);
+		}
+		CHECK(Error1D(tLaplace, true) < kTol);
+		for(IB::t_Scheme sc : schemes)
+			for(Term t : up)
+			{
+				CAPTURE(IB::Key(sc)); CAPTURE(Name(t));
+				const double eps = LimitedScheme(sc) ? 1e-7 : 1e-6;
+				CHECK(Error1D(t, false, eps, sc) < kTol);
+				CHECK(Error2D(t, false, eps, sc) < kTol);
+				CHECK(Error1D(t, true, eps, sc) < kTol);
+				CHECK(Error2D(t, true, eps, sc) < kTol);
+				for(BoundaryCondition::tBoundaryCondition e : walls)
+				{
+					CAPTURE((int)e);
+					CHECK(Leak(false, t, e, sc) < 1e-13);
+					CHECK(Leak(true,  t, e, sc) < 1e-13);
+				}
+				for(int twoD = 0; twoD < 2; ++twoD)
+				{
+					CAPTURE(twoD);
+					double agree = 1, share = 1;
+					FaceFlux(twoD == 1, t, sc, agree, share);
+					CHECK(agree < 1e-13);
+					CHECK(share < 1e-13);
+				}
+			}
 	}
 }

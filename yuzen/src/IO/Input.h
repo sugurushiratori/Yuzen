@@ -206,7 +206,7 @@ public:
 		{
 		public:
 			I_Centrifugal() : Enable(false), RotationRate(0), ArmSet(false), Arm(0),
-			                  ArmDirection(0) {}
+			                  ArmDirection(0), Coriolis(false) {}
 			bool Enable;
 			double RotationRate;
 			vector<double> RotationAxis;
@@ -217,6 +217,9 @@ public:
 			double Arm;
 			//  The direction of e_r in the x-y plane [rad], 2-D only
 			double ArmDirection;
+			//  The Coriolis force of the rotating frame in the mobilities
+			//  (Ekman profile, CoriolisProfile.h)
+			bool Coriolis;
 			//  [Physics.Centrifugal.Schedule]: the rotation rate as a
 			//  piecewise-linear function of time, Rates [rad/s] at Times [s]
 			//  (Present: the block is given; RotationRate is 0 then)

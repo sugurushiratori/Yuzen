@@ -49,6 +49,23 @@ bit-identical output (the shipped cases compared file by file).
   2-D orders to 1.15–1.66), by restart chains restarted mid-ramp, and by a
   unit test that steps land on the times.
 
+- **The Coriolis force of the rotating frame** (`Physics.Centrifugal.Coriolis`,
+  1-D well-mixed model). Where the film is about an Ekman depth
+  delta = sqrt(mu/(rho |w|)) thick or more the lubrication flux no longer
+  holds: the profile across the film is the Ekman spiral. The mobilities
+  then carry the Ekman factors of h/delta, and the flux along a forcing
+  saturates at the Ekman transport (h^3 Re phi -> 3 delta^3/4) instead of
+  growing as h^3; a part turns across the forcing, which in 1-D moves the
+  liquid only through the Euler force of a schedule. The rate is that of
+  the moment. Refused in 2-D (for now), with CZ, with slip and with a
+  viscosity that follows the concentration. Verified against the ODE of a
+  uniform film on a frozen arm (second order in dt, with and without a
+  schedule reversed through rest), against the steady radial film fed near
+  the axis (exact under the nozzle), by manufactured solutions (`wm_cor_*`;
+  without the turned part of the flux the orders fall to 0), by the
+  Jacobian of every term against finite differences for both senses of
+  rotation, and by a restart chain, bit for bit.
+
 ### Changed
 
 - **After a breakdown of AMGCL's BiCGStab the system is solved with the

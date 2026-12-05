@@ -49,6 +49,13 @@ checked: second in dx and second in dt.
                          ConcZ (cz_all_2d) with a rate that reverses twice
                          (-3000 to 3000 rad/s and back in 20 ms), where the
                          Euler force is of the size of the centrifugal one
+    wm_cor_1d, wm_cor_neg_1d, wm_cor_arm_1d   the Coriolis factors
+                         (Physics.Centrifugal.Coriolis) under a schedule,
+                         with the film an Ekman depth thick (cor_terms):
+                         Re phi and Re psi in every mobility, the Euler force
+                         turned outwards by Im phi; _neg rotating the other
+                         way, _arm with the arm frozen. Without the turned
+                         part in the source the orders fall to 0.
     wm_slip_1d, wm_all_slip_1d   wm_1d and wm_all_1d with Navier slip
                          (Physics.Slip, lam = 2.5 um, half the mean film):
                          mobility h^3/3 + lam h^2, h^2/2 + lam h for the
@@ -181,6 +188,43 @@ def sched_terms(twoD, law, arm=False):
     t["Physics.Centrifugal.Schedule"] = {"Times": arr(0.0, 0.008, T_END),
                                          "Rates": arr(1000.0, 4000.0, 2500.0)}
     return t
+
+
+def cor_terms(arm=False, sign=1.0):
+    """The Coriolis factors (Physics.Centrifugal.Coriolis) under a rotation
+    schedule, 1-D. The factors matter where the film is about an Ekman
+    depth thick, x = h/delta ~ 1, and there the spin-off time is about a
+    revolution, 3/(2 w x^2); for the manufactured solution to resolve it,
+    w is 200 to 400 rad/s (a time of 10 ms) and the 5-um film is made an
+    Ekman depth thick with a viscosity of 1.5e-5 Pa s: x from 0.4 to 1.1,
+    across the switch of CoriolisProfile.h at 0.5. The other terms are
+    scaled to that viscosity so that each moves h_t or c_t by about the
+    film's own rate: the in-plane gravity, a weak vertical gravity, the
+    Marangoni flux and the convection and diffusion of c; the capillary
+    pressure is off (at this viscosity it would relax the waves in 3e-5 s).
+    The rate goes 200 -> 400 -> 250 rad/s (times sign) over the run, so
+    that in 1-D the Euler force turned outwards by Im phi (dw/dt ~ 2.5e4
+    rad/s^2, a quarter of w^2) acts with the centrifugal one. arm: the arm
+    frozen at 0.2 mm (the spin-off sink of both)."""
+    cf = {"Enable": "true", "RotationRate": "0.0", "RotationAxis": arr(-0.3e-3, 0.0), "Coriolis": "true"}
+    if arm:
+        cf = {"Enable": "true", "RotationRate": "0.0", "Arm": "0.2e-3", "Coriolis": "true"}
+    return {
+        "Physics.LaplacePressure": {"Enable": "false"},
+        "Fluid.Viscosity": {"BaseValue": "1.5e-5", "Exponent": "0.0", "BaseConc": "0.5"},
+        "Fluid.SurfaceTension": {"Coef": "1.0e-5", "BaseConc": "0.5"},
+        "Fluid.Diffusivity": {"BaseValue": "1.0e-8", "Exponent": "-2.0", "BaseConc": "0.5"},
+        "Physics.ConcField": {"EnableConvection": "true", "EnableDiffusion": "true"},
+        "Physics.VerticalGravity": {"Enable": "true", "Acceleration": "20.0"},
+        "Physics.HorizontalGravity": {"Enable": "true", "Acceleration": arr(5.0, 0.0)},
+        "Physics.Centrifugal": cf,
+        "Physics.Centrifugal.Schedule": {"Times": arr(0.0, 0.008, T_END),
+                                         "Rates": arr(200.0 * sign, 400.0 * sign, 250.0 * sign)},
+        "Physics.SolutoCapillarity": {"Enable": "true"},
+        "Numerics.ManufacturedSolution": {"ConcMean": "0.5", "ConcAmplitude": "0.1",
+                                          "ConcOmega": "40.0", "ConcPhase": "0.7",
+                                          "ConcWavelength": arr(LX, LY)},
+    }
 
 
 #  ConcZ has neither the disjoining pressure nor a concentration that varies
@@ -474,6 +518,10 @@ PLAN = [("wm_1d", "WM", False, (32, 64), 2.5e-5, 128, (1e-3, 5e-4), None),
         ("wm_sched_1d", "WM", False, (64, 128), 2.5e-5, 128, (1e-3, 5e-4), sched_terms(False, "PowerN")),
         ("wm_sched_2d", "WM", True, (24, 48), 2.5e-4, 32, (2e-3, 1e-3), sched_terms(True, "Raoult")),
         ("wm_sched_arm_2d", "WM", True, (24, 48), 2.5e-4, 32, (2e-3, 1e-3), sched_terms(True, "Raoult", arm=True)),
+        #  wm_cor_*: the Coriolis factors with a schedule (cor_terms)
+        ("wm_cor_1d", "WM", False, (64, 128), 2.5e-5, 128, (1e-3, 5e-4), cor_terms()),
+        ("wm_cor_neg_1d", "WM", False, (64, 128), 2.5e-5, 128, (1e-3, 5e-4), cor_terms(sign=-1.0)),
+        ("wm_cor_arm_1d", "WM", False, (64, 128), 2.5e-5, 128, (1e-3, 5e-4), cor_terms(arm=True)),
         ("cz_sched_2d", "CZ", True, (16, 32), 1e-4, 32, (2e-3, 1e-3),
          dict(cz_terms(True), **{"Physics.Centrifugal": dict(cz_terms(True)["Physics.Centrifugal"], RotationRate="0.0"),
                                  "Physics.Centrifugal.Schedule": {"Times": arr(0.0, 0.01, T_END),

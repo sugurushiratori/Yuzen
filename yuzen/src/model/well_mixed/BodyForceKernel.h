@@ -99,7 +99,7 @@ public:
 				Site st = this->_G->template Of<Site>(ii);
 				if( crs.IsBC(T::Index(this->_G, st)) ) continue;
 				const double hoo = field.HH(st), coo = field.CC(st);
-				const double r = this->_NonDim->Mob().Slip() ? SideMag()*(this->_NonDim->Mob().D(hoo)/this->_NonDim->Viscosity(coo))
+				const double r = SideGeneral() ? SideMag()*(SideD(hoo)/this->_NonDim->Viscosity(coo))
 				                                : SideMag()*(hoo*hoo/this->_NonDim->Viscosity(coo))*hoo;
 				q  += r;
 				qr += r*coo;
@@ -139,7 +139,7 @@ public:
 				    * ( this->_scheme.c1((C_Interpolation_base4::t_iShift)q)
 				      + Math::Sign(pp) * this->_scheme.c2((C_Interpolation_base4::t_iShift)q) );
 			const double cc = 0.5 * (field.CC(st) + field.CC(T::Adj(this->_G, st, te)));
-			D = (this->_NonDim->Mob().Slip() ? this->_NonDim->Mob().Upwind(hh) : hh*hh) / this->_NonDim->Viscosity(cc);
+			D = (MobGeneral() ? MobUp(hh) : hh*hh) / this->_NonDim->Viscosity(cc);
 			const double dv = DriveFace(st, te);
 			for(int q = 0; q < 4; ++q)
 			{
@@ -154,7 +154,7 @@ public:
 	{
 		if(!(this->_enabled && SideOutflow())) return 0;
 		const double hoo = field.HH(st), coo = field.CC(st);
-		if(this->_NonDim->Mob().Slip()) return SideMag()*(this->_NonDim->Mob().D(hoo)/this->_NonDim->Viscosity(coo));
+		if(SideGeneral()) return SideMag()*(SideD(hoo)/this->_NonDim->Viscosity(coo));
 		return SideMag()*(hoo*hoo/this->_NonDim->Viscosity(coo))*hoo;
 	}
 
@@ -188,6 +188,23 @@ protected:
 	 *        in 1-D and 2-D (the spin-off sink).
 	 */
 	virtual bool SideOutflow() const { return false; }
+
+	//--- the mobility of the flux through the faces (not the side outflow,
+	//    which is that along the forcing always): the film's own (h^2 times
+	//    the face height without slip or Coriolis; Mobility.h otherwise), or
+	//    in CoriolisBodyKernel that across the forcing ---
+	virtual bool   MobGeneral() const      { return this->_NonDim->Mob().General(); }
+	virtual double MobUp(double hf) const  { return this->_NonDim->Mob().Upwind(hf); }
+	virtual double MobdUp(double hf) const { return this->_NonDim->Mob().dUpwind(hf); }
+	virtual double MobdD(double hf) const  { return this->_NonDim->Mob().dD(hf); }
+	//--- the mobility of the side outflow: along the forcing, but in
+	//    CoriolisBodyKernel across it ---
+	virtual bool   SideGeneral() const       { return this->_NonDim->Mob().General(); }
+	virtual double SideD(double h) const     { return this->_NonDim->Mob().D(h); }
+	virtual double SideDperH(double h) const { return this->_NonDim->Mob().DperH(h); }
+	virtual double SidedD(double h) const    { return this->_NonDim->Mob().dD(h); }
+	/** @brief Whether the velocity is added to its slot rather than written. */
+	virtual bool AddVelocity() const { return false; }
 	/**
 	 * @brief The factor of the sideways outflow: Mag h^3/mu times it is
 	 *        taken out on the diagonal. 1 for the 1-D centrifugal force
@@ -302,7 +319,7 @@ double BodyForceKernel<T>::NonlinearTerm(Site &st, tEdge tedge, const Field &fie
 		}
 	}
 
-	double val = this->_NonDim->Mob().Slip() ? this->_NonDim->Mob().Upwind(hh) : hh*hh;
+	double val = MobGeneral() ? MobUp(hh) : hh*hh;
 	double Visco = this->_NonDim->Viscosity(cc);
 	return val / Visco;
 }
@@ -341,7 +358,7 @@ double BodyForceKernel<T>::NonlinearJacobi(Site &st, tEdge tedge, tAdjacent tc, 
 		}
 	}
 
-	double val = this->_NonDim->Mob().Slip() ? this->_NonDim->Mob().dUpwind(hh)*dhdhk : 2.0*hh*dhdhk;
+	double val = MobGeneral() ? MobdUp(hh)*dhdhk : 2.0*hh*dhdhk;
 	double Visco = this->_NonDim->Viscosity(cc);
 	return val / Visco;
 }
@@ -402,7 +419,7 @@ void BodyForceKernel<T>::SetMatrixA(CRS_Matrix &crsA, const Field &field)
 			hoo = field.HH(st);
 			coo = field.CC(st);
 			visco = this->_NonDim->Viscosity(coo);
-			crsA.Diag(irow) += this->_NonDim->Mob().Slip() ? SideMag()*(this->_NonDim->Mob().DperH(hoo)/visco) : SideMag()*(hoo*hoo/visco);
+			crsA.Diag(irow) += SideGeneral() ? SideMag()*(SideDperH(hoo)/visco) : SideMag()*(hoo*hoo/visco);
 		}
 	}
 }
@@ -487,7 +504,7 @@ void BodyForceKernel<T>::SetJacobiMatrix(CRS_Matrix &crsJ, const Field &field)
 				visco = this->_NonDim->Viscosity(coo);
 				//  A holds Mag h^2/mu here, so A h = Mag h^3/mu and the
 				//  Jacobian needs 2 Mag h^2/mu on top.
-				crsJ.Diag(irow) += this->_NonDim->Mob().Slip() ? SideMag()*((this->_NonDim->Mob().dD(hoo) - this->_NonDim->Mob().DperH(hoo))/visco)
+				crsJ.Diag(irow) += SideGeneral() ? SideMag()*((SidedD(hoo) - SideDperH(hoo))/visco)
 				                                 : SideMag()*(2.0*hoo*hoo/visco);
 			}
 		}
@@ -547,7 +564,8 @@ void BodyForceKernel<T>::CalVelocity(Field &field)
 				Q = T::AxisMask(this->_Ny, a, Q);
 				//  A wall face has no flux, and its h may be zero (Pinning)
 				if(this->WallFace(st, T::Dir(dm))) { Q = 0; h = 1; }
-				T::WriteFaceVel(this->_G, VelocityField(field), st, a,
+				if(AddVelocity()) T::AddFaceVel(this->_G, VelocityField(field), st, a, VelocitySign() * Q / h);
+				else T::WriteFaceVel(this->_G, VelocityField(field), st, a,
 				                VelocitySign() * Q / h);
 			}
 		}
@@ -585,7 +603,7 @@ void BodyForceKernel<T>::LimitedFace(Site &st, const std::vector<Site> &svec, in
 	this->_scheme.FaceWeights(f, dv, -1, wt);
 	for(int q = 0; q < 4; ++q) wt[q] /= hs;
 	const double cc = 0.5 * (field.CC(st) + field.CC(T::Adj(this->_G, st, te)));
-	D = (this->_NonDim->Mob().Slip() ? this->_NonDim->Mob().Upwind(hf) : hf*hf) / this->_NonDim->Viscosity(cc);
+	D = (MobGeneral() ? MobUp(hf) : hf*hf) / this->_NonDim->Viscosity(cc);
 	//  No flux through the face of a wall: D = 0 takes it out of A, the
 	//  Jacobian (whose every entry of the face is a multiple of D) and the
 	//  velocity
@@ -634,7 +652,7 @@ void BodyForceKernel<T>::SetMatrixA_Limited(CRS_Matrix &crsA, const Field &field
 			if(side)
 			{
 				const double hoo = field.HH(st);
-				crsA.Diag(irow) += this->_NonDim->Mob().Slip() ? SideMag()*(this->_NonDim->Mob().DperH(hoo)/this->_NonDim->Viscosity(field.CC(st)))
+				crsA.Diag(irow) += SideGeneral() ? SideMag()*(SideDperH(hoo)/this->_NonDim->Viscosity(field.CC(st)))
 				                                : SideMag()*(hoo*hoo/this->_NonDim->Viscosity(field.CC(st)));
 			}
 		}
@@ -668,9 +686,8 @@ void BodyForceKernel<T>::SetJacobiMatrix_Limited(CRS_Matrix &crsJ, const Field &
 				double hf, D, wt[4], g[4];
 				LimitedFace(st, svec, j, field, hf, D, wt, g);
 				//  d(D(h_f) h_f)/dh_f over D(h_f): 3 without slip
-				const bool slip = this->_NonDim->Mob().Slip();
-				const double r3 = !slip ? 3.0 : (this->_NonDim->Mob().Upwind(hf) != 0.0
-				                                  ? this->_NonDim->Mob().dD(hf) / this->_NonDim->Mob().Upwind(hf) : 0.0);
+				const bool slip = MobGeneral();
+				const double r3 = !slip ? 3.0 : (MobUp(hf) != 0.0 ? MobdD(hf) / MobUp(hf) : 0.0);
 				const double sg = (j % 2 == 0) ? -1.0 : +1.0;
 				const double w  = Weight(st, T::Dir(j));
 				for(int q = 0; q < 4; ++q)
@@ -691,7 +708,7 @@ void BodyForceKernel<T>::SetJacobiMatrix_Limited(CRS_Matrix &crsJ, const Field &
 			if(side)
 			{
 				const double hoo = field.HH(st);
-				crsJ.Diag(irow) += this->_NonDim->Mob().Slip() ? SideMag()*((this->_NonDim->Mob().dD(hoo) - this->_NonDim->Mob().DperH(hoo))/this->_NonDim->Viscosity(field.CC(st)))
+				crsJ.Diag(irow) += SideGeneral() ? SideMag()*((SidedD(hoo) - SideDperH(hoo))/this->_NonDim->Viscosity(field.CC(st)))
 				                                : SideMag()*(2.0*hoo*hoo/this->_NonDim->Viscosity(field.CC(st)));
 			}
 		}
@@ -724,7 +741,8 @@ void BodyForceKernel<T>::CalVelocity_Limited(Field &field)
 				//  fixed-coefficient CalVelocity writes it
 				double Q = -Weight(st, T::Dir(dm)) * Mag(a) * D;
 				Q = T::AxisMask(this->_Ny, a, Q);
-				T::WriteFaceVel(this->_G, VelocityField(field), st, a, VelocitySign() * Q);
+				if(AddVelocity()) T::AddFaceVel(this->_G, VelocityField(field), st, a, VelocitySign() * Q);
+				else T::WriteFaceVel(this->_G, VelocityField(field), st, a, VelocitySign() * Q);
 			}
 		}
 #if defined(_OPENMP) || defined(OMP)

@@ -154,7 +154,7 @@ protected:
 			Global::FatalError.Abort();
 		}
 		//  With slip, the mobility D = h^3 + a h^2 of Mobility.h
-		double val =  this->_NonDim->Mob().Slip() ? this->_NonDim->Mob().FaceDK(Hoo, Haj)
+		double val =  this->_NonDim->Mob().General() ? this->_NonDim->Mob().FaceDK(Hoo, Haj)
 		                                          : 2.0*(Hoo*Hoo)*(Haj*Haj) / denom;
 		sig = this->_NonDim->SurfaceTension(Cfc);
 		vis = this->_NonDim->Viscosity(Cfc);
@@ -173,7 +173,7 @@ protected:
 		else                           { H1 = Haj; H2 = Hoo; }
 		double denom = pow(H1 + H2, 2.0);
 		if(Math::IsZero(denom)) return NonlinearJacobi(s, tedge, tc, field);	// its warning
-		double val =  this->_NonDim->Mob().Slip() ? this->_NonDim->Mob().FaceDK_d1(H1, H2)
+		double val =  this->_NonDim->Mob().General() ? this->_NonDim->Mob().FaceDK_d1(H1, H2)
 		                                          : 2.0* (H1*H2*H2) * (H1+H2+H2) / denom;
 		return val * sig / vis;
 	}
@@ -273,7 +273,7 @@ double LaplacePressureKernel<T>::NonlinearTerm(Site &s, tEdge tedge, const Field
 	}
 
 	//  With slip, the mobility D = h^3 + a h^2 of Mobility.h
-		double val =  this->_NonDim->Mob().Slip() ? this->_NonDim->Mob().FaceDK(Hoo, Haj)
+		double val =  this->_NonDim->Mob().General() ? this->_NonDim->Mob().FaceDK(Hoo, Haj)
 		                                          : 2.0*(Hoo*Hoo)*(Haj*Haj) / denom;
 	double Sigma = this->_NonDim->SurfaceTension(Cfc);
 	double Visco = this->_NonDim->Viscosity(Cfc);
@@ -318,7 +318,7 @@ double LaplacePressureKernel<T>::NonlinearJacobi(Site &s, tEdge tedge, tAdjacent
 
 	double Sigma = this->_NonDim->SurfaceTension(Cfc);
 	double Visco = this->_NonDim->Viscosity(Cfc);
-	double val =  this->_NonDim->Mob().Slip() ? this->_NonDim->Mob().FaceDK_d1(H1, H2)
+	double val =  this->_NonDim->Mob().General() ? this->_NonDim->Mob().FaceDK_d1(H1, H2)
 		                                          : 2.0* (H1*H2*H2) * (H1+H2+H2) / denom;
 	return val * Sigma / Visco;
 }

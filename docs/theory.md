@@ -371,6 +371,32 @@ $`\mathbf{e}_\theta`$ (in 1-D it has no component along the strip). Both
 halves of a Crank–Nicolson step take the rate of the middle of the step, and
 steps land on every time listed. Both models take it.
 
+**The Coriolis force.** With `Physics.Centrifugal.Coriolis` the film keeps
+the Coriolis force of the rotating frame (not the advective inertia), and
+its profile across the film is the Ekman spiral. With
+$`\kappa = (1+i)h/\delta`$, $`\delta = \sqrt{\mu_0/(\rho|\omega|)}`$ and $`s`$ the
+sign of $`\omega`$, the flux of a forcing $`\mathbf{G}`$ uniform across the
+film and the Marangoni flux of a surface tension gradient $`\nabla\sigma`$ are
+
+```math
+\mathbf{q} = \frac{h^3}{3\mu}\big[\mathrm{Re}\,\varphi\,\mathbf{G} + s\,\mathrm{Im}\,\varphi\,\mathbf{e}_z\times\mathbf{G}\big]
+ + \frac{h^2}{2\mu}\big[\mathrm{Re}\,\psi\,\nabla\sigma + s\,\mathrm{Im}\,\psi\,\mathbf{e}_z\times\nabla\sigma\big],\quad
+\varphi = \frac{3(\kappa-\tanh\kappa)}{\kappa^3},\quad \psi = \frac{2(1-\mathrm{sech}\,\kappa)}{\kappa^2}.
+```
+
+$`\mathrm{Re}\,\varphi = 1 - \tfrac{68}{105}(h/\delta)^4 + \dots`$ and
+$`\mathrm{Im}\,\varphi = -\tfrac45(h/\delta)^2 + \dots`$ for a thin film; for a
+thick one $`h^3\mathrm{Re}\,\varphi \to \tfrac34\delta^3`$ (the Ekman transport;
+the largest value, 1.09 times that, at $`h = 1.57\delta`$). Every mobility
+carries the real part (the face mobility of the potential terms times
+$`\mathrm{Re}\,\varphi`$ at the face's mean height). In 1-D the parts across the
+forcing are along the strip only for the Euler force of a schedule, turned
+outwards as $`s\,\mathrm{Im}\,\varphi\,\dot\omega r`$ with its share of the sideways
+outflow (and of the sink of a frozen arm, $`2\rho(\omega^2h^3\mathrm{Re}\,\varphi +
+s\dot\omega h^3\mathrm{Im}\,\varphi)/(3\mu)`$). 1-D `WM` only in this version;
+refused in 2-D, with `CZ`, with slip and with a viscosity that follows the
+concentration.
+
 ### 3.6 Solutal capillarity (Marangoni)
 
 ```math

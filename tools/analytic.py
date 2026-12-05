@@ -63,6 +63,20 @@ should fall at a known rate, it is the rate that is checked, from two runs:
                     (that steps land on the schedule's times is a unit test,
                     test_timesteps.cpp); _cz: ConcZ in a spinning closed box,
                     order in dt
+    spin_cor_*      the frozen arm with the Coriolis factors (Physics.
+                    Centrifugal.Coriolis), a uniform water film of 1.6 Ekman
+                    depths: the sink carries Re phi of h/delta and, under a
+                    schedule (up from rest, reversed through rest), the Euler
+                    force turned outwards by Im phi; against the ODE, second
+                    order in dt; _ctrl: the reference without the factors
+                    must fail
+    spin_cor_radial_*  the steady film of a strip from the axis, fed over
+                    r < 1 mm, no capillary pressure, with the Coriolis
+                    factors: r q = S min(r, R)^2/2 (the strip's sideways
+                    outflow is the q/r of the axisymmetric divergence);
+                    uniform and exact under the nozzle, first order in dx
+                    beyond it (the supply's edge is a kink the upwinding
+                    carries downstream); _ctrl without the factors fails
     spin_arm_balance  the frozen arm on a patterned periodic substrate,
                     drying, 1-D and 2-D: |VolErr| and |ResinVolErr| at
                     rounding, the spin-off counted as outflowed
@@ -1521,6 +1535,153 @@ def check_spin_sched(workdir, exe, dt=1e-2, steps=40, twoD=False, evap=False):
     return worst, None
 
 
+def ekman_phi(x):
+    """phi(k) = 3 (k - tanh k)/k^3 at k = (1 + i) x (CoriolisProfile.h): its
+    series below x = 0.02, where the closed form cancels, the closed form
+    above."""
+    z = (1 + 1j) * x
+    if x < 0.02:
+        z2 = z * z
+        return 1 - 2 / 5 * z2 + 17 / 105 * z2 ** 2 - 62 / 945 * z2 ** 3 + 1382 / 51975 * z2 ** 4
+    return 3 * (z - cmath.tanh(z)) / z ** 3
+
+
+COR_MU, COR_H = 1e-3, 3.2e-4        # water; TotalHeight (the film h0 = 160 um)
+COR_W = 100.0                       # rad/s: h0/delta = 1.6 at the start
+COR_T, COR_R = [0.0, 1e-3, 2.5e-3, 3.5e-3], [0.0, 100.0, 100.0, -60.0]   # up, hold, reversed
+
+
+def cor_ode(T, h0, sched, n=20000, plain=False):
+    """The uniform film of the frozen arm with the Coriolis factors, by RK4:
+    h' = -(2 rho/(3 mu)) h^3 [w^2 Re phi + sign(w) w' Im phi] (x = h/delta,
+    delta = sqrt(mu/(rho |w|))), the spin-off sink of the centrifugal force
+    and of the Euler force turned outwards. Returns h/h0 at T."""
+    def rate(t):
+        if not sched:
+            return COR_W, 0.0
+        for k in range(len(COR_T) - 1):
+            a, b = COR_T[k], COR_T[k + 1]
+            if t < b:
+                sl = (COR_R[k + 1] - COR_R[k]) / (b - a)
+                return COR_R[k] + sl * (t - a), sl
+        return COR_R[-1], 0.0
+    def rhs(t, h):
+        w, dw = rate(t)
+        x = h * h0 * math.sqrt(RHO * abs(w) / COR_MU)
+        f = 1.0 + 0j if plain else ekman_phi(x)
+        sg = -1.0 if w < 0 else 1.0
+        return -2.0 * RHO * (h * h0) ** 3 * (w * w * f.real + sg * dw * f.imag) / (3.0 * COR_MU) / h0
+    y, dt, t = 1.0, T / n, 0.0
+    for _ in range(n):
+        k1 = rhs(t, y)
+        k2 = rhs(t + dt / 2, y + 0.5 * dt * k1)
+        k3 = rhs(t + dt / 2, y + 0.5 * dt * k2)
+        k4_ = rhs(t + dt, y + dt * k3)
+        y += dt * (k1 + 2 * k2 + 2 * k3 + k4_) / 6.0
+        t += dt
+    return y
+
+
+def check_spin_cor(workdir, exe, dt=1e-4, steps=40, sched=False, ctrl=False):
+    """A uniform periodic water film of 160 um, the arm frozen, with the
+    Coriolis factors (Physics.Centrifugal.Coriolis): the spin-off sink
+    carries Re phi of h/delta (the film is 1.6 Ekman depths at the start),
+    and with a schedule (up from rest, held, reversed through rest) the
+    Euler force turned outwards by Im phi. Against cor_ode; with ctrl the
+    Coriolis factors are left out of the reference (it must then fail)."""
+    s = arm_flat(False, {"Fluid.Viscosity": {"BaseValue": repr(COR_MU), "Exponent": "0.0"},
+                         "Initial.SurfaceShape": {"TotalHeight": repr(COR_H)}})
+    s = edit_toml(s, {}, {"Physics.Centrifugal": {"Coriolis": "true", "RotationRate": repr(COR_W)}})
+    if sched:
+        s = edit_toml(s, {}, {"Physics.Centrifugal": {"RotationRate": "0.0"}})
+        s = s.rstrip("\n") + "\n\n[Physics.Centrifugal.Schedule]\nTimes = %s\nRates = %s\n" % (
+            arr(*COR_T), arr(*COR_R))
+    interval = dt * steps / 4
+    s = fixed_steps(s, dt, steps, interval)
+    d = os.path.join(workdir, "spin_cor_%s_%g" % ("sched" if sched else "const", dt))
+    rc, log = run(exe, d, "a", s, 900)
+    if rc != 0:
+        return None, "run failed: " + log[-400:]
+    h0 = 0.5 * COR_H
+    worst, change = 0.0, 0.0
+    for t, (f, nx, ny, nz) in fields(os.path.join(d, "a"), interval):
+        if t == 0:
+            continue
+        hr = cor_ode(t, h0, sched, plain=ctrl)
+        change = max(change, abs(1.0 - hr))
+        for k in range(len(f["HH"])):
+            worst = max(worst, abs(f["HH"][k] * 1e-6 / h0 - hr))
+    #  relative to the largest change of h (the film thickens and thins
+    #  again under the schedule)
+    return worst / change, None
+
+
+RAD_R, RAD_L, RAD_S = 1e-3, 5e-3, 4.5e-3    # nozzle radius, domain, supply (m, m, m/s)
+
+
+def radial_ref(r, cor):
+    """The steady film of the axisymmetric spin with a supply S over r < R
+    and no capillary pressure: r q = S min(r, R)^2 / 2 with the radial flux
+    q = rho w^2 r h^3 Re phi(h/delta) / (3 mu) (Re phi = 1 without the
+    Coriolis factors), solved for h by bisection on the branch below the
+    largest flux (x = h/delta < 1.57)."""
+    phi = RAD_S * min(r, RAD_R) ** 2 / 2
+    k = math.sqrt(RHO * COR_W / COR_MU)
+    def F(h):
+        f = ekman_phi(h * k).real if cor else 1.0
+        return RHO * COR_W ** 2 * r * r * h ** 3 * f / (3 * COR_MU) - phi
+    a, b = 1e-9, (1.57 / k if cor else 1e-2)
+    for _ in range(200):
+        m = 0.5 * (a + b)
+        if F(m) > 0:
+            b = m
+        else:
+            a = m
+    return 0.5 * (a + b)
+
+
+def check_spin_cor_radial(workdir, exe, nx=100, cor=True, ref=None, dt=2e-3, steps=1500):
+    """The 1-D strip from the axis (Symmetry) to an Outlet at 5 mm, spinning
+    at COR_W with the Coriolis factors, a supply S over r < 1 mm and no
+    capillary pressure, run to the steady state. The strip's sideways
+    outflow is the q/r of the axisymmetric divergence, so the steady film
+    is radial_ref. Returns (largest relative error under the nozzle, where
+    the film is uniform and the scheme exact, and beyond 1.5 R). ref: the
+    reference with (True) or without (False) the Coriolis factors; cor by
+    default."""
+    s = quiet(case("nozzle_1d_fixed"), periodic=False)
+    s = wave_film(s, 1.0, 0.0, 1.0)
+    s = edit_toml(s, {}, {
+        "Grid": {"Xmin": "0.0", "Xmax": repr(RAD_L), "Nx": str(nx)},
+        "Substrate": {"TotalHeight": "0.0"},
+        "Initial.SurfaceShape": {"TotalHeight": "1e-4"},
+        "Physics.LaplacePressure": {"Enable": "false"},
+        "Physics.ConcField": {"Model": '"None"'},
+        "Fluid.Viscosity": {"BaseValue": repr(COR_MU), "Exponent": "0.0"},
+        "Physics.Centrifugal": {"Enable": "true", "RotationRate": repr(COR_W),
+                                "RotationAxis": arr(0.0, 0.0), "Coriolis": "true" if cor else "false"},
+        "Physics.Source": {"Radius": repr(RAD_R), "InletRate": repr(RAD_S), "ArmLength": "0.0",
+                           "ArmCenter": arr(0.0, 0.0), "TimeConstant": "1e-3", "SubRegions": "1"},
+        "Boundary.XminBC": {"Type": '"Symmetry"'}, "Boundary.XmaxBC": {"Type": '"Outlet"'}})
+    s = fixed_steps(s, dt, steps, dt * steps)
+    d = os.path.join(workdir, "spin_cor_radial_%d_%d" % (nx, cor))
+    rc, log = run(exe, d, "a", s, 900)
+    if rc != 0:
+        return None, "run failed: " + log[-400:]
+    t, (f, n, _, _) = fields(os.path.join(d, "a"), dt * steps)[-1]
+    rf = cor if ref is None else ref
+    inner, outer = 0.0, 0.0
+    for i in range(n):
+        r = (i + 0.5) * RAD_L / nx
+        hr = radial_ref(r, rf)
+        e = abs(f["HH"][i] * 1e-6 - hr) / hr
+        if r < RAD_R:
+            inner = max(inner, e)
+        elif r > 1.5 * RAD_R:
+            outer = max(outer, e)
+    return (inner, outer), None
+
+
 def check_spin_sched_cz(workdir, exe, dts=(4e-3, 2e-3), ref=5e-4):
     """ConcZ with the schedule: a 1-D closed box over a bump (closed_box,
     spinning about an axis off the box, the rate of the schedule), the film
@@ -2253,6 +2414,12 @@ def plan():
             b, _ = check_spin_sched(W, X, dt=5e-3, steps=int(round(T / 5e-3)), twoD=twoD, evap=evap)
             return order(a, b)
         return f
+    def cor(sched):
+        def f():
+            a, _ = check_spin_cor(W, X, dt=1e-4, steps=40, sched=sched)
+            b, _ = check_spin_cor(W, X, dt=5e-5, steps=80, sched=sched)
+            return order(a, b)
+        return f
     def evo(fn):
         def f():
             T = 0.4
@@ -2328,6 +2495,20 @@ def plan():
          sch(True, False), 1.9, 2.1),
         ("spin_sched_evap_1d", "rotation schedule with Raoult drying and mu(c), against the ODE, order in dt",
          sch(False, True), 1.9, 2.1),
+        ("spin_cor_1d", "Coriolis factors, frozen arm, 160-um water film at h0/delta = 1.6: sink 2 rho w^2 h^3 Re phi/3mu against the ODE, order in dt",
+         cor(False), 1.9, 2.1),
+        ("spin_cor_1d_ctrl", "... the reference without the Coriolis factors must miss it (error relative to the change)",
+         lambda: check_spin_cor(W, X, dt=5e-5, steps=80, ctrl=True)[0], 0.1, float("inf")),
+        ("spin_cor_sched_1d", "the same under a schedule up from rest and reversed through rest: the Euler force turned outwards by Im phi, order in dt",
+         cor(True), 1.9, 2.1),
+        ("spin_cor_sched_1d_ctrl", "... the reference without the Coriolis factors must miss it",
+         lambda: check_spin_cor(W, X, dt=5e-5, steps=80, sched=True, ctrl=True)[0], 0.1, float("inf")),
+        ("spin_cor_radial_in", "Coriolis factors, steady radial film fed over r < R, no capillary pressure (strip from the axis): uniform under the nozzle, error there",
+         lambda: check_spin_cor_radial(W, X, nx=100)[0][0], 0.0, 1e-10),
+        ("spin_cor_radial_ctrl", "... the reference without the Coriolis factors must miss it",
+         lambda: check_spin_cor_radial(W, X, nx=100, ref=False)[0][0], 0.1, float("inf")),
+        ("spin_cor_radial_out", "... beyond 1.5 R against the root of r q = S R^2/2, order in dx (100, 200 cells; first order from the kink at R)",
+         lambda: order(check_spin_cor_radial(W, X, nx=100)[0][1], check_spin_cor_radial(W, X, nx=200)[0][1]), 0.9, 1.2),
         ("spin_sched_cz", "ConcZ with the schedule, a spinning closed box: order in dt (4, 2 ms)",
          lambda: check_spin_sched_cz(W, X)[0], 1.8, 2.3),
         ("evap_wm", "drying flat film against the ODE, order in dt (10, 5 ms)",

@@ -116,7 +116,7 @@ public:
 			const double hf = this->_scheme.FaceValue(f, up);
 			this->_scheme.FaceWeights(f, up, -1, wt);
 			S = this->WallFace(st, T::Dir(d)) ? 0.0 : dc / this->_NonDim->Viscosity(cc)
-			    * (this->_NonDim->Mob().Slip() ? this->_NonDim->Mob().Shear(hf) : hf);
+			    * (this->_NonDim->Mob().General() ? this->_NonDim->Mob().Shear(hf) : hf);
 			for(int q = 0; q < 4; ++q) hs += wt[q] * f[q];
 		}
 		else
@@ -128,7 +128,7 @@ public:
 				hs += (this->C(d)[idx] + Up(dc)*this->C2(d)[idx]) * field.HH(svec[idx]);
 			}
 			S = this->WallFace(st, T::Dir(d)) ? 0.0 : dc / this->_NonDim->Viscosity(cc)
-			    * (this->_NonDim->Mob().Slip() ? this->_NonDim->Mob().Shear(hs) : hs);
+			    * (this->_NonDim->Mob().General() ? this->_NonDim->Mob().Shear(hs) : hs);
 		}
 		return this->_Magnitude * (S * hs / h);
 	}
@@ -205,7 +205,7 @@ double SolutoCapillarityKernel<T>::NonlinearTerm(Site &st, tEdge tedge, const Fi
 
 	double Visco = this->_NonDim->Viscosity(cc);
 	//  With slip the shear mobility over h is h + 2 Lambda (Mobility.h)
-	if(this->_NonDim->Mob().Slip()) return dc / Visco * this->_NonDim->Mob().Shear(hh);
+	if(this->_NonDim->Mob().General()) return dc / Visco * this->_NonDim->Mob().Shear(hh);
 	return dc / Visco * hh;
 }
 
@@ -226,6 +226,15 @@ double SolutoCapillarityKernel<T>::NonlinearJacobi(Site &st, tEdge tedge, tAdjac
 
 	double dHrdH = this->C(d)[(int)tc] + Up(dc) * this->C2(d)[(int)tc];
 	double Visco = this->_NonDim->Viscosity(cc);
+	//  With the Coriolis factors the shear mobility over h is h Re psi(E h):
+	//  its derivative at the face height
+	if(this->_NonDim->Mob().Coriolis())
+	{
+		double hh = 0;
+		for(int s = 0; s < this->_n_stencil; s++)
+			hh += (this->C(d)[s] + Up(dc) * this->C2(d)[s]) * field.HH(svec[s]);
+		return dc / Visco * dHrdH * this->_NonDim->Mob().dShear(hh);
+	}
 	return dc / Visco * dHrdH;
 }
 
@@ -271,7 +280,7 @@ void SolutoCapillarityKernel<T>::SetMatrixA(CRS_Matrix &crsA, const Field &field
 					for(s = 0; s < this->_n_stencil; s++)
 						hh += (this->C(j)[s] + Up(dc[j]) * this->C2(j)[s]) * field.HH(svec[s]);
 					double Visco = this->_NonDim->Viscosity(cc);
-					S[j] = this->_NonDim->Mob().Slip() ? dc[j] / Visco * this->_NonDim->Mob().Shear(hh)
+					S[j] = this->_NonDim->Mob().General() ? dc[j] / Visco * this->_NonDim->Mob().Shear(hh)
 					                                   : dc[j] / Visco * hh;
 				}
 			}
@@ -359,11 +368,15 @@ void SolutoCapillarityKernel<T>::SetJacobiMatrix(CRS_Matrix &crsJ, const Field &
 					//  viscosity once
 					const bool none = !T::IsFace(T::Dir(d)) || this->WallFace(st, T::Dir(d));
 					const double Visco = none ? 1.0 : this->_NonDim->Viscosity(cc);
+					//  With the Coriolis factors, d Shear / d h at the face
+					//  height (a[d] = sg h_f / h); 1 otherwise, slip included
+					const bool cor = this->_NonDim->Mob().Coriolis();
+					const double dsh = cor ? this->_NonDim->Mob().dShear(sg * a[d] * h) : 1.0;
 					for(k = 0; k < 4; ++k)
 					{
 						const int idx = T::FaceStencil(d, k);
 						double dHrdH = this->C(d)[idx] + Up(dc[d]) * this->C2(d)[idx];
-						g[d*16 + idx] = none ? 0.0 : dc[d] / Visco * dHrdH;
+						g[d*16 + idx] = none ? 0.0 : (cor ? dc[d] / Visco * dHrdH * dsh : dc[d] / Visco * dHrdH);
 					}
 				}
 				else
@@ -436,7 +449,7 @@ void SolutoCapillarityKernel<T>::SetMatrixA_Limited(CRS_Matrix &crsA, const Fiel
 				const double hf = this->_scheme.FaceValue(f, up);
 				this->_scheme.FaceWeights(f, up, -1, wt);
 				const double S  = this->WallFace(st, T::Dir(d)) ? 0.0
-				                : this->_NonDim->Mob().Slip()
+				                : this->_NonDim->Mob().General()
 				                  ? dc / this->_NonDim->Viscosity(cc) * this->_NonDim->Mob().Shear(hf)
 				                  : dc / this->_NonDim->Viscosity(cc) * hf;
 				const double h  = T::Spacing(this->_G, d/2);
@@ -496,6 +509,18 @@ void SolutoCapillarityKernel<T>::SetJacobiMatrix_Limited(CRS_Matrix &crsJ, const
 					a[d] = sg/h;
 					for(int q = 0; q < 4; ++q)
 						g[d*16 + T::FaceStencil(d, q)] = r*((2.0*hf + L2)*gd[q] - (hf + L2)*wt[q]);
+					continue;
+				}
+				if(this->_NonDim->Mob().Coriolis())
+				{
+					//  The flux r Shear(h_f) h_f, Shear = h_f Re psi: its
+					//  derivative r (Shear' h_f + Shear) gd less the part A
+					//  holds, r Shear wt
+					const Mobility &mob = this->_NonDim->Mob();
+					const double sh = mob.Shear(hf), dsh = mob.dShear(hf);
+					a[d] = sg/h;
+					for(int q = 0; q < 4; ++q)
+						g[d*16 + T::FaceStencil(d, q)] = r*((dsh*hf + sh)*gd[q] - sh*wt[q]);
 					continue;
 				}
 				a[d] = sg*hf/h;

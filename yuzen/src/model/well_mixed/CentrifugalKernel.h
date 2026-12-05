@@ -182,11 +182,21 @@ protected:
 	double Scheduled(int a, double along, Site &s, tEdge te) const
 	{
 		double rx, ry;
+		ArmAt(a, along, s, te, rx, ry);
+		const double f2 = this->_NonDim->SpinF2(), f1 = this->_NonDim->SpinF1();
+		return (a == 0) ? f2*rx + f1*ry : f2*ry - f1*rx;
+	}
+
+	/**
+	 * @brief The arm r = (rx, ry) at a face of axis a: the frozen one, or
+	 *        that from the axis (`along` the coordinate of the face along
+	 *        a, the cross coordinate that of the cell; ry = 0 in 1-D).
+	 */
+	void ArmAt(int a, double along, Site &s, tEdge te, double &rx, double &ry) const
+	{
 		if(_frozen) { rx = _Arm[0]; ry = (T::nAxis > 1) ? _Arm[T::nAxis - 1] : 0.0; }
 		else if(a == 0) { rx = along - _Cnt[0]; ry = (T::nAxis > 1) ? T::CrossCoord(this->_G, s, te) - _Cnt[T::nAxis - 1] : 0.0; }
 		else            { ry = along - _Cnt[T::nAxis - 1]; rx = T::CrossCoord(this->_G, s, te) - _Cnt[0]; }
-		const double f2 = this->_NonDim->SpinF2(), f1 = this->_NonDim->SpinF1();
-		return (a == 0) ? f2*rx + f1*ry : f2*ry - f1*rx;
 	}
 
 	/** @brief Where the centrifugal part of the velocity is written. */

@@ -297,6 +297,9 @@ struct WM1D_Grid
 	 */
 	static void WriteFaceVel(Grid *g, VelField &v, Site &s, int axis, double u)
 	{ (void)axis; v.x(g->HalfXm(s)) = u; }
+	/** @brief As WriteFaceVel, added to what the slot holds. */
+	static void AddFaceVel(Grid *g, VelField &v, Site &s, int axis, double u)
+	{ (void)axis; v.x(g->HalfXm(s)) += u; }
 
 	/**
 	 * @brief The site that the stencil index idx refers to, relative to s.
@@ -579,6 +582,12 @@ struct WM2D_Grid
 	{
 		if(axis == 0) v.x(g->HalfXm(s)) = u;
 		else          v.y(g->HalfYm(s)) = u;
+	}
+	/** @brief As WriteFaceVel, added to what the slot holds. */
+	static void AddFaceVel(Grid *g, VelField &v, Site &s, int axis, double u)
+	{
+		if(axis == 0) v.x(g->HalfXm(s)) += u;
+		else          v.y(g->HalfYm(s)) += u;
 	}
 
 	/**

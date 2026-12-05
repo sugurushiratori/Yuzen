@@ -36,6 +36,18 @@
 *  where the two heights differ by less than kSeriesRel of it (where the
 *  difference of g cancels). See FaceDK for the errors of each.
 *
+*  With the Coriolis force of the rotating frame (Physics.Centrifugal.
+*  Coriolis; CoriolisProfile.h) the mobilities along the forcing carry the
+*  real parts of the Ekman factors of x = E h, E = h0/delta,
+*
+*      D(h) = h^3 Re phi(x),   shear h^2 Re psi(x),
+*
+*  and the flux along e_z x G the imaginary parts times the sign of w
+*  (DPerp, ShearPerp). The face mobility of the potential terms is then the
+*  no-slip one times Re phi at the mean height, which keeps the property
+*  that it vanishes where either side is dry (Re phi is positive and at most
+*  1). Slip and Coriolis are not combined (refused at the input check).
+*
 *  Copyright 2017-2026 Suguru Shiratori, Tokyo City University
 *  SPDX-License-Identifier: Apache-2.0
 **************************************************************************/
@@ -43,6 +55,7 @@
 #define YUZEN_MOBILITY_H
 
 #include <cmath>
+#include "CoriolisProfile.h"
 
 namespace yuzen {
 
@@ -60,8 +73,26 @@ public:
 		_a = 3.0 * _lambda;
 		_slip = _lambda > 0;
 	}
-	/** @brief Whether there is slip; the kernels ask this class only then. */
+	/** @brief Whether there is slip. */
 	bool Slip() const {return _slip;}
+	/**
+	 * @brief Switch the Coriolis factors on, with E = h0/delta (delta the
+	 *        Ekman depth of the rate of the moment) and the sign of the
+	 *        rate; E = 0 leaves the no-slip mobilities (to rounding).
+	 */
+	void SetCoriolis(bool on, double E, double sign)
+	{ _cor = on; _E = E; _sgn = (sign < 0) ? -1.0 : 1.0; }
+	/** @brief Whether the Coriolis factors are on. */
+	bool Coriolis() const {return _cor;}
+	/** @brief The sign of the rate (+1 or -1) the Coriolis factors were set with. */
+	double CoriolisSign() const {return _sgn;}
+	/** @brief E = h0/delta: H times it is x = h/delta. */
+	double EkmanE() const {return _E;}
+	/**
+	 * @brief Whether the kernels take the mobilities from this class (slip
+	 *        or Coriolis) rather than their own no-slip expressions.
+	 */
+	bool General() const {return _slip || _cor;}
 	double Lambda() const {return _lambda;}
 
 	//--- the pressure mobility D(h) = h^3 + a h^2 and its derivatives ---
@@ -69,12 +100,70 @@ public:
 	//  odd, so that a value below zero (the ghost -h of a Pinning edge, a
 	//  Newton guess) is taken as h^3 would take it. For h >= 0 these are the
 	//  expressions as written.
-	double D(double h) const   {const double u = std::fabs(h); return h*u*(u + _a);}
-	double dD(double h) const  {const double u = std::fabs(h); return u*(3.0*u + 2.0*_a);}
+	double D(double h) const
+	{
+		const double u = std::fabs(h);
+		if(_cor) return h*u*u*RePhi(u);
+		return h*u*(u + _a);
+	}
+	double dD(double h) const
+	{
+		const double u = std::fabs(h);
+		if(_cor) { double f, df; PhiR(u, f, df); return u*u*(3.0*f + u*df); }
+		return u*(3.0*u + 2.0*_a);
+	}
 	/** @brief D(h)/h = h^2 + a h (|h| (|h| + a), even): the share a cell's
 	 *         own height carries when the flux is written as (D/h) h. */
-	double DperH(double h) const {const double u = std::fabs(h); return u*(u + _a);}
-	double dDperH(double h) const {return h < 0 ? -(2.0*(-h) + _a) : 2.0*h + _a;}
+	double DperH(double h) const
+	{
+		const double u = std::fabs(h);
+		if(_cor) return u*u*RePhi(u);
+		return u*(u + _a);
+	}
+	double dDperH(double h) const
+	{
+		if(_cor)
+		{
+			const double u = std::fabs(h);
+			double f, df; PhiR(u, f, df);
+			const double d = u*(2.0*f + u*df);
+			return h < 0 ? -d : d;
+		}
+		return h < 0 ? -(2.0*(-h) + _a) : 2.0*h + _a;
+	}
+
+	//--- Coriolis: the mobility along e_z x G, h^3 Im phi(x) sign(w) ---
+	//  (odd in h like D; 0 without the Coriolis factors)
+	double DPerp(double h) const
+	{
+		if(!_cor) return 0.0;
+		const double u = std::fabs(h);
+		coriolis::cplx f, df; coriolis::Phi(_E*u, f, df);
+		return _sgn * h*u*u*f.imag();
+	}
+	double dDPerp(double h) const
+	{
+		if(!_cor) return 0.0;
+		const double u = std::fabs(h);
+		coriolis::cplx f, df; coriolis::Phi(_E*u, f, df);
+		return _sgn * u*u*(3.0*f.imag() + u*_E*df.imag());
+	}
+	/** @brief DPerp(h)/h (even). */
+	double DPerpPerH(double h) const
+	{
+		if(!_cor) return 0.0;
+		const double u = std::fabs(h);
+		coriolis::cplx f, df; coriolis::Phi(_E*u, f, df);
+		return _sgn * u*u*f.imag();
+	}
+	double dDPerpPerH(double h) const
+	{
+		if(!_cor) return 0.0;
+		const double u = std::fabs(h);
+		coriolis::cplx f, df; coriolis::Phi(_E*u, f, df);
+		const double d = _sgn * u*(2.0*f.imag() + u*_E*df.imag());
+		return h < 0 ? -d : d;
+	}
 
 	/**
 	 * @brief The face mobility of every term driven by the gradient of the
@@ -93,6 +182,7 @@ public:
 	{
 		if(_slip) return FaceDK(h1, h2);
 		if(!(h1 > 0) || !(h2 > 0)) return 0;
+		if(_cor) return 2.0*(h1*h1)*(h2*h2) / (h1 + h2) * RePhi(0.5*(h1 + h2));
 		return 2.0*(h1*h1)*(h2*h2) / (h1 + h2);
 	}
 	/** @brief dFace / dh1. */
@@ -100,6 +190,13 @@ public:
 	{
 		if(_slip) return FaceDK_d1(h1, h2);
 		if(!(h1 > 0) || !(h2 > 0)) return 0;
+		if(_cor)
+		{
+			const double fn = 2.0*(h1*h1)*(h2*h2) / (h1 + h2);
+			const double dn = 2.0*(h1*h2*h2)*(h1+h2+h2) / ((h1 + h2)*(h1 + h2));
+			double f, df; PhiR(0.5*(h1 + h2), f, df);
+			return dn*f + fn*0.5*df;
+		}
 		return 2.0*(h1*h2*h2)*(h1+h2+h2) / ((h1 + h2)*(h1 + h2));
 	}
 
@@ -111,7 +208,34 @@ public:
 
 	/** @brief The shear mobility over h of the Marangoni term: h + 2 Lambda
 	 *         (times the face height in A: h^2 + 2 Lambda h). */
-	double Shear(double hf) const {return hf + 2.0*_lambda;}
+	double Shear(double hf) const
+	{
+		if(_cor) { coriolis::cplx f, df; coriolis::Psi(_E*std::fabs(hf), f, df); return hf*f.real(); }
+		return hf + 2.0*_lambda;
+	}
+	/** @brief d Shear / d hf. */
+	double dShear(double hf) const
+	{
+		if(_cor)
+		{
+			coriolis::cplx f, df; coriolis::Psi(_E*std::fabs(hf), f, df);
+			return f.real() + std::fabs(hf)*_E*df.real();
+		}
+		return 1.0;
+	}
+	/** @brief The Marangoni mobility along e_z x grad sigma, over h. */
+	double ShearPerp(double hf) const
+	{
+		if(!_cor) return 0.0;
+		coriolis::cplx f, df; coriolis::Psi(_E*std::fabs(hf), f, df);
+		return _sgn * hf*f.imag();
+	}
+	double dShearPerp(double hf) const
+	{
+		if(!_cor) return 0.0;
+		coriolis::cplx f, df; coriolis::Psi(_E*std::fabs(hf), f, df);
+		return _sgn * (f.imag() + std::fabs(hf)*_E*df.imag());
+	}
 
 	/**
 	 * @brief The face mobility of the capillary term (header comment),
@@ -128,6 +252,7 @@ public:
 	 */
 	double FaceDK(double h1, double h2) const
 	{
+		if(_cor) return Face(h1, h2);
 		if(!(h1 > 0) || !(h2 > 0)) return 0;
 		const double hm = 0.5*(h1 + h2), dl = h2 - h1;
 		if(std::fabs(dl) < kSeriesRel*hm)
@@ -137,6 +262,7 @@ public:
 	/** @brief dFaceDK / dh1 (the derivative at the first argument). */
 	double FaceDK_d1(double h1, double h2) const
 	{
+		if(_cor) return Face_d1(h1, h2);
 		if(!(h1 > 0) || !(h2 > 0)) return 0;
 		const double hm = 0.5*(h1 + h2), dl = h2 - h1;
 		if(std::fabs(dl) < kSeriesRel*hm)
@@ -154,6 +280,16 @@ public:
 
 private:
 	double _lambda = 0, _a = 0;
+	bool _cor = false;
+	double _E = 0, _sgn = 1.0;
+
+	//  Re phi(E h) and its derivative by h
+	double RePhi(double h) const { coriolis::cplx f, df; coriolis::Phi(_E*h, f, df); return f.real(); }
+	void PhiR(double h, double &f, double &df) const
+	{
+		coriolis::cplx c, dc; coriolis::Phi(_E*h, c, dc);
+		f = c.real(); df = _E*dc.real();
+	}
 	bool _slip = false;
 
 	//  g(h) = -(x - ln(1+x)) / a^2, x = a/h

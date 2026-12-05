@@ -118,6 +118,11 @@ public:
 	double SpinF2() const {return _spinF2;}
 	/** @brief (dw/dt)/w_ref^2 at the time last set; 0 without a schedule. */
 	double SpinF1() const {return _spinF1;}
+	/**
+	 * @brief h0/delta, delta = sqrt(mu0/(rho |w|)) the Ekman depth of the
+	 *        rate of the moment (0 without Physics.Centrifugal.Coriolis).
+	 */
+	double EkmanE() const {return _mob.EkmanE();}
 	/** @brief The breakpoints of the schedule, dimensionless (empty without one). */
 	const std::vector<double>& SpinBreakpoints() const {return _schedT;}
 	double Dp() const {return _Dp;}		//coefficient of the disjoining pressure; fixed by the equilibrium contact angle theta_e
@@ -195,6 +200,12 @@ private:
 	std::vector<double> _schedT, _schedW;
 	double _spinF2 = 1.0, _spinF1 = 0.0;
 	double _spinAccel = 0.0;	// 1/(w_ref T0): dW/dT to (dw/dt)/w_ref^2
+	//  The Coriolis factors: on, and h0 sqrt(rho/mu0) (E = that sqrt|w|);
+	//  the rate of the moment, signed [rad/s]
+	bool _coriolis = false;
+	double _ekmanScale = 0.0;
+	double _omegaRef = 0.0, _omegaNow = 0.0;
+	void UpdateCoriolis() { if(_coriolis) _mob.SetCoriolis(true, _ekmanScale*std::sqrt(std::fabs(_omegaNow)), _omegaNow); }
 	double _Dp;
 	double _HStar;
 	Mobility _mob;

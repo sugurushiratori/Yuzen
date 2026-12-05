@@ -661,6 +661,9 @@ void Input::ReadPhysics()
 			if(Physics.Centrifugal.ArmDirection != 0 && !Physics.Centrifugal.ArmSet)
 				Error("Physics.Centrifugal.ArmDirection is given without Physics.Centrifugal.Arm: the direction belongs to the frozen arm. Give Arm too, or leave ArmDirection out. ");
 
+			// Get Variable [Coriolis]: the Coriolis force in the mobilities
+			sb->getin("Coriolis", Physics.Centrifugal.Coriolis, false);
+
 			// ####### Get block [Schedule] (optional): the rotation rate in time #####
 			try { bnum = sb->getBlockSize("Schedule"); } catch(const BlockNotFound&) { bnum = 0; }
 			if(bnum > 1) Error("Block [Physics.Centrifugal.Schedule] may appear only once (found " + std::to_string(bnum) + ").");

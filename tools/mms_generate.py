@@ -28,7 +28,8 @@ Everything is dimensional (SI). The equations:
 MmsConcResidualSlip: h^3/3 + lam h^2 for h^3/3 and h^2/2 + lam h for h^2/2;
 with the arm frozen at (r0x, r0y), MmsHeightResidualArm[Slip] and
 MmsConcResidualArm[Slip]: r - axis -> (r0x, r0y) and the spin-off sink
-2 rho Om^2 h^3/(3 mu) added to h_t + div Q)
+2 rho Om^2 h^3/(3 mu) added to h_t + div Q; with the Coriolis factors,
+MmsHeightResidual[Arm]Cor and MmsConcResidual[Arm]Cor, see build_cor())
     c_t + conv (Q/h) . grad c - diff (1/h) div(D h grad c) = S_c + E c / h
 
     sigma = sig0 + ms sigma_c (c - c0s),   mu = mu0 exp(mue (c - c0m)),
@@ -118,6 +119,82 @@ def build(slip=False, frozen=False):
 
     return x, y, t, Sh, Sc
 
+
+
+def build_cor(frozen=False, explicit=None):
+    """The well-mixed model with the Coriolis factors (Physics.Centrifugal.
+    Coriolis; CoriolisProfile.h, Mobility.h). The flux is
+
+        Q = [mr b + mi e_z x b]/mu + ms [sr sigc grad c + si e_z x sigc grad c]/mu
+
+    with b the bracket of build() and the mobilities of the film height
+    mr = h^3 Re phi/3, mi = sign(w) h^3 Im phi/3, sr = h^2 Re psi/2,
+    si = sign(w) h^2 Im psi/2 (x = h/delta). They have no closed form SymPy
+    could differentiate usefully, so they enter as functions of h, and the
+    generated code takes their values and first derivatives by h at the
+    point (MmsCor m: m.mr, m.dmr, ...), which ManufacturedSource.cpp forms
+    from CoriolisProfile.h. Only the first derivatives appear: the flux
+    carries no derivative of the mobilities, and its divergence one.
+
+    frozen: the arm frozen at (r0x, r0y), with the sink 2 rho (Om2 mr +
+    dOm mi)/mu (the centrifugal force and the Euler force turned outwards;
+    CoriolisBodyKernel.h). The viscosity is mu0 here (the Coriolis factors
+    need Fluid.Viscosity.Exponent = 0)."""
+    x, y, t = sp.symbols("x y t", real=True)
+    p = {n: sp.Symbol("p." + n, real=True) for n in PARAMS}
+    h = p["M"] + p["A"] * sp.cos(p["kx"] * x - p["w"] * t) * sp.cos(p["ky"] * y)
+    c = p["CM"] + p["CA"] * sp.cos(p["ckx"] * x - p["cw"] * t + p["cph"]) * sp.cos(p["cky"] * y)
+    s = p["SB"] + p["SA"] * sp.cos(p["skx"] * x) * sp.cos(p["sky"] * y)
+
+    sig = p["sig0"] + p["ms"] * p["sigc"] * (c - p["c0s"])
+    mu = p["mu0"]
+    D = p["D0"] * sp.exp(p["De"] * (c - p["c0D"]))
+    Pi = (p["hs"] / h) ** p["pn"] - (p["hs"] / h) ** p["pm"]
+    F = {n: sp.Function(n) for n in ("Mr", "Mi", "Sr", "Si")}
+
+    f = h + s
+    lap = sp.diff(f, x, 2) + sp.diff(f, y, 2)
+    armx = p["r0x"] if frozen else (x - p["ax"])
+    army = p["r0y"] if frozen else (y - p["ay"])
+    bx = (p["cap"] * sig * sp.diff(lap, x) - p["rho"] * p["g"] * sp.diff(f, x)
+          + p["P"] * sp.diff(Pi, x) + p["rho"] * p["gx"] + p["rho"] * p["Om2"] * armx
+          + p["rho"] * p["dOm"] * army)
+    by = (p["cap"] * sig * sp.diff(lap, y) - p["rho"] * p["g"] * sp.diff(f, y)
+          + p["P"] * sp.diff(Pi, y) + p["rho"] * p["gy"] + p["rho"] * p["Om2"] * army
+          - p["rho"] * p["dOm"] * armx)
+    #  explicit: closed-form mobilities {name: f(h)} in place of the
+    #  functions (a way to check at_point against a direct derivation)
+    if explicit:
+        mr, mi, sr, si = (explicit[n](h) for n in ("Mr", "Mi", "Sr", "Si"))
+    else:
+        mr, mi, sr, si = (F[n](h) for n in ("Mr", "Mi", "Sr", "Si"))
+    gx, gy = p["sigc"] * sp.diff(c, x), p["sigc"] * sp.diff(c, y)
+    #  e_z x (vx, vy) = (-vy, vx)
+    Qx = (mr * bx - mi * by + p["ms"] * (sr * gx - si * gy)) / mu
+    Qy = (mr * by + mi * bx + p["ms"] * (sr * gy + si * gx)) / mu
+
+    Sh = sp.diff(h, t) + sp.diff(Qx, x) + sp.diff(Qy, y)
+    if frozen:
+        Sh = Sh + 2 * p["rho"] * (p["Om2"] * mr + p["dOm"] * mi) / mu
+    ux, uy = Qx / h, Qy / h
+    Sc = (sp.diff(c, t)
+          + p["conv"] * (ux * sp.diff(c, x) + uy * sp.diff(c, y))
+          - p["diff"] / h * (sp.diff(D * h * sp.diff(c, x), x) + sp.diff(D * h * sp.diff(c, y), y)))
+
+    #  The mobilities and their derivatives at the point, as symbols
+    m = {n: sp.Symbol("m." + n, real=True) for n in ("mr", "dmr", "mi", "dmi", "sr", "dsr", "si", "dsi")}
+    def at_point(e):
+        e = sp.expand_func(e).doit()
+        for fn, v, dv in (("Mr", "mr", "dmr"), ("Mi", "mi", "dmi"), ("Sr", "sr", "dsr"), ("Si", "si", "dsi")):
+            e = e.replace(lambda q: isinstance(q, sp.Subs) and q.expr.func == sp.Derivative
+                          and q.expr.expr.func == F[fn], lambda q: m[dv])
+            e = e.subs(F[fn](h), m[v])
+        assert not e.atoms(sp.Subs) and not e.atoms(sp.Derivative), e.atoms(sp.Derivative)
+        assert not any(e.has(F[n]) for n in F)
+        return e
+    if explicit:
+        return x, y, t, Sh, Sc
+    return x, y, t, at_point(Sh), at_point(Sc)
 
 
 def build_cz():
@@ -214,6 +291,8 @@ def text():
     _, _, _, ShF, ScF = build(frozen=True)
     _, _, _, ShFS, ScFS = build(slip=True, frozen=True)
     z = build_cz()
+    _, _, _, ShC, ScC = build_cor()
+    _, _, _, ShCF, ScCF = build_cor(frozen=True)
     # The head of the generated file, license header included. The SPDX tag
     # below is text written to that file, not a tag of this one, so `reuse
     # lint` is told to skip it: REUSE-IgnoreStart
@@ -228,13 +307,16 @@ def text():
     # REUSE-IgnoreEnd
     fs = "double x, double y, double s, double t"
     zs = "double x, double y, double zeta, double t"
+    cs = "double x, double y, double t, const MmsCor &m"
     parts = [ccode("MmsHeightResidual", Sh), ccode("MmsConcResidual", Sc),
              ccode("MmsCZKx", z["Kx"], fs), ccode("MmsCZKy", z["Ky"], fs), ccode("MmsCZDv", z["Dv"], fs),
              ccode("MmsCZHt", z["Ht"]), ccode("MmsCZLocal", z["Loc"], zs),
              ccode("MmsCZcx", z["cx"], zs), ccode("MmsCZcy", z["cy"], zs), ccode("MmsCZcz", z["cz"], zs),
              ccode("MmsHeightResidualSlip", ShS), ccode("MmsConcResidualSlip", ScS),
              ccode("MmsHeightResidualArm", ShF), ccode("MmsConcResidualArm", ScF),
-             ccode("MmsHeightResidualArmSlip", ShFS), ccode("MmsConcResidualArmSlip", ScFS)]
+             ccode("MmsHeightResidualArmSlip", ShFS), ccode("MmsConcResidualArmSlip", ScFS),
+             ccode("MmsHeightResidualCor", ShC, cs), ccode("MmsConcResidualCor", ScC, cs),
+             ccode("MmsHeightResidualArmCor", ShCF, cs), ccode("MmsConcResidualArmCor", ScCF, cs)]
     return head + "\n" + "\n\n".join(parts) + "\n"
 
 

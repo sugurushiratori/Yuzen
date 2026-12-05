@@ -135,6 +135,14 @@ void NonDimensionalNumbers::Build(Input& inp, double H0)
 	if( ! inp.Physics.HorizontalGravity.Enable) _Pgx = _Pgy = 0;
 	if( ! inp.Physics.Centrifugal.Enable) _Sp = 0;
 	_schedT.clear(); _schedW.clear(); _spinF2 = 1.0; _spinF1 = 0.0;
+	//  The Coriolis factors (Mobility.h, CoriolisProfile.h): E = h0/delta,
+	//  delta = sqrt(mu0/(rho |w|)), w the rate of the moment
+	_omegaRef = sched.Present ? omega : inp.Physics.Centrifugal.RotationRate;
+	_omegaNow = _omegaRef;
+	_coriolis = inp.Physics.Centrifugal.Enable && inp.Physics.Centrifugal.Coriolis;
+	_ekmanScale = _coriolis ? _h0 * std::sqrt(rho / mu0) : 0.0;
+	if(_coriolis && sched.Present && !sched.Rates.empty()) _omegaNow = sched.Rates[0];
+	UpdateCoriolis();
 	if(inp.Physics.Centrifugal.Enable && sched.Present && omega > 0)
 	{
 		_spinAccel = 1.0 / (omega * _T0);
@@ -166,13 +174,19 @@ void NonDimensionalNumbers::SetSpinTime(double t)
 	//  The interval [T_k, T_k+1) t lies in; after the last breakpoint the
 	//  rate stays at its last value
 	const size_t n = _schedT.size();
-	if(t >= _schedT[n-1]) { _spinF2 = _schedW[n-1] * _schedW[n-1]; _spinF1 = 0.0; return; }
+	if(t >= _schedT[n-1])
+	{
+		_spinF2 = _schedW[n-1] * _schedW[n-1]; _spinF1 = 0.0;
+		_omegaNow = _schedW[n-1] * _omegaRef; UpdateCoriolis();
+		return;
+	}
 	size_t k = 0;
 	while(k + 2 < n && t >= _schedT[k+1]) ++k;
 	const double dT = _schedT[k+1] - _schedT[k];
 	const double s  = (t - _schedT[k]) / dT;
 	const double w  = _schedW[k] + s * (_schedW[k+1] - _schedW[k]);
 	_spinF2 = w * w;
+	_omegaNow = w * _omegaRef; UpdateCoriolis();
 	//  dw/dt over w_ref^2, both dimensional: (dW/dT) (w_ref/T0) / w_ref^2
 	//  = (dW/dT) / (w_ref T0), W = w/w_ref, T = t/T0
 	_spinF1 = (_schedW[k+1] - _schedW[k]) / dT * _spinAccel;
@@ -204,6 +218,8 @@ std::string NonDimensionalNumbers::ToString() const
 	oss<<" Mr = "<< _Mr << std::endl;
 	//  Only with slip, so that the listing of a run without it is as it was
 	if(_mob.Slip()) oss<<" Lambda = "<< _mob.Lambda() << "  (slip length / h0)" << std::endl;
+	if(_coriolis)   oss<<" E = "<< _ekmanScale*std::sqrt(std::fabs(_omegaRef))
+	                   << "  (h0 / Ekman depth sqrt(mu0/(rho w)), Coriolis; at the reference rate)" << std::endl;
 	oss<<"#####################################################"<<std::endl;
 	return oss.str();
 }

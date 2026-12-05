@@ -207,6 +207,25 @@ def plan():
          "is not a finite number"),
         ("schedule_with_rate", sched(spin(lv), "[0.0, 0.01]", "[10.0, 20.0]"), False,
          "Physics.Centrifugal.RotationRate and [Physics.Centrifugal.Schedule] are both given"),
+        #  The Coriolis factors (Physics.Centrifugal.Coriolis): 1-D WM with a
+        #  viscosity that does not follow the concentration runs; 2-D, CZ,
+        #  slip and Fluid.Viscosity.Exponent != 0 are refused; without the
+        #  centrifugal term the key is warned about and the run goes on.
+        ("coriolis_1d", arm(spin(mu_const(lv)), "Coriolis = true"), True,
+         "Program normally terminated"),
+        ("coriolis_sched_1d", sched(arm(spin(zero_rate(mu_const(lv))), "Coriolis = true"),
+                                    "[0.0, 0.01, 0.02]", "[0.0, 50.0, -20.0]"), True,
+         "Program normally terminated"),
+        ("coriolis_2d", arm(spin(mu_const(few_steps(case("leveling_2d_reg")))), "Coriolis = true"), False,
+         "is not implemented in 2-D yet"),
+        ("coriolis_cz", arm(spin(mu_const(cz)), "Coriolis = true"), False,
+         "Physics.Centrifugal.Coriolis = 1: is not implemented for Physics.ConcField.Model = \"CZ\""),
+        ("coriolis_slip", arm(spin(mu_const(lv)), "Coriolis = true") + "\n[Physics.Slip]\nEnable = true\nLength = 1e-6\n",
+         False, "cannot be combined with Physics.Slip"),
+        ("coriolis_mu_exponent", arm(spin(lv), "Coriolis = true"), False,
+         "needs Fluid.Viscosity.Exponent = 0"),
+        ("coriolis_no_spin", arm(mu_const(lv), "Coriolis = true"), True,
+         "the frame does not rotate and the Coriolis factors are not used"),
         #  The nozzle's liquid at its own concentration (ConcType =
         #  "supplied") takes Conc as a mass fraction: outside [0, 1] it is
         #  refused; with the default "local" Conc is not used, and runs.
@@ -504,6 +523,11 @@ def spin(s):
 def zero_rate(s):
     """The case with Physics.Centrifugal.RotationRate = 0."""
     return sub(s, r"^(\[Physics\.Centrifugal\]\n(?:[^\[\n].*\n)*?)RotationRate = [^\n]*$", r"\g<1>RotationRate = 0.0")
+
+
+def mu_const(s):
+    """The case with Fluid.Viscosity.Exponent = 0."""
+    return sub(s, r"^(\[Fluid\.Viscosity\]\n(?:[^\[\n].*\n)*?)Exponent = [^\n]*$", r"\g<1>Exponent = 0.0")
 
 
 def sched(s, times, rates):

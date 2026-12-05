@@ -112,7 +112,29 @@ $S$は$H+S$の形でしか式に入らず、それも\cref{eq:q-cap,eq:q-vg}に�
           - \frac{\dot\omega}{\omega_\mathrm{ref}^{2}}\, r\,\mathbf{e}_\theta\Big],
 \end{equation}
 %
-ここで$r$は軸からのアーム、または$R_0$に固定したアームである。一様な膜は動かさないが、一様でない膜では液を軸のまわりに運ぶ。1次元では帯は軸を通る直線で、$\mathbf{e}_\theta$は帯を横切る向きになる。オイラー力は帯に沿う成分を持たないので含めない。側方流出と、固定アームのスピンオフの吸い込みは$(\omega/\omega_\mathrm{ref})^2$に従う。クランク・ニコルソンの一ステップの両半分では、ノズルと同じくステップ中央の回転数を用いる。これでステップは2次精度を保つ（\cref{sec:time:newton}）。列挙した時刻にはどれもステップが着地するので、傾きの変わり目をまたぐステップはない。\val{"CZ"}モデルもスケジュールとオイラー力を扱う。ノズル（\key{Physics.Source}）は基板の座標系で自身の\key{RotationRate}で回り、スケジュールの影響は受けない。
+ここで$r$は軸からのアーム、または$R_0$に固定したアームである。一様な膜は動かさないが、一様でない膜では液を軸のまわりに運ぶ。1次元では帯は軸を通る直線で、$\mathbf{e}_\theta$は帯を横切る向きになる。オイラー力は帯に沿う成分を持たないので含めない（コリオリ因子を入れると、その一部が帯に沿う向きに曲げられる。\cref{sec:terms:coriolis}）。側方流出と、固定アームのスピンオフの吸い込みは$(\omega/\omega_\mathrm{ref})^2$に従う。クランク・ニコルソンの一ステップの両半分では、ノズルと同じくステップ中央の回転数を用いる。これでステップは2次精度を保つ（\cref{sec:time:newton}）。列挙した時刻にはどれもステップが着地するので、傾きの変わり目をまたぐステップはない。\val{"CZ"}モデルもスケジュールとオイラー力を扱う。ノズル（\key{Physics.Source}）は基板の座標系で自身の\key{RotationRate}で回り、スケジュールの影響は受けない。
+
+\subsection{回転座標系のコリオリ力}
+\label{sec:terms:coriolis}
+
+ここまでの流束は、駆動力と粘性だけのつり合いで決まる。基板の座標系では膜にコリオリ力$-2\rho\omega\,\mathbf{e}_z\times\mathbf{u}$も働き、膜厚がエクマン層の厚さ$\delta = \sqrt{\mu_0/(\rho|\omega|)}$程度になると無視できない。たとえば\SI{1000}{\radian\per\second}で回る\SI{50}{\micro\metre}の水膜は$1.6\,\delta$である。膜のつり合いにコリオリ力を残すと（移流の慣性は引き続き省く）、膜厚方向の半放物線の速度分布はエクマン螺旋になる。膜厚方向に一様な駆動力$\mathbf{G}$（体積力や圧力勾配）による流束と、表面張力勾配$\nabla\sigma$によるマランゴニ流束は
+%
+\begin{equation}\label{eq:q-coriolis}
+  \begin{aligned}
+  \mathbf{q} &= \frac{h^{3}}{3\mu}\big[\operatorname{Re}\varphi\,\mathbf{G}
+     + s\operatorname{Im}\varphi\;\mathbf{e}_z\times\mathbf{G}\big]
+   + \frac{h^{2}}{2\mu}\big[\operatorname{Re}\psi\,\nabla\sigma
+     + s\operatorname{Im}\psi\;\mathbf{e}_z\times\nabla\sigma\big],\\
+  \varphi &= \frac{3(\kappa - \tanh\kappa)}{\kappa^{3}},\qquad
+  \psi = \frac{2(1 - \operatorname{sech}\kappa)}{\kappa^{2}}
+  \end{aligned}
+\end{equation}
+%
+となる。ここで$\kappa = (1+i)\,h/\delta$、$s$は$\omega$の符号である。$h \ll \delta$では$\operatorname{Re}\varphi = 1 - \frac{68}{105}(h/\delta)^4 + \dots$、$\operatorname{Im}\varphi = -\frac45 (h/\delta)^2 + \dots$で、回転のない流束と、回転と逆向きに曲がる小さな成分になる。$h \gg \delta$では$h^3\operatorname{Re}\varphi \to \frac34\delta^3$となり、駆動力方向の流束は膜厚とともに増えず、エクマン輸送で頭打ちになる（最大値はその1.09倍で、$h = 1.57\,\delta$のとき）。スピンコーターの軸付近のように、運び去れる量より速く液を供給すると、定常解は存在しない。回転数はその時刻の値を用いる（スケジュールがあれば$\delta$も変わる。静止時は因子が1になる）。
+
+\key{Physics.Centrifugal.Coriolis}を指定する（\cref{sec:ref-physics:centrifugal}）。このとき移動度はすべて実部を含む。風上化した体積力と側方流出には$H^3\operatorname{Re}\varphi$、ポテンシャル項（毛管圧、鉛直重力、分離圧）の面移動度には面の平均高さでの$\operatorname{Re}\varphi$を掛け（どちらかの側が乾いていれば0になる性質は保たれる）、マランゴニ流束には$H^2\operatorname{Re}\psi$を用いる。1次元では、駆動力と直交する成分は$y$方向で、帯に沿ってどこでも同じなので、何も動かさない。例外は、駆動力そのものが変化する$y$成分を持つ場合である。スケジュールのオイラー力$-\dot\omega\,r\,\mathbf{e}_\theta$は帯に沿う向きに曲げられ、外向きに$s\operatorname{Im}\varphi\,\dot\omega\,r$となる（回転数が上がる間は$\operatorname{Im}\varphi < 0$なので内向き）。これに対応する側方流出と、固定アームのスピンオフの吸い込み$2\rho\,(\omega^2 h^3\operatorname{Re}\varphi + s\dot\omega h^3\operatorname{Im}\varphi)/(3\mu)$も加わる。どちらも遠心力項と同じく風上化する。
+
+このバージョンで扱えるのは1次元の\val{"WM"}モデルだけである。2次元モデルではポテンシャル項の勾配と直交する流束も必要なので、指定できない。\val{"CZ"}（速度分布は放物線）、\key{Physics.Slip}、濃度に依存する粘度（\key{Fluid.Viscosity.Exponent}が0以外。$\delta$は$\mu_0$で決める）も指定できない。
 
 \section{溶質マランゴニ効果}
 \label{sec:terms:marangoni}

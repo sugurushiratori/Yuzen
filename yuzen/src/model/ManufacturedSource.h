@@ -86,6 +86,16 @@ struct MmsParams
 	double r0x, r0y;					// the frozen arm [m] (Physics.Centrifugal.Arm)
 	double dOm;							// the angular acceleration [rad/s^2] (schedule)
 	bool   fz;							// the arm is frozen: the *Arm residuals
+	double Om;							// the rotation rate [rad/s] of the moment (signed)
+	bool   cor;							// the Coriolis factors: the *Cor residuals
+};
+
+//  The Coriolis mobilities at a point and their derivatives by h (SI; see
+//  build_cor in tools/mms_generate.py): h^3 Re phi/3, sign(w) h^3 Im phi/3,
+//  h^2 Re psi/2, sign(w) h^2 Im psi/2 of x = h/delta.
+struct MmsCor
+{
+	double mr, dmr, mi, dmi, sr, dsr, si, dsi;
 };
 
 class C_ManufacturedSource

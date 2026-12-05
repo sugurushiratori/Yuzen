@@ -260,6 +260,26 @@ static bool CheckMeaningful(Input &inp)
 		if(cf.ArmDirection != 0 && inp.Grid.Dimension.compare("xyh") != 0)
 			r.Refuse("Physics.Centrifugal.ArmDirection", cf.ArmDirection,
 			         "is a 2-D setting (Grid.Dimension = \"xyh\"); in 1-D the arm points along +x");
+		//  The Coriolis mobility (CoriolisProfile.h, Mobility.h): the Ekman
+		//  depth is that of the base viscosity, so a viscosity that follows
+		//  the concentration is refused, as are slip (the two mobilities are
+		//  not combined), CZ (its velocity profile across the film is the
+		//  no-slip one) and, for now, 2-D (the potential terms need the flux
+		//  across the gradient as well).
+		if(cf.Coriolis && cf.Enable)
+		{
+			const char *k = "Physics.Centrifugal.Coriolis";
+			if(inp.Physics.ConcField.Model.compare("CZ") == 0)
+				r.Refuse(k, 1, "is not implemented for Physics.ConcField.Model = \"CZ\" (use \"WM\")");
+			if(inp.Physics.Slip.Enable && inp.Physics.Slip.Length > 0)
+				r.Refuse(k, 1, "cannot be combined with Physics.Slip");
+			if(inp.Fluid.Viscosity.Exponent != 0)
+				r.Refuse(k, 1, "needs Fluid.Viscosity.Exponent = 0: the Ekman depth is taken at the base viscosity");
+			if(inp.Grid.Dimension.compare("xyh") == 0)
+				r.Refuse(k, 1, "is not implemented in 2-D yet (Grid.Dimension = \"xh\" only)");
+		}
+		if(cf.Coriolis && !cf.Enable)
+			Global::Warning<<"Physics.Centrifugal.Coriolis = true with Physics.Centrifugal.Enable = false: the frame does not rotate and the Coriolis factors are not used."<<nl;
 		if(cf.ArmSet && !cf.Enable)
 			Global::Warning<<"Physics.Centrifugal.Arm is given with Physics.Centrifugal.Enable = false: the centrifugal term is off and the arm is not used."<<nl;
 	}

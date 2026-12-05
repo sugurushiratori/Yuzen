@@ -156,9 +156,11 @@ If your term is a body force whose driving field has no gradient in it, do not
 write the seven members at all: derive from \code{BodyForceKernel<T>} and
 supply only \code{Drive}, \code{DriveFace}, \code{Weight}, \code{Mag},
 \code{SideOutflow}, \code{VelocityField} and \code{VelocitySign}.
-\file{CentrifugalKernel.h} is 155 lines including the license header, and the
-only thing specific to the centrifugal force in it is that the driving field is
-the distance from the rotation axis. If your term is a mobility times the
+\file{CentrifugalKernel.h} is 225 lines including the license header, most of
+them the frozen arm and the rotation schedule; what makes it the centrifugal
+force is that the driving field is the distance from the rotation axis.
+\file{CoriolisBodyKernel.h} derives from it in turn and changes only the drive
+($\mathbf{e}_z\times\mathbf{G}$) and the mobility. If your term is a mobility times the
 gradient of something, copy the skeleton of \file{VerticalGravityKernel.h}
 instead, and implement the seven members of \cref{sec:extending:contract}
 and its face flux (\code{FaceFlux}, after them; \code{BodyForceKernel}

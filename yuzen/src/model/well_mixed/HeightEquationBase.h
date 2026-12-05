@@ -403,6 +403,22 @@ public:
 	double StepDt() const { return _stepDt; }
 	/** @brief The input key of the face interpolation of the upwinded fluxes. */
 	std::string ConvectionKey() const { return C_Interpolation_base4::Key(_ParallelGravity.Scheme().Scheme()); }
+	/**
+	 * @brief The sideways outflow of every term that has one (the
+	 *        centrifugal force, and its part across G with the Coriolis
+	 *        force), and its solute in resin.
+	 */
+	double SideOutflowAll(const Field &f, double *resin) const
+	{
+		double q = _Centrifugal.SideOutflowRate(_crsA, f, resin);
+		if(_CoriolisBody.Enabled())
+		{
+			double rr = 0;
+			q += _CoriolisBody.SideOutflowRate(_crsA, f, &rr);
+			if(resin) *resin += rr;
+		}
+		return q;
+	}
 	/** @brief Whether a limited scheme carries an upwinded flux that is switched on. */
 	bool LimitedUpwind() const
 	{
@@ -435,6 +451,7 @@ protected:
 	typename T::VerticalGravity   _VerticalGravity;
 	typename T::ParallelGravity   _ParallelGravity;
 	typename T::Centrifugal       _Centrifugal;
+	typename T::CoriolisBody      _CoriolisBody;	// e_z x G with the Coriolis force
 	typename T::SolutoCapillarity _SolutoCapillarity;
 	typename T::DisjoiningPressure _DisjoiningPressure;
 	typename T::Source            _Source;
@@ -572,6 +589,8 @@ void WellMixed_HeightEquationBase<T>::RegisterPhysics()
 	_physics.push_back(&_ParallelGravity);
 	_physics.push_back(&_SolutoCapillarity);
 	_physics.push_back(&_Centrifugal);
+	//  After the centrifugal force: it adds to the velocity that one writes
+	_physics.push_back(&_CoriolisBody);
 	//  Appended at the end. When the term is disabled its SetMatrixA is not
 	//  called at all, so the results of a computation that does not use the
 	//  disjoining pressure do not change by a single bit.
@@ -606,6 +625,7 @@ void WellMixed_HeightEquationBase<T>::Build(Input &inp, C_Fluid *prop, C_TimeSte
 	_VerticalGravity.Build(inp.Physics, G, _NonDim, _boundary);
 	_ParallelGravity.Build(inp.Physics, G, _NonDim, _boundary);
 	_Centrifugal.Build(inp.Physics, G, _NonDim, _boundary);
+	_CoriolisBody.Build(inp.Physics, G, _NonDim, _boundary);
 	_SolutoCapillarity.Build(inp.Physics, G, _NonDim, _boundary);
 	_DisjoiningPressure.Build(inp.Physics, G, _NonDim, _boundary);
 	//  The face interpolation of the upwinded fluxes (Numerics.Convection.Height)
@@ -614,6 +634,7 @@ void WellMixed_HeightEquationBase<T>::Build(Input &inp, C_Fluid *prop, C_TimeSte
 			C_Interpolation_base4::FromKeyOr(inp.Numerics.Convection.Height, C_Interpolation_base4::Koren);
 		_ParallelGravity.SetConvectionScheme(hs);
 		_Centrifugal.SetConvectionScheme(hs);
+		_CoriolisBody.SetConvectionScheme(hs);
 		_SolutoCapillarity.SetConvectionScheme(hs);
 	}
 	_Source.Build(inp.Physics, G, _NonDim, _timeStep);
@@ -1354,7 +1375,7 @@ void WellMixed_HeightEquationBase<T>::BeforeNKLoop()
 		}
 	}
 	//  The sideways outflow at the start of the step, as A(h^n) h^n has it
-	_sideOld = _Centrifugal.SideOutflowRate(_crsA, *_field, &_sideOldResin);
+	_sideOld = SideOutflowAll(*_field, &_sideOldResin);
 	//  And what flows out through the open edges there
 	_edgeOld = EdgeFluxRate(*_field);
 
@@ -1460,7 +1481,7 @@ bool WellMixed_HeightEquationBase<T>::AfterNKLoop()
 		//  The sideways outflow of the step, as the solve took it: the
 		//  implicit half at the film the step ended on
 		double rr = 0;
-		const double r = _Centrifugal.SideOutflowRate(_crsA, *_field_guess, &rr);
+		const double r = SideOutflowAll(*_field_guess, &rr);
 		_sideStep      = _theta * r  + (1.0 - _theta) * _sideOld;
 		_sideStepResin = _theta * rr + (1.0 - _theta) * _sideOldResin;
 		//  The same of the open edges (no solute without the concentration)

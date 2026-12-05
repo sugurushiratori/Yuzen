@@ -10,6 +10,7 @@
 
 #include "YuzenUtil.h"
 #include "ManufacturedSource.h"
+#include "CoriolisProfile.h"
 #include "MyMath.h"
 #include <algorithm>
 #include <cmath>
@@ -150,6 +151,8 @@ void C_ManufacturedSource::Build(const Input &inp, const NonDimensionalNumbers &
 	p.fz  = ph.Centrifugal.Enable && ph.Centrifugal.ArmSet;
 	p.r0x = p.fz ? (twoD ? ph.Centrifugal.Arm * std::cos(ph.Centrifugal.ArmDirection) : ph.Centrifugal.Arm) : 0.0;
 	p.r0y = (p.fz && twoD) ? ph.Centrifugal.Arm * std::sin(ph.Centrifugal.ArmDirection) : 0.0;
+	p.Om  = ph.Centrifugal.Enable ? ph.Centrifugal.RotationRate : 0.0;
+	p.cor = ph.Centrifugal.Enable && ph.Centrifugal.Coriolis;
 
 	_L0 = nd.ExtentScale();
 	_H0 = nd.HeightScale();
@@ -280,7 +283,30 @@ MmsParams C_ManufacturedSource::At(double t) const
 	}
 	p.Om2 = w * w;
 	p.dOm = dw;
+	p.Om  = w;
 	return p;
+}
+
+//  The Coriolis mobilities of the manufactured film at the rate of p
+//  (CoriolisProfile.h): x = h/delta, delta = sqrt(mu0/(rho |w|)); at rest
+//  x = 0 and the factors are those of no rotation (phi = psi = 1).
+static MmsCor CoriolisAt(const MmsParams &p, double h)
+{
+	const double k = std::sqrt(p.rho * std::fabs(p.Om) / p.mu0);	// 1/delta
+	const double sg = (p.Om < 0) ? -1.0 : 1.0;
+	coriolis::cplx f, df, g, dg;
+	coriolis::Phi(k * h, f, df);
+	coriolis::Psi(k * h, g, dg);
+	MmsCor m;
+	m.mr  = h*h*h * f.real() / 3.0;
+	m.dmr = h*h * f.real() + h*h*h * k * df.real() / 3.0;
+	m.mi  = sg * h*h*h * f.imag() / 3.0;
+	m.dmi = sg * (h*h * f.imag() + h*h*h * k * df.imag() / 3.0);
+	m.sr  = h*h * g.real() / 2.0;
+	m.dsr = h * g.real() + h*h * k * dg.real() / 2.0;
+	m.si  = sg * h*h * g.imag() / 2.0;
+	m.dsi = sg * (h * g.imag() + h*h * k * dg.imag() / 2.0);
+	return m;
 }
 
 double C_ManufacturedSource::S(double x, double y, double t) const
@@ -297,6 +323,12 @@ double C_ManufacturedSource::S(double x, double y, double t) const
 			q += g.w[i] * (1.0 - g.x[i]) * MmsCZDv(p, x, yy, g.x[i], t);
 		return MmsCZHt(p, x, yy, t) + q;
 	}
+	if(p.cor)
+	{
+		const MmsCor m = CoriolisAt(p, H(x, yy, t));
+		return (p.fz ? MmsHeightResidualArmCor(p, x, yy, t, m) : MmsHeightResidualCor(p, x, yy, t, m))
+		       + Evap(H(x, yy, t), C(x, yy, t), x, yy);
+	}
 	if(p.fz)
 		return (p.lam > 0 ? MmsHeightResidualArmSlip(p, x, yy, t) : MmsHeightResidualArm(p, x, yy, t))
 		       + Evap(H(x, yy, t), C(x, yy, t), x, yy);
@@ -309,6 +341,12 @@ double C_ManufacturedSource::SC(double x, double y, double t) const
 	const double yy = Y(y);
 	const MmsParams p = At(t);
 	const double h = H(x, yy, t), c = C(x, yy, t);
+	if(p.cor)
+	{
+		const MmsCor m = CoriolisAt(p, h);
+		return (p.fz ? MmsConcResidualArmCor(p, x, yy, t, m) : MmsConcResidualCor(p, x, yy, t, m))
+		       - Evap(h, c, x, yy) * c / h;
+	}
 	if(p.fz)
 		return (p.lam > 0 ? MmsConcResidualArmSlip(p, x, yy, t) : MmsConcResidualArm(p, x, yy, t))
 		       - Evap(h, c, x, yy) * c / h;

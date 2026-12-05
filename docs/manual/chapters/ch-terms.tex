@@ -237,7 +237,9 @@ $-\rho\,\dot\omega\,\mathbf{e}_z\times\mathbf{r}$ acts along $\mathbf{e}_\theta$
 with $r$ the arm from the axis or frozen at $R_0$. On a uniform film it moves
 nothing, but on a film that is not uniform it carries liquid round the axis.
 In 1-D the strip is the line through the axis, where $\mathbf{e}_\theta$ is
-across the strip: the Euler force has no component along it and is left out.
+across the strip: the Euler force has no component along it and is left out
+(with the Coriolis factors a part of it is turned along the strip,
+\cref{sec:terms:coriolis}).
 The sideways outflow and the spin-off sink of a frozen arm follow
 $(\omega/\omega_\mathrm{ref})^2$. Both halves of a Crank--Nicolson step take
 the rate of the middle of the step, as the nozzle does, which keeps the step
@@ -246,6 +248,61 @@ step straddles a change of slope. The \val{"CZ"} model takes the schedule
 and the Euler force too. The nozzle (\key{Physics.Source}) turns with its
 own \key{RotationRate} in the frame of the substrate; the schedule does not
 change it.
+
+\subsection{The Coriolis force of the rotating frame}
+\label{sec:terms:coriolis}
+
+The fluxes above balance the forcing against viscosity alone. In the frame
+of the substrate the film also feels the Coriolis force
+$-2\rho\omega\,\mathbf{e}_z\times\mathbf{u}$, and it matters once the film is
+about as thick as the Ekman depth $\delta = \sqrt{\mu_0/(\rho|\omega|)}$: a
+water film of \SI{50}{\micro\metre} at \SI{1000}{\radian\per\second} is $1.6\,\delta$.
+Kept in the balance of the film (still without the advective inertia), it
+turns the half-parabola across the film into the Ekman spiral. The flux of a
+forcing $\mathbf{G}$ that is uniform across the film (a body force or the
+gradient of the pressure) and the Marangoni flux of a surface tension gradient
+$\nabla\sigma$ become
+%
+\begin{equation}\label{eq:q-coriolis}
+  \begin{aligned}
+  \mathbf{q} &= \frac{h^{3}}{3\mu}\big[\operatorname{Re}\varphi\,\mathbf{G}
+     + s\operatorname{Im}\varphi\;\mathbf{e}_z\times\mathbf{G}\big]
+   + \frac{h^{2}}{2\mu}\big[\operatorname{Re}\psi\,\nabla\sigma
+     + s\operatorname{Im}\psi\;\mathbf{e}_z\times\nabla\sigma\big],\\
+  \varphi &= \frac{3(\kappa - \tanh\kappa)}{\kappa^{3}},\qquad
+  \psi = \frac{2(1 - \operatorname{sech}\kappa)}{\kappa^{2}}
+  \end{aligned}
+\end{equation}
+%
+with $\kappa = (1+i)\,h/\delta$ and $s$ the sign of $\omega$. For $h \ll \delta$,
+$\operatorname{Re}\varphi = 1 - \frac{68}{105}(h/\delta)^4 + \dots$ and
+$\operatorname{Im}\varphi = -\frac45 (h/\delta)^2 + \dots$: the flux of no rotation, and a
+small part turned against the rotation. For $h \gg \delta$,
+$h^3\operatorname{Re}\varphi \to \frac34\delta^3$: the flux along the forcing no longer grows
+with the film but saturates at the Ekman transport (its largest value,
+1.09 times that, is at $h = 1.57\,\delta$). A film fed faster than that can carry
+off, near the axis of a spin coater say, has no steady state. The rate is
+that of the moment ($\delta$ follows a schedule; at rest the factors are 1).
+
+Set \key{Physics.Centrifugal.Coriolis} (\cref{sec:ref-physics:centrifugal}).
+Every mobility then carries the real parts: $H^3\operatorname{Re}\varphi$ for the
+upwinded body forces and the sideways outflow, the face mobility of the
+potential terms (capillary pressure, vertical gravity, disjoining pressure)
+times $\operatorname{Re}\varphi$ at the mean height of the face, which still vanishes
+where either side is dry, and $H^2\operatorname{Re}\psi$ for the Marangoni flux. In 1-D
+the parts across the forcing are along $y$ and the same all along the
+strip, so they move nothing, except where the forcing itself has a part
+along $y$ that varies: the Euler force of a schedule, $-\dot\omega\,r\,\mathbf{e}_\theta$,
+is turned along the strip, $s\operatorname{Im}\varphi\,\dot\omega\,r$ outwards (inwards while the
+rate rises, $\operatorname{Im}\varphi < 0$), with its own share of the sideways outflow, and
+of the spin-off sink of a frozen arm, $2\rho\,(\omega^2 h^3\operatorname{Re}\varphi +
+s\dot\omega h^3\operatorname{Im}\varphi)/(3\mu)$. Both are upwinded like the centrifugal term.
+
+This version takes the 1-D \val{"WM"} model only. The 2-D model needs the
+flux across the gradient of the potential terms as well, and is refused, as
+are \val{"CZ"} (its velocity profile is the parabola), \key{Physics.Slip}, and
+a viscosity that follows the concentration (\key{Fluid.Viscosity.Exponent}
+other than 0; $\delta$ is that of $\mu_0$).
 
 \section{Solutal capillarity (Marangoni)}
 \label{sec:terms:marangoni}

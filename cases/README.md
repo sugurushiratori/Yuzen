@@ -28,6 +28,7 @@ elliptical substrate feature, well-mixed concentration.
 | `allphys_1d_reg` | The same with every term on, including gravity and the centrifugal term. **Run this first after changing the solver.** |
 | `allphys_1d_neg_reg` | As above with the body-force signs reversed, so a sign error cannot cancel. |
 | `periodic_1d_reg` | Periodic in *x* instead of symmetric, the step made a centered plateau so that the ends meet. |
+| `spin_patch_1d` | One 100 µm pitch of 2 µm lines on a wafer 50 mm from the axis: the arm frozen, periodic, a 500 → 3000 rpm recipe, Raoult drying, run to dry-out. About 5 s. |
 | `leveling_1d_logout` | A small sinusoid levelling on a periodic film, no concentration, the field written at 141 times spaced logarithmically over seven decades (`Output.FieldData.LogSchedule`). |
 | `concz_1d_reg` | The `CZ` model, `Nx = 60`, concentration resolved through the thickness. |
 | `tutorial_1d` | The tutorial case in the manual's *Your first calculation*. |

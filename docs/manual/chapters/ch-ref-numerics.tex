@@ -393,7 +393,7 @@ Finally, remember that \key{EndTime} is absolute: a restart at
 
 The cross-check behind this manual, \file{tools/doc\_keys.py} (run by
 \code{ctest} as \code{doc\_keys}), compares every block path and key used in
-the 38 input files of \file{cases/}, \file{cases/eq/} and
+the 39 input files of \file{cases/}, \file{cases/eq/} and
 \file{cases/scaling/} included, against what the parser accepts. \Cref{tab:unused-keys} lists what the parser supports
 that no shipped case exercises. These keys are not deprecated and not
 untested in the sense of being known-broken; they are simply outside the
@@ -403,11 +403,10 @@ regression suite does not visit. Check the result rather than assuming it.
 \begin{yzntable}{Parser features not exercised by any case in \file{cases/}\label{tab:unused-keys}}{@{}L{0.30\textwidth} L{0.58\textwidth}@{}}
 \textsf{\bfseries Block} & \textsf{\bfseries Keys never used} \\ \midrule
 root & \key{LengthScaleType}, \key{LengthScale}; every case therefore runs with the capillary length scale. \\
-\key{Physics.Evaporation} & \key{PowerN}, \key{ConcR}, \key{EndConcType}, \key{EndConcValue}; the \val{"PowerN"} concentration law and the dry-out threshold are never covered. \\
-\key{Physics.Centrifugal} & \key{Arm}, \key{ArmDirection}, \key{Coriolis}; every spinning case measures the arm from \key{RotationAxis}, without the Coriolis factors. \code{analytic} (\code{spin\_cor\_*}), \code{mms} (\code{wm\_cor\_*}), \code{restart\_chain} and \code{input\_guards} exercise \key{Coriolis}. \code{analytic} (\code{spin\_arm\_*}, \code{arm\_cz\_vs\_wm\_*}), \code{mms} (\code{wm\_arm\_*}, \code{cz\_arm\_*}), \code{restart\_chain}, \code{input\_guards} and \code{yuzen\_tests} exercise them. \\
+\key{Physics.Evaporation} & \key{PowerN}, \key{ConcR}; the \val{"PowerN"} concentration law is never covered (the dry-out threshold only in \file{spin\_patch\_1d}). \\
+\key{Physics.Centrifugal} & \key{ArmDirection}, \key{Coriolis}; the one case with a frozen arm, \file{spin\_patch\_1d}, is 1-D, and no case uses the Coriolis factors. \code{analytic} (\code{spin\_cor\_*}), \code{mms} (\code{wm\_cor\_*}), \code{restart\_chain} and \code{input\_guards} exercise \key{Coriolis}. \code{analytic} (\code{spin\_arm\_*}, \code{arm\_cz\_vs\_wm\_*}), \code{mms} (\code{wm\_arm\_*}, \code{cz\_arm\_*}), \code{restart\_chain}, \code{input\_guards} and \code{yuzen\_tests} exercise them. \\
 \key{Fluid.Rheology} & The whole block; every case is Newtonian. \code{analytic} (\code{spin\_rheo\_*}), \code{mms} (\code{wm\_ellis\_*}, \code{wm\_carreau\_*}), \code{restart\_chain}, \code{input\_guards} and \code{yuzen\_tests} exercise it. \\
 \key{Physics.LaplacePressure} & \key{Curvature}; every case takes the linear curvature. \code{analytic} (\code{curv\_drop\_1d*}, \code{energy\_full*}, \code{potential\_full\_1d}), \code{mms} (\code{wm\_curv\_*}), \code{restart\_chain}, \code{input\_guards} and \code{yuzen\_tests} exercise it. \\
-\key{Physics.Centrifugal.Schedule} & The whole block; every spinning case turns at a constant \key{RotationRate}. \code{analytic} (\code{spin\_sched\_*}), \code{mms} (\code{wm\_sched\_*}), \code{restart\_chain} and \code{input\_guards} exercise it. \\
 \key{Physics.Slip} & The whole block; every case runs without slip. \code{analytic} (\code{leveling\_slip\_*}, \code{eq\_slip}, \code{wall\_balance\_slip}), \code{mms} (\code{wm\_slip\_1d}, \code{wm\_all\_slip\_1d}) and \code{yuzen\_tests} exercise it. \\
 \key{Physics.Source} & \key{ConcType}; every nozzle case supplies its liquid at the local concentration. \code{analytic} exercises \val{"supplied"} (\code{nozzle\_supplied}, \code{nozzle\_mixing}). \\
 \key{Numerics} & \key{SteadyStateCriterion}, \key{SteadyStateSteps}; the steady-state test always runs with its defaults. \\
@@ -418,8 +417,8 @@ Both \key{LinearSolver} blocks & \key{Backend}; no case pins a backend, so all o
 \key{Output.FieldData} & \key{Times}, \key{ExactTimes}, \key{WritePotential} (\code{analytic} and \code{restart\_roundtrip} exercise it); the listed output times are exercised through a \key{LogSchedule} (\file{leveling\_1d\_logout}), and \key{Times} by \code{input\_guards}. \\
 \key{Output.Energy} & The whole block; \code{analytic} (\code{energy\_*}) and \code{restart\_roundtrip} exercise it. \\
 \key{Output.ProbeList} & The entire \key{Probe} sub-block --- \key{X}, \key{Y}, \key{Z} --- although every case declares an empty \key{ProbeList} with a \key{TimeInterval}. \\
-\key{Initial.SurfaceShape} & \key{RectBump}, \key{FlatPlane}, \key{MexicanHat}, \key{SmoothConvex}, \key{EdgeBump}; only \key{EllipseBump} and (in \file{leveling\_1d\_logout}) \key{PeriodicWave} are used. \\
-\key{Substrate} & \key{RectBump}, \key{PeriodicWave}, \key{FlatPlane}, \key{MexicanHat}, \key{SmoothConvex}; again only \key{EllipseBump}. \\
+\key{Initial.SurfaceShape} & \key{RectBump}, \key{MexicanHat}, \key{SmoothConvex}, \key{EdgeBump}; only \key{EllipseBump}, \key{PeriodicWave} (in \file{leveling\_1d\_logout}) and \key{FlatPlane} (in \file{spin\_patch\_1d}) are used. \\
+\key{Substrate} & \key{PeriodicWave}, \key{FlatPlane}, \key{MexicanHat}, \key{SmoothConvex}; only \key{EllipseBump} and (in \file{spin\_patch\_1d}) \key{RectBump}. \\
 \key{Numerics.ManufacturedSolution} & The whole block, which is for verification only; \code{mms} and \code{input\_guards} write their own inputs with it. \\
 \end{yzntable}
 

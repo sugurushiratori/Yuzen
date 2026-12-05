@@ -323,7 +323,7 @@ Central4では\SI{7.7}{\percent}を移す。クーラン数1以下の\val{"Koren
 \label{sec:ref-numerics:unused}
 
 本マニュアルの記述は、照合ツール\file{tools/doc\_keys.py}（\code{ctest}では\code{doc\_keys}として
-実行する）で裏付けている。このツールは、\file{cases/}の38個の入力ファイル（\file{cases/eq/}と\file{cases/scaling/}を含む）で
+実行する）で裏付けている。このツールは、\file{cases/}の39個の入力ファイル（\file{cases/eq/}と\file{cases/scaling/}を含む）で
 使われているブロックパスとキーをすべて集め、パーサーが受け付けるものと比べる。パーサーは受け付けるが、
 同梱のどのケースも使っていないものを\Cref{tab:unused-keys}に挙げる。これらのキーは非推奨ではなく、
 壊れているとわかっているという意味での未テストでもない。\file{cases/}が網羅していないだけである。
@@ -332,11 +332,10 @@ Central4では\SI{7.7}{\percent}を移す。クーラン数1以下の\val{"Koren
 \begin{yzntable}{\file{cases/}のどのケースも使っていないパーサー機能\label{tab:unused-keys}}{@{}L{0.30\textwidth} L{0.58\textwidth}@{}}
 \textsf{\bfseries ブロック} & \textsf{\bfseries 一度も使われないキー} \\ \midrule
 ルート & \key{LengthScaleType}、\key{LengthScale}。どのケースも毛管長さスケールで実行する。 \\
-\key{Physics.Evaporation} & \key{PowerN}、\key{ConcR}、\key{EndConcType}、\key{EndConcValue}。\val{"PowerN"}濃度則と乾燥しきい値はまったく網羅していない。 \\
-\key{Physics.Centrifugal} & \key{Arm}、\key{ArmDirection}、\key{Coriolis}。回転するケースはどれもアームを\key{RotationAxis}から測り、コリオリ因子を使わない。\key{Coriolis}は\code{analytic}（\code{spin\_cor\_*}）、\code{mms}（\code{wm\_cor\_*}）、\code{restart\_chain}、\code{input\_guards}が使う。\code{analytic}（\code{spin\_arm\_*}、\code{arm\_cz\_vs\_wm\_*}）、\code{mms}（\code{wm\_arm\_*}、\code{cz\_arm\_*}）、\code{restart\_chain}、\code{input\_guards}、\code{yuzen\_tests}が使う。 \\
+\key{Physics.Evaporation} & \key{PowerN}、\key{ConcR}。\val{"PowerN"}濃度則はまったく網羅していない（乾燥しきい値を使うのは\file{spin\_patch\_1d}だけである）。 \\
+\key{Physics.Centrifugal} & \key{ArmDirection}、\key{Coriolis}。アームを固定するケースは1次元の\file{spin\_patch\_1d}だけであり、コリオリ因子を使うケースはない。\key{Coriolis}は\code{analytic}（\code{spin\_cor\_*}）、\code{mms}（\code{wm\_cor\_*}）、\code{restart\_chain}、\code{input\_guards}が使う。\code{analytic}（\code{spin\_arm\_*}、\code{arm\_cz\_vs\_wm\_*}）、\code{mms}（\code{wm\_arm\_*}、\code{cz\_arm\_*}）、\code{restart\_chain}、\code{input\_guards}、\code{yuzen\_tests}が使う。 \\
 \key{Fluid.Rheology} & ブロック全体。どのケースもニュートン流体である。\code{analytic}（\code{spin\_rheo\_*}）、\code{mms}（\code{wm\_ellis\_*}、\code{wm\_carreau\_*}）、\code{restart\_chain}、\code{input\_guards}、\code{yuzen\_tests}が使う。 \\
 \key{Physics.LaplacePressure} & \key{Curvature}。どのケースも線形の曲率を用いる。\code{analytic}（\code{curv\_drop\_1d*}、\code{energy\_full*}、\code{potential\_full\_1d}）、\code{mms}（\code{wm\_curv\_*}）、\code{restart\_chain}、\code{input\_guards}、\code{yuzen\_tests}が使う。 \\
-\key{Physics.Centrifugal.Schedule} & ブロック全体。回転するケースはどれも一定の\key{RotationRate}で回る。\code{analytic}（\code{spin\_sched\_*}）、\code{mms}（\code{wm\_sched\_*}）、\code{restart\_chain}、\code{input\_guards}が使う。 \\
 \key{Physics.Slip} & ブロック全体。どのケースもすべりなしで実行する。\code{analytic}（\code{leveling\_slip\_*}、\code{eq\_slip}、\code{wall\_balance\_slip}）、\code{mms}（\code{wm\_slip\_1d}、\code{wm\_all\_slip\_1d}）、\code{yuzen\_tests}が使う。 \\
 \key{Physics.Source} & \key{ConcType}。ノズルのケースはすべて局所濃度で液体を供給する。\val{"supplied"}は\code{analytic}が使う（\code{nozzle\_supplied}、\code{nozzle\_mixing}）。 \\
 \key{Numerics} & \key{SteadyStateCriterion}、\key{SteadyStateSteps}。定常状態判定は常に既定値で動く。 \\
@@ -347,8 +346,8 @@ Central4では\SI{7.7}{\percent}を移す。クーラン数1以下の\val{"Koren
 \key{Output.FieldData} & \key{Times}、\key{ExactTimes}、\key{WritePotential}（\code{analytic}と\code{restart\_roundtrip}が使う）。出力時刻のリストは\key{LogSchedule}経由で使い（\file{leveling\_1d\_logout}）、\key{Times}は\code{input\_guards}が使う。 \\
 \key{Output.Energy} & ブロック全体。\code{analytic}（\code{energy\_*}）と\code{restart\_roundtrip}が使う。 \\
 \key{Output.ProbeList} & \key{Probe}サブブロック全体（\key{X}、\key{Y}、\key{Z}）。ただし、どのケースも\key{TimeInterval}付きの空の\key{ProbeList}を宣言している。 \\
-\key{Initial.SurfaceShape} & \key{RectBump}、\key{FlatPlane}、\key{MexicanHat}、\key{SmoothConvex}、\key{EdgeBump}。使うのは\key{EllipseBump}と\key{PeriodicWave}（\file{leveling\_1d\_logout}）だけである。 \\
-\key{Substrate} & \key{RectBump}、\key{PeriodicWave}、\key{FlatPlane}、\key{MexicanHat}、\key{SmoothConvex}。こちらも使うのは\key{EllipseBump}だけである。 \\
+\key{Initial.SurfaceShape} & \key{RectBump}、\key{MexicanHat}、\key{SmoothConvex}、\key{EdgeBump}。使うのは\key{EllipseBump}、\key{PeriodicWave}（\file{leveling\_1d\_logout}）、\key{FlatPlane}（\file{spin\_patch\_1d}）だけである。 \\
+\key{Substrate} & \key{PeriodicWave}、\key{FlatPlane}、\key{MexicanHat}、\key{SmoothConvex}。使うのは\key{EllipseBump}と\key{RectBump}（\file{spin\_patch\_1d}）だけである。 \\
 \key{Numerics.ManufacturedSolution} & ブロック全体。検証専用であり、\code{mms}と\code{input\_guards}がこれを使う入力を独自に書く。 \\
 \end{yzntable}
 

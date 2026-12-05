@@ -70,7 +70,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CASES = os.path.join(ROOT, "cases")
 
 #  The order of tab:cases-runtimes.
-ORDER = ["smoke_1d", "leveling_1d_reg", "periodic_1d_reg", "leveling_1d_logout", "tutorial_1d", "allphys_1d_reg",
+ORDER = ["smoke_1d", "leveling_1d_reg", "periodic_1d_reg", "spin_patch_1d", "leveling_1d_logout", "tutorial_1d", "allphys_1d_reg",
          "allphys_1d_neg_reg", "concz_1d_reg", "nozzle_1d_offset", "nozzle_1d_fixed",
          "nozzle_1d_rotating", "allphys_2d_reg", "leveling_2d_reg", "leveling_2d_tight_reg",
          "leveling_2d_fine_reg", "concz_2d", "stress_all", "stress_dt", "stress_coupling",

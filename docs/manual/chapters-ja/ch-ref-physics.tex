@@ -149,7 +149,7 @@
   \key{EndConcValue}は\key{Enable}の値によらず適用される。\key{Physics.Evaporation}を省いたファイルでも既定値\val{0.95}が使われる。そのため、蒸発以外の要因で濃度がしきい値に達した膜は、蒸発が無効でも\code{Dry out}で終了する。
 \end{warn}
 
-\key{PowerN}、\key{ConcR}、\key{EndConcType}、\key{EndConcValue}を使うケースは、\file{cases/}にはない。
+\key{PowerN}と\key{ConcR}を使うケースは\file{cases/}にはない。\key{EndConcType}と\key{EndConcValue}を使うのは\file{spin\_patch\_1d}だけである。
 
 \section{\key{Physics.Source}}
 \label{sec:ref-physics:source}

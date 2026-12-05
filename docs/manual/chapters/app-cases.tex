@@ -2,7 +2,7 @@
 \chapter{The example cases}
 \label{ch:cases}
 
-\file{cases/} holds 30 cases. They are not decoration: most of them are
+\file{cases/} holds 31 cases. They are not decoration: most of them are
 regression cases, and several are the exact inputs behind numbers quoted in
 \cref{ch:verification}. \textbf{The cases are the \file{.toml} files}; that is
 what to read, copy and run.
@@ -32,6 +32,7 @@ anything in the solver.
 \file{allphys\_1d\_reg.toml}   & 0.2  & The same case with every term but the disjoining pressure, slip and the nozzle enabled, including vertical and in-plane gravity and the centrifugal term. \\
 \file{allphys\_1d\_neg\_reg.toml}& 0.2 & As above with the signs of the body-force terms reversed, so that a sign error does not cancel. \\
 \file{periodic\_1d\_reg.toml}  & 0.2  & Periodic in $x$ instead of symmetric, with the baseline's step made a plateau centered in the domain so that the film and the substrate meet themselves at the seam. \\
+\file{spin\_patch\_1d.toml}    & dry-out & One pitch, \SI{100}{\micro\metre}, of lines \SI{2}{\micro\metre} tall on a wafer, \SI{50}{\milli\metre} from the axis: the arm frozen (\cref{sec:terms:frozen-arm}), periodic edges, a recipe of 500 and then \SI{3000}{rpm} (\key{Physics.Centrifugal.Schedule}), Raoult drying with a viscosity that rises steeply (a hundredfold by $c = 0.66$), run to dry-out (\key{EndConcValue}, about \SI{7}{\second}). \\
 \file{leveling\_1d\_logout.toml} & 1.0 & A small sinusoid levelling on a periodic film, no concentration, the field written at 141 times spaced logarithmically from $10^{-7}$ to \SI{1}{\second} and landed on (\cref{sec:ref-output:listed}); \code{analytic} checks it against the decay rate. \\
 \file{concz\_1d\_reg.toml}     & 0.5  & The \val{"CZ"} model, $N_x = 60$, concentration resolved through the thickness. \\
 \file{tutorial\_1d.toml}       & 0.5  & The tutorial case of \cref{ch:firstrun}. \\
@@ -165,7 +166,7 @@ of the equilibrium droplet is within \SI{1}{\percent} of the requested one.
 \section{What to expect when you run them}
 \label{sec:cases:warnings}
 
-All 30 cases terminate normally. \Cref{tab:cases-runtimes} is a complete run,
+All 31 cases terminate normally. \Cref{tab:cases-runtimes} is a complete run,
 single-threaded, with \key{Backend} left at its \val{"auto"} default, on one
 core of an otherwise idle node with two Intel Xeon CPU Max 9480 (56 cores
 each, up to \SI{3.5}{\giga\hertz}) --- treat the times as relative, not
@@ -176,11 +177,12 @@ on one thread that is the wall-clock time of the run on an otherwise idle
 machine. \file{tools/case\_runtimes.py} measures the table
 (\cref{sec:env:tools}).
 
-\begin{yzntable}{All 30 cases, run single-threaded\label{tab:cases-runtimes}}{@{}L{0.21\textwidth} d L{0.30\textwidth} d@{}}
+\begin{yzntable}{All 31 cases, run single-threaded\label{tab:cases-runtimes}}{@{}L{0.21\textwidth} d L{0.30\textwidth} d@{}}
 \textsf{\bfseries Case} & \textsf{\bfseries Time [s]} & \textsf{\bfseries Termination} & \textsf{\bfseries Warnings}\\ \midrule
 \file{smoke\_1d}             &   0.27 & EndTime &    0 \\
 \file{leveling\_1d\_reg}     &   0.55 & EndTime &    0 \\
 \file{periodic\_1d\_reg}     &   0.57 & EndTime &    0 \\
+\file{spin\_patch\_1d}       &    4.8 & Dry out &    2 \\
 \file{leveling\_1d\_logout}  &   0.12 & EndTime &    0 \\
 \file{tutorial\_1d}          &   0.70 & EndTime &    0 \\
 \file{allphys\_1d\_reg}      &    1.0 & EndTime &    0 \\
@@ -215,7 +217,7 @@ second. That is not a silent failure --- they use a time step a hundred times
 larger with adaptive stepping switched off, so they reach \key{EndTime} in
 about twenty steps.
 
-Two cases emit warnings, and those warnings are expected rather than
+Three cases emit warnings, and those warnings are expected rather than
 symptoms. \file{stress\_wetting} starts from a slab meeting a precursor film,
 far from equilibrium. Its \key{InitialDt} is far too long for that start: in
 the first step the Newton correction stagnates far above the floor of
@@ -229,7 +231,12 @@ so are the results, to the bit. \file{Warnings.txt} reports the first such cut, 
 correction stagnated}. \file{nozzle\_1d\_rotating} reports the Courant
 number of the upwinded film-height fluxes past one
 (\cref{sec:ref-numerics:convection}), where the film piles up against the
-wall: two lines, the first such step and the count at the end. When checking that a change
+wall: two lines, the first such step and the count at the end.
+\file{spin\_patch\_1d} reports the same in almost every step: the uniform
+force of the frozen arm carries the pattern of the free surface across the
+patch far faster than one cell a step. The film has no front there for a
+limited scheme to protect, and the result converges with the step all the
+same. When checking that a change
 did no harm, compare the warning counts against the previous run rather than
 requiring zero.
 

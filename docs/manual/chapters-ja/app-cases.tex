@@ -2,7 +2,7 @@
 \chapter{例題ケース}
 \label{ch:cases}
 
-\file{cases/}には30のケースを収めている。単なる見本ではなく、大半は回帰ケースであり、いくつかは
+\file{cases/}には31のケースを収めている。単なる見本ではなく、大半は回帰ケースであり、いくつかは
 \cref{ch:verification}で引用する数値を得たときの入力そのものである。\textbf{ケースの実体は\file{.toml}ファイルである}。
 読む、コピーする、実行するのはこのファイルである。
 
@@ -29,6 +29,7 @@
 \file{allphys\_1d\_reg.toml}   & 0.2  & 同じケースで、分離圧、すべり、ノズル以外の項をすべて有効にしたもの。鉛直重力、面内重力、遠心力の項も含む。 \\
 \file{allphys\_1d\_neg\_reg.toml}& 0.2 & 上と同じで、体積力の項の符号を反転したもの。符号の誤りが打ち消し合って見逃されるのを防ぐ。 \\
 \file{periodic\_1d\_reg.toml}  & 0.2  & 境界を対称ではなく$x$方向の周期境界としたもの。基準ケースの段差を計算領域の中央の台地状に置き換え、液膜と基板が継ぎ目で反対側の端とつながるようにしている。 \\
+\file{spin\_patch\_1d.toml}    & 乾燥まで & ウェハー上の高さ\SI{2}{\micro\metre}のラインの1周期\SI{100}{\micro\metre}を、軸から\SI{50}{\milli\metre}の位置で解く。アームを固定し（\cref{sec:terms:frozen-arm}）、周期境界とする。回転は500から\SI{3000}{rpm}へのレシピ（\key{Physics.Centrifugal.Schedule}）、Raoult則の乾燥で粘度は急に上がり（$c = 0.66$で百倍）、乾燥（\key{EndConcValue}、約\SI{7}{\second}）まで計算する。 \\
 \file{leveling\_1d\_logout.toml} & 1.0 & 周期的な液膜上で小さな正弦波がレベリングするケース。濃度は扱わない。場は$10^{-7}$から\SI{1}{\second}まで対数間隔にとった141の時刻に、時刻ちょうどに合わせて書き出す（\cref{sec:ref-output:listed}）。減衰率は\code{analytic}で解析解と照合する。 \\
 \file{concz\_1d\_reg.toml}     & 0.5  & \val{"CZ"}モデル、$N_x = 60$。濃度を膜厚方向にも解像する。 \\
 \file{tutorial\_1d.toml}       & 0.5  & \cref{ch:firstrun}のチュートリアルケース。 \\
@@ -144,7 +145,7 @@ sec:verification:spreading}の結果は、これらのケースから得た。
 \section{実行結果の目安}
 \label{sec:cases:warnings}
 
-30のケースはすべて正常終了する。\Cref{tab:cases-runtimes}は、全ケースを単一スレッドで、
+31のケースはすべて正常終了する。\Cref{tab:cases-runtimes}は、全ケースを単一スレッドで、
 \key{Backend}を既定値の\val{"auto"}のまま実行した結果である。実行には、Intel Xeon CPU Max 9480
 （各56コア、最大\SI{3.5}{\giga\hertz}）を二基搭載し、ほかに負荷のないノードの一コアを用いた。
 時間は絶対値ではなく相対値として解釈されたい。値はそれぞれ三回実行した中の最短値である。
@@ -152,11 +153,12 @@ sec:verification:spreading}の結果は、これらのケースから得た。
 CPU時間（ユーザー時間とシステム時間の和）である。単一スレッドなので、ほかに負荷のないマシンでは
 経過時間に等しい。この表は\file{tools/case\_runtimes.py}で測定した（\cref{sec:env:tools}）。
 
-\begin{yzntable}{全30ケースの単一スレッドでの実行結果\label{tab:cases-runtimes}}{@{}L{0.21\textwidth} d L{0.30\textwidth} d@{}}
+\begin{yzntable}{全31ケースの単一スレッドでの実行結果\label{tab:cases-runtimes}}{@{}L{0.21\textwidth} d L{0.30\textwidth} d@{}}
 \textsf{\bfseries ケース} & \textsf{\bfseries 時間 [s]} & \textsf{\bfseries 終了理由} & \textsf{\bfseries 警告数}\\ \midrule
 \file{smoke\_1d}             &   0.27 & EndTime &    0 \\
 \file{leveling\_1d\_reg}     &   0.55 & EndTime &    0 \\
 \file{periodic\_1d\_reg}     &   0.57 & EndTime &    0 \\
+\file{spin\_patch\_1d}       &    4.8 & Dry out &    2 \\
 \file{leveling\_1d\_logout}  &   0.12 & EndTime &    0 \\
 \file{tutorial\_1d}          &   0.70 & EndTime &    0 \\
 \file{allphys\_1d\_reg}      &    1.0 & EndTime &    0 \\
@@ -190,7 +192,7 @@ CPU時間（ユーザー時間とシステム時間の和）である。単一�
 百倍大きな時間刻みを用い、適応時間刻みを無効にしているので、約二十ステップで
 \key{EndTime}に達するのである。
 
-二つのケースが警告を出すが、問題の兆候ではなく想定どおりの警告である。
+三つのケースが警告を出すが、問題の兆候ではなく想定どおりの警告である。
 \file{stress\_wetting}は、前駆膜に接する板状の液という、平衡から遠い状態から計算を始める。
 この初期状態に対して\key{InitialDt}は長すぎる。最初のステップでは、ニュートン修正量が
 \cref{sec:convergence:floor}の下限よりはるかに大きい、初回の値の0.068倍から25倍の範囲で停滞する。
@@ -201,7 +203,8 @@ CPU時間（ユーザー時間とシステム時間の和）である。単一�
 \code{Steps failed: the Newton
 correction stagnated}の項目に数えられる。\file{nozzle\_1d\_rotating}は、液膜が壁に向かって盛り上がる
 箇所で、風上化した膜厚流束のクーラン数が1を超えたことを報告する（\cref{sec:ref-numerics:convection}）。
-報告は、最初に超えたステップと最後の総数の二行である。変更による悪影響がないことを確かめるときは、
+報告は、最初に超えたステップと最後の総数の二行である。
+\file{spin\_patch\_1d}も同じ報告をほぼ毎ステップで出す。固定アームの一様な力が、自由表面の模様を1ステップに1セルよりはるかに速く区画内で運ぶためである。この膜には制限付きスキームが守るべき前線がなく、結果は時間刻みに対して収束する。変更による悪影響がないことを確かめるときは、
 警告がゼロであることを求めるのではなく、警告の数を以前の実行と比べる。
 
 \section{全ケースの実行}

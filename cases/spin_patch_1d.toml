@@ -1,0 +1,200 @@
+#  spin_patch_1d -- One pitch of a line/space pattern on a spinning wafer,
+#  from the deposited film to dry-out.
+#
+#  The domain is one period, 100 um, of lines 2 um tall and 50 um wide (a
+#  RectBump on the substrate), 50 mm from the axis. That far out the pitch
+#  is a small patch of the wafer, so the arm of the centrifugal force is
+#  frozen at r0 (Physics.Centrifugal.Arm): the force is uniform over the
+#  patch, the edges are Periodic, and every cell loses the spin-off of the
+#  axisymmetric film, 2 rho w^2 h^3 / (3 mu). The rate follows a recipe
+#  ([Physics.Centrifugal.Schedule]): spreading at 500 rpm, a ramp to
+#  3000 rpm, then casting. The solvent evaporates (Raoult), the viscosity
+#  rises steeply with the concentration, and the run ends at dry-out, when
+#  the mean concentration passes Physics.Evaporation.EndConcValue, about
+#  7 s in, the free surface 1.9 um higher over the lines than over the
+#  spaces, the film 0.9 to 2 um thick.
+#
+#  Warnings.txt reports the Courant number of the Koren-limited film-height
+#  fluxes above 1 (two lines): the uniform force carries the pattern of the
+#  free surface across the patch far faster than one cell a step. It only
+#  reports; the film here has no front for a limited scheme to protect, and
+#  the result converges with the time step all the same.
+SolverName = "Yuzen-1.0"
+InputFormatVersion = "1.0"
+JobName = "spin_patch_1d"
+
+[Grid]
+Dimension = "xh"
+Xmin = -50e-6
+Xmax = 50e-6
+Ymin = -1
+Ymax = 1
+Nx = 200
+Ny = 1
+Nz = 1
+
+[Initial]
+
+[Initial.Concentration]
+Type = "uniform"
+Value = 0.2
+
+#  The deposited film: 20 um of liquid over the pattern, its surface flat
+[Initial.SurfaceShape]
+TotalHeight = 20e-6
+PrecursorRatio = 0.0
+
+[Initial.SurfaceShape.FlatPlane]
+Order = 0
+CreateType = "add"
+Height = 1.0
+Center = [0.0, 0.0]
+Angle = [0.0, 0.0]
+
+#  The lines: 2 um (0.2 of 10 um) tall, 50 um wide, rims softened over 2 um
+[Substrate]
+TotalHeight = 10e-6
+
+[Substrate.RectBump]
+Order = 0
+CreateType = "add"
+Base = 0.0
+Height = 0.2
+Center = [0.0, 0.0]
+Width = [50e-6, 1.0]
+SlopeWidth = [20e-6, 20e-6]
+
+[Fluid]
+Name = "resist"
+
+[Fluid.Density]
+Value = 1000.0
+
+[Fluid.SurfaceTension]
+BaseValue = 30.0e-3
+BaseConc = 0.2
+Coef = 5e-3
+
+#  5 mPa s as deposited, a hundred times that at c = 0.66
+[Fluid.Viscosity]
+BaseValue = 5.0e-3
+BaseConc = 0.2
+Exponent = 10.0
+
+[Fluid.Diffusivity]
+BaseValue = 1.0e-9
+BaseConc = 0.2
+Exponent = -7.0
+
+[Fluid.MolarMass]
+Solvent = 100
+Resin = 2000
+
+[Physics]
+
+[Physics.ConcField]
+Model = "WM"
+EnableConvection = true
+EnableDiffusion = true
+
+[Physics.LaplacePressure]
+Enable = true
+
+[Physics.SolutoCapillarity]
+Enable = true
+
+[Physics.VerticalGravity]
+Enable = true
+Acceleration = 9.80665
+
+[Physics.HorizontalGravity]
+Enable = false
+Acceleration = [0.0, 0.0]
+
+#  The patch 50 mm from the axis; the rate from the schedule below
+[Physics.Centrifugal]
+Enable = true
+RotationRate = 0.0
+Arm = 50e-3
+
+#  500 rpm for 2 s, up to 3000 rpm in 0.5 s, held
+[Physics.Centrifugal.Schedule]
+Times = [0.0, 2.0, 2.5]
+Rates = [52.36, 52.36, 314.16]
+
+[Physics.Evaporation]
+Enable = true
+Coef = 1e-6
+ConcFunc = "Raoult"
+SpatialFunc = "uniform"
+EndConcType = "mean"
+EndConcValue = 0.9
+
+[Boundary]
+
+[Boundary.XminBC]
+Type = "Periodic"
+
+[Boundary.XmaxBC]
+Type = "Periodic"
+
+[Boundary.YminBC]
+Type = "Symmetry"
+
+[Boundary.YmaxBC]
+Type = "Symmetry"
+
+[Output]
+Dimensioned = true
+Overwrite = true
+
+[Output.FieldData]
+TimeInterval = 1.0
+NeutralFile = true
+VTKFile = false
+
+[Output.GeneralHistory]
+TimeInterval = 0.05
+
+[Output.CalcInfo]
+TimeInterval = 0.05
+
+[Output.ProbeList]
+TimeInterval = 0.05
+
+[Numerics]
+InitialDt = 1e-4
+MaxSteps = 4000000000
+EndTime = 60.0
+
+[Numerics.TimeStepControl]
+Enable = true
+MaxDtFactor = 1.0e10
+MinDt = 1.0e-15
+Criterion = 1e-3
+KeepSteps = 50
+ChangeFactor = 0.75
+
+[Numerics.HeightEquation]
+NewtonMaxIterations = 50
+NewtonEpsilon = 1e-12
+
+[Numerics.HeightEquation.LinearSolver]
+MaxIterations = 8000
+Epsilon = 1e-13
+RowScaling = true
+PreconditionType = "ILU"
+
+[Numerics.ConcEquation]
+
+[Numerics.ConcEquation.LinearSolver]
+MaxIterations = 5000
+Epsilon = 1e-13
+RowScaling = true
+PreconditionType = "ILU"
+
+[Restart]
+Enable = false
+FileName = "Stage1_fin.dat"
+RestartTime = 0
+FileIndex = 0

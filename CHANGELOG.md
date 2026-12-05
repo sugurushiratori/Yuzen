@@ -119,6 +119,12 @@ bit-identical output (the shipped cases compared file by file).
   the Jacobian against finite differences on such films, and by restart
   chains, bit for bit.
 
+- **A shipped example of a pattern on a spinning wafer**, `cases/spin_patch_1d.toml`:
+  one 100 µm pitch of 2 µm lines 50 mm from the axis with the arm frozen and
+  periodic edges, a 500 → 3000 rpm recipe, Raoult drying with a viscosity
+  that rises steeply (a hundredfold by c = 0.66), run to dry-out (about 7 s;
+  5 s of computing).
+
 ### Changed
 
 - **After a breakdown of AMGCL's BiCGStab the system is solved with the

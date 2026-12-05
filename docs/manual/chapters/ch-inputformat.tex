@@ -131,13 +131,15 @@ work the same way: a block fetched with a bare \code{getBlockSize} or
 \code{getBlock} is required, one fetched inside a
 \code{try \dots{} catch(BlockNotFound)} is optional.
 
-Thirteen keys are required outright across the whole file. They are \key{SolverName}
+Fifteen keys are required outright across the whole file. They are \key{SolverName}
 and \key{JobName} at root level, \key{Dimension}, \key{Nx}, \key{Xmin} and
 \key{Xmax} in \key{Grid}, \key{Value} in \key{Initial.Concentration},
 \key{Model} in \key{Physics.ConcField} (only when that block is present),
 \key{InitialDt} in \key{Numerics}, \key{X} in every
 \key{Output.ProbeList.Probe}, and \key{Start}, \key{End} and \key{PerDecade}
-in \key{Output.FieldData.LogSchedule} (only when that block is present). Everything else has a built-in default. In the
+in \key{Output.FieldData.LogSchedule} (only when that block is present), and
+\key{Times} and \key{Rates} in \key{Physics.Centrifugal.Schedule} (only when
+that block is present). Everything else has a built-in default. In the
 reference chapters a required key is marked \reqd{} in the default column.
 
 An optional block that is left out reads as an empty one: each of its keys
@@ -303,7 +305,7 @@ the two root-level keys stand at the top, before any header.
 
 \Cref{tab:file-map} lists everything that may appear at the top level of an
 input file, and where in this part of the manual to find its keys. The
-parser of this version reads 58 block paths, 54 of which carry keys, and 231
+parser of this version reads 59 block paths, 55 of which carry keys, and 233
 key entries in total.
 
 \begin{yzntable}{Every top-level block, and where it is documented\label{tab:file-map}}{@{}L{0.20\textwidth} L{0.13\textwidth} L{0.11\textwidth} L{0.44\textwidth}@{}}

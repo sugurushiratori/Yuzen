@@ -11,6 +11,7 @@
 #define _NONDIMENSIONAL_NUMBERS_INCLUDED_
 
 #include <string>
+#include <vector>
 #include <cmath>
 using std::string;
 
@@ -95,7 +96,30 @@ public:
 	double Bo() const {return _Bo;}		//Bond number; gravity normal to the substrate
 	double Pgx() const {return _Pgx;}	//in-plane gravity (x), for a tilted substrate
 	double Pgy() const {return _Pgy;}	//in-plane gravity (y)
-	double Sp() const {return _Sp;}		//Spin number; centrifugal force (spin coating)
+	double Sp() const {return _Sp * _spinF2;}	//Spin number; centrifugal force (spin coating), at the time last set (SetSpinTime)
+	/**
+	 * @brief The spin number of the reference rate: RotationRate, or with a
+	 *        schedule the largest |rate| it lists. Sp() is this times
+	 *        (w(t)/w_ref)^2 (1 without a schedule).
+	 */
+	double SpRef() const {return _Sp;}
+	/** @brief Whether the rotation rate follows [Physics.Centrifugal.Schedule]. */
+	bool SpinScheduled() const {return !_schedT.empty();}
+	/**
+	 * @brief Evaluate the schedule at the dimensionless time t: Sp() then
+	 *        holds Sp_ref (w(t)/w_ref)^2, and SpinF1() the angular
+	 *        acceleration as (dw/dt)/w_ref^2 (the ratio of the Euler force
+	 *        to the centrifugal force of the reference rate per unit arm).
+	 *        At a breakpoint dw/dt is that of the interval after it. Does
+	 *        nothing without a schedule.
+	 */
+	void SetSpinTime(double t);
+	/** @brief (w(t)/w_ref)^2 at the time last set; 1 without a schedule. */
+	double SpinF2() const {return _spinF2;}
+	/** @brief (dw/dt)/w_ref^2 at the time last set; 0 without a schedule. */
+	double SpinF1() const {return _spinF1;}
+	/** @brief The breakpoints of the schedule, dimensionless (empty without one). */
+	const std::vector<double>& SpinBreakpoints() const {return _schedT;}
 	double Dp() const {return _Dp;}		//coefficient of the disjoining pressure; fixed by the equilibrium contact angle theta_e
 	/** @brief The mobilities of the film, with the slip length Lambda = lambda/h0 (Physics.Slip; Mobility.h). */
 	const Mobility& Mob() const {return _mob;}
@@ -166,6 +190,11 @@ private:
 	double _Pgx;
 	double _Pgy;
 	double _Sp;
+	//  The rotation schedule: breakpoints (dimensionless time) and the rates
+	//  there over w_ref; the factors at the time last set
+	std::vector<double> _schedT, _schedW;
+	double _spinF2 = 1.0, _spinF1 = 0.0;
+	double _spinAccel = 0.0;	// 1/(w_ref T0): dW/dT to (dw/dt)/w_ref^2
 	double _Dp;
 	double _HStar;
 	Mobility _mob;

@@ -8,7 +8,10 @@ guard every one of them would run to completion -- a misspelled key keeping its
 default, a one-sided Periodic or a CZ Pinning edge taken as Symmetry, a
 Periodic edge on a rotating film (which is not periodic; with the arm
 frozen, Physics.Centrifugal.Arm, it is, and runs, while a negative arm,
-a direction in 1-D or without the arm, and the arm with CZ are refused), a
+a direction in 1-D or without the arm, and the arm with CZ are refused; a
+rotation schedule runs, one with fewer than two times, a missing rate, a
+first time other than 0, times out of order, a value that is not finite, or
+a RotationRate as well is refused), a
 pinned wall facing a film of full thickness failing only after many cut time
 steps, with nothing in its messages about the wall. Each must stop at once
 and say why; the
@@ -185,6 +188,25 @@ def plan():
          "ArmDirection is given without Physics.Centrifugal.Arm"),
         ("arm_cz", arm(spin(cz), "Arm = 0.03"), False,
          "the frozen arm is not implemented for Physics.ConcField.Model = \"CZ\""),
+        #  [Physics.Centrifugal.Schedule]: the rate in time. Two times or
+        #  more, the first 0, ascending, a rate for each, finite; not with a
+        #  RotationRate. A valid one runs, in 1-D and in 2-D.
+        ("schedule_1d", sched(spin(zero_rate(lv)), "[0.0, 0.01, 0.02]", "[0.0, 50.0, 20.0]"), True,
+         "Program normally terminated"),
+        ("schedule_2d", sched(spin(zero_rate(few_steps(case("leveling_2d_reg")))), "[0.0, 0.01]", "[0.0, 50.0]"), True,
+         "Program normally terminated"),
+        ("schedule_one_time", sched(spin(zero_rate(lv)), "[0.0]", "[10.0]"), False,
+         "must list at least two times"),
+        ("schedule_lengths", sched(spin(zero_rate(lv)), "[0.0, 0.01]", "[10.0]"), False,
+         "must have one rate for each of Times"),
+        ("schedule_start", sched(spin(zero_rate(lv)), "[0.001, 0.01]", "[10.0, 20.0]"), False,
+         "must start at 0"),
+        ("schedule_order", sched(spin(zero_rate(lv)), "[0.0, 0.02, 0.01]", "[10.0, 20.0, 5.0]"), False,
+         "must be strictly ascending"),
+        ("schedule_nan", sched(spin(zero_rate(lv)), "[0.0, 0.01]", "[10.0, nan]"), False,
+         "is not a finite number"),
+        ("schedule_with_rate", sched(spin(lv), "[0.0, 0.01]", "[10.0, 20.0]"), False,
+         "Physics.Centrifugal.RotationRate and [Physics.Centrifugal.Schedule] are both given"),
         #  The nozzle's liquid at its own concentration (ConcType =
         #  "supplied") takes Conc as a mass fraction: outside [0, 1] it is
         #  refused; with the default "local" Conc is not used, and runs.
@@ -477,6 +499,16 @@ def flat(s):
 def spin(s):
     """The case with the centrifugal term on."""
     return sub(s, r"^(\[Physics\.Centrifugal\]\n)Enable = false", r"\g<1>Enable = true")
+
+
+def zero_rate(s):
+    """The case with Physics.Centrifugal.RotationRate = 0."""
+    return sub(s, r"^(\[Physics\.Centrifugal\]\n(?:[^\[\n].*\n)*?)RotationRate = [^\n]*$", r"\g<1>RotationRate = 0.0")
+
+
+def sched(s, times, rates):
+    """The case with a [Physics.Centrifugal.Schedule] block."""
+    return s.rstrip("\n") + "\n\n[Physics.Centrifugal.Schedule]\nTimes = %s\nRates = %s\n" % (times, rates)
 
 
 def arm(s, keys):

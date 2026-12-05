@@ -94,7 +94,11 @@ public:
 			if(T::nAxis > 1) _Arm[T::nAxis - 1] = r0 * std::sin(phi);
 		}
 
-		this->_Magnitude = this->_NonDim->Sp() / 3.0;
+		//  With a rotation schedule the coefficient is that of the
+		//  reference rate, and the drive carries (w/w_ref)^2 and the Euler
+		//  force of dw/dt (SpinF2, SpinF1, set at the time of the step)
+		_sched = this->_NonDim->SpinScheduled();
+		this->_Magnitude = this->_NonDim->SpRef() / 3.0;
 
 		T::SetExtent(this->_G, this->_Nx, this->_Ny);
 		this->SetLinearCoef();
@@ -103,6 +107,7 @@ public:
 protected:
 	double _Cnt[T::nAxis];		// the center of rotation (non-dimensional)
 	bool   _frozen;				// the arm is frozen (Physics.Centrifugal.Arm)
+	bool   _sched = false;		// the rate follows [Physics.Centrifugal.Schedule]
 	double _Arm[T::nAxis];		// its components along each axis (non-dimensional)
 
 	/**
@@ -116,6 +121,7 @@ protected:
 	{
 		const int d = T::DirIndex(te);
 		if(d < 0) return 0.0;
+		if(_sched) return Scheduled(d/2, _frozen ? 0.0 : T::CellAvgCoord(this->_G, s, te), s, te);
 		if(_frozen) return _Arm[d/2];
 		return T::CellAvgCoord(this->_G, s, te) - _Cnt[d/2];
 	}
@@ -132,6 +138,7 @@ protected:
 	{
 		const int d = T::DirIndex(te);
 		if(d < 0) return 0.0;
+		if(_sched) return Scheduled(d/2, _frozen ? 0.0 : T::FaceCoord(this->_G, s, te), s, te);
 		if(_frozen) return _Arm[d/2];
 		return T::FaceCoord(this->_G, s, te) - _Cnt[d/2];
 	}
@@ -160,7 +167,27 @@ protected:
 	 */
 	virtual bool SideOutflow() const { return _frozen || T::nAxis == 1; }
 	/** @brief 2 with a frozen arm (spin-off sink), 1 for the 1-D sideways outflow. */
-	virtual double SideFactor() const { return _frozen ? 2.0 : 1.0; }
+	virtual double SideFactor() const { return (_frozen ? 2.0 : 1.0) * (_sched ? this->_NonDim->SpinF2() : 1.0); }
+
+	/**
+	 * @brief The drive along axis a with a rotation schedule: the force of
+	 *        the rotating frame per unit mass over w_ref^2,
+	 *            (w/w_ref)^2 r + (dw/dt)/w_ref^2 (r_y, −r_x),
+	 *        the centrifugal force and the Euler force −dw/dt e_z × r, r
+	 *        the arm (frozen, or from the axis: `along` the coordinate of
+	 *        the face along a, the cross coordinate that of the cell). In
+	 *        1-D the strip is the line r_y = 0, where the Euler force has
+	 *        no x component.
+	 */
+	double Scheduled(int a, double along, Site &s, tEdge te) const
+	{
+		double rx, ry;
+		if(_frozen) { rx = _Arm[0]; ry = (T::nAxis > 1) ? _Arm[T::nAxis - 1] : 0.0; }
+		else if(a == 0) { rx = along - _Cnt[0]; ry = (T::nAxis > 1) ? T::CrossCoord(this->_G, s, te) - _Cnt[T::nAxis - 1] : 0.0; }
+		else            { ry = along - _Cnt[T::nAxis - 1]; rx = T::CrossCoord(this->_G, s, te) - _Cnt[0]; }
+		const double f2 = this->_NonDim->SpinF2(), f1 = this->_NonDim->SpinF1();
+		return (a == 0) ? f2*rx + f1*ry : f2*ry - f1*rx;
+	}
 
 	/** @brief Where the centrifugal part of the velocity is written. */
 	virtual VelField& VelocityField(Field &field) const

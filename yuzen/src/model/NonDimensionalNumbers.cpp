@@ -67,6 +67,14 @@ void NonDimensionalNumbers::Build(Input& inp, double H0)
 	double Gx	= inp.Physics.HorizontalGravity.Acceleration[0];
 	double Gy	= inp.Physics.HorizontalGravity.Acceleration[1];
 	double omega= inp.Physics.Centrifugal.RotationRate;
+	//  With a schedule the spin number is that of the largest |rate| it
+	//  lists, and SetSpinTime scales it to the rate of the moment
+	const Input::I_Physics::I_Centrifugal::I_Schedule &sched = inp.Physics.Centrifugal.Schedule;
+	if(sched.Present)
+	{
+		omega = 0;
+		for(size_t k = 0; k < sched.Rates.size(); ++k) omega = std::max(omega, std::fabs(sched.Rates[k]));
+	}
 	double D0	= inp.Fluid.Diffusivity.BaseValue;
 	double E0	= inp.Physics.Evaporation.Coef;
 
@@ -126,6 +134,17 @@ void NonDimensionalNumbers::Build(Input& inp, double H0)
 	if( ! inp.Physics.VerticalGravity.Enable) _Bo = 0;
 	if( ! inp.Physics.HorizontalGravity.Enable) _Pgx = _Pgy = 0;
 	if( ! inp.Physics.Centrifugal.Enable) _Sp = 0;
+	_schedT.clear(); _schedW.clear(); _spinF2 = 1.0; _spinF1 = 0.0;
+	if(inp.Physics.Centrifugal.Enable && sched.Present && omega > 0)
+	{
+		_spinAccel = 1.0 / (omega * _T0);
+		for(size_t k = 0; k < sched.Times.size(); ++k)
+		{
+			_schedT.push_back(sched.Times[k] / _T0);
+			_schedW.push_back(sched.Rates[k] / omega);
+		}
+		SetSpinTime(0.0);
+	}
 	if( ! inp.Physics.SolutoCapillarity.Enable) _Ma = 0;
 	//  Navier slip: Lambda = lambda / h0 (0, and the kernels' no-slip code
 	//  paths, unless the block enables it with a positive length)
@@ -140,6 +159,24 @@ void NonDimensionalNumbers::Build(Input& inp, double H0)
 
 }
 
+
+void NonDimensionalNumbers::SetSpinTime(double t)
+{
+	if(_schedT.empty()) return;
+	//  The interval [T_k, T_k+1) t lies in; after the last breakpoint the
+	//  rate stays at its last value
+	const size_t n = _schedT.size();
+	if(t >= _schedT[n-1]) { _spinF2 = _schedW[n-1] * _schedW[n-1]; _spinF1 = 0.0; return; }
+	size_t k = 0;
+	while(k + 2 < n && t >= _schedT[k+1]) ++k;
+	const double dT = _schedT[k+1] - _schedT[k];
+	const double s  = (t - _schedT[k]) / dT;
+	const double w  = _schedW[k] + s * (_schedW[k+1] - _schedW[k]);
+	_spinF2 = w * w;
+	//  dw/dt over w_ref^2, both dimensional: (dW/dT) (w_ref/T0) / w_ref^2
+	//  = (dW/dT) / (w_ref T0), W = w/w_ref, T = t/T0
+	_spinF1 = (_schedW[k+1] - _schedW[k]) / dT * _spinAccel;
+}
 
 std::string NonDimensionalNumbers::ToString() const
 {
@@ -158,6 +195,8 @@ std::string NonDimensionalNumbers::ToString() const
 	oss<<" Pgx= "<< _Pgx << std::endl;
 	oss<<" Pgy= "<< _Pgy << std::endl;
 	oss<<" Sp = "<< _Sp << std::endl;
+	if(!_schedT.empty())
+		oss<<"      (Sp of the largest |rate| of Physics.Centrifugal.Schedule; it follows (w(t)/w_ref)^2)"<<std::endl;
 	oss<<" Dp = "<< _Dp << std::endl;
 	oss<<" Pe = "<< _Pe << std::endl;
 	oss<<" Df = "<< _Df << std::endl;

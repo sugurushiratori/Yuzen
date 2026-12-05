@@ -135,7 +135,17 @@ void C_ManufacturedSource::Build(const Input &inp, const NonDimensionalNumbers &
 	p.gy  = (ph.HorizontalGravity.Enable && twoD) ? ph.HorizontalGravity.Acceleration[1] : 0.0;
 	p.Om2 = ph.Centrifugal.Enable ? ph.Centrifugal.RotationRate * ph.Centrifugal.RotationRate : 0.0;
 	p.ax  = ph.Centrifugal.RotationAxis.size() > 0 ? ph.Centrifugal.RotationAxis[0] : 0.0;
-	p.ay  = ph.Centrifugal.RotationAxis.size() > 1 ? ph.Centrifugal.RotationAxis[1] : 0.0;
+	//  In 1-D the strip is the line y = y0 (CentrifugalKernel): y - ay = 0
+	//  there, where the Euler force of a schedule has no x component
+	p.ay  = (twoD && ph.Centrifugal.RotationAxis.size() > 1) ? ph.Centrifugal.RotationAxis[1] : 0.0;
+	p.dOm = 0.0;
+	_spin = ph.Centrifugal.Enable;
+	_schedT.clear(); _schedW.clear();
+	if(ph.Centrifugal.Schedule.Present)
+	{
+		_schedT = ph.Centrifugal.Schedule.Times;
+		_schedW = ph.Centrifugal.Schedule.Rates;
+	}
 	//  The frozen arm (CentrifugalKernel.h): in 1-D along +x
 	p.fz  = ph.Centrifugal.Enable && ph.Centrifugal.ArmSet;
 	p.r0x = p.fz ? (twoD ? ph.Centrifugal.Arm * std::cos(ph.Centrifugal.ArmDirection) : ph.Centrifugal.Arm) : 0.0;
@@ -251,42 +261,67 @@ double C_ManufacturedSource::CZFluxG(double x, double y, double zeta, double t) 
 	return _p.diff * D * (cz / h - hA * (cx - hA / h * cz) - hAy * (cy - hAy / h * cz));
 }
 
+//  The parameters at time t: with a rotation schedule the rate and its
+//  derivative of the moment (piecewise linear, constant after the last
+//  time; at a breakpoint the derivative of the interval after it)
+MmsParams C_ManufacturedSource::At(double t) const
+{
+	MmsParams p = _p;
+	if(_schedT.empty() || !_spin) return p;
+	const size_t n = _schedT.size();
+	double w, dw;
+	if(t >= _schedT[n-1]) { w = _schedW[n-1]; dw = 0.0; }
+	else
+	{
+		size_t k = 0;
+		while(k + 2 < n && t >= _schedT[k+1]) ++k;
+		dw = (_schedW[k+1] - _schedW[k]) / (_schedT[k+1] - _schedT[k]);
+		w  = _schedW[k] + dw * (t - _schedT[k]);
+	}
+	p.Om2 = w * w;
+	p.dOm = dw;
+	return p;
+}
+
 double C_ManufacturedSource::S(double x, double y, double t) const
 {
 	if(!_enabled) return 0.0;
 	const double yy = Y(y);
+	const MmsParams p = At(t);
 	if(_concZ)
 	{
 		//  h_t + int_0^1 (1 - s) div(h K(s)) ds (mms_generate.py, build_cz)
 		const GaussLegendre &g = GLDepth();
 		double q = 0.0;
 		for(size_t i = 0; i < g.x.size(); i++)
-			q += g.w[i] * (1.0 - g.x[i]) * MmsCZDv(_p, x, yy, g.x[i], t);
-		return MmsCZHt(_p, x, yy, t) + q;
+			q += g.w[i] * (1.0 - g.x[i]) * MmsCZDv(p, x, yy, g.x[i], t);
+		return MmsCZHt(p, x, yy, t) + q;
 	}
-	if(_p.fz)
-		return (_p.lam > 0 ? MmsHeightResidualArmSlip(_p, x, yy, t) : MmsHeightResidualArm(_p, x, yy, t))
+	if(p.fz)
+		return (p.lam > 0 ? MmsHeightResidualArmSlip(p, x, yy, t) : MmsHeightResidualArm(p, x, yy, t))
 		       + Evap(H(x, yy, t), C(x, yy, t), x, yy);
-	if(_p.lam > 0) return MmsHeightResidualSlip(_p, x, yy, t) + Evap(H(x, yy, t), C(x, yy, t), x, yy);
-	return MmsHeightResidual(_p, x, yy, t) + Evap(H(x, yy, t), C(x, yy, t), x, yy);
+	if(p.lam > 0) return MmsHeightResidualSlip(p, x, yy, t) + Evap(H(x, yy, t), C(x, yy, t), x, yy);
+	return MmsHeightResidual(p, x, yy, t) + Evap(H(x, yy, t), C(x, yy, t), x, yy);
 }
 double C_ManufacturedSource::SC(double x, double y, double t) const
 {
 	if(!_enabled) return 0.0;
 	const double yy = Y(y);
+	const MmsParams p = At(t);
 	const double h = H(x, yy, t), c = C(x, yy, t);
-	if(_p.fz)
-		return (_p.lam > 0 ? MmsConcResidualArmSlip(_p, x, yy, t) : MmsConcResidualArm(_p, x, yy, t))
+	if(p.fz)
+		return (p.lam > 0 ? MmsConcResidualArmSlip(p, x, yy, t) : MmsConcResidualArm(p, x, yy, t))
 		       - Evap(h, c, x, yy) * c / h;
-	if(_p.lam > 0) return MmsConcResidualSlip(_p, x, yy, t) - Evap(h, c, x, yy) * c / h;
-	return MmsConcResidual(_p, x, yy, t) - Evap(h, c, x, yy) * c / h;
+	if(p.lam > 0) return MmsConcResidualSlip(p, x, yy, t) - Evap(h, c, x, yy) * c / h;
+	return MmsConcResidual(p, x, yy, t) - Evap(h, c, x, yy) * c / h;
 }
 
 void C_ManufacturedSource::SCZColumn(double x, double y, double t, const double *zeta, int n, double *out) const
 {
 	if(!_enabled) { for(int k = 0; k < n; k++) out[k] = 0.0; return; }
 	const double yy = Y(y);
-	const double h = H(x, yy, t), ht = MmsCZHt(_p, x, yy, t);
+	const MmsParams p = At(t);
+	const double h = H(x, yy, t), ht = MmsCZHt(p, x, yy, t);
 	const GaussLegendre &g = GLPanel();
 	//  From the substrate up: u = int_0^zeta Kx, v = int_0^zeta Ky, and
 	//  int_0^zeta (zeta - s) Dv(s) ds = zeta F0 - F1 with F0 = int Dv and
@@ -298,15 +333,15 @@ void C_ManufacturedSource::SCZColumn(double x, double y, double t, const double 
 		for(size_t i = 0; i < g.x.size(); i++)
 		{
 			const double s = z0 + dz * g.x[i], w = dz * g.w[i];
-			const double dv = MmsCZDv(_p, x, yy, s, t);
-			u  += w * MmsCZKx(_p, x, yy, s, t);
-			v  += w * MmsCZKy(_p, x, yy, s, t);
+			const double dv = MmsCZDv(p, x, yy, s, t);
+			u  += w * MmsCZKx(p, x, yy, s, t);
+			v  += w * MmsCZKy(p, x, yy, s, t);
 			F0 += w * dv;
 			F1 += w * s * dv;
 		}
 		z0 = z1;
 		const double Om = -(z1 * F0 - F1 + z1 * ht) / h;
-		out[k] = MmsCZLocal(_p, x, yy, z1, t) + u * MmsCZcx(_p, x, yy, z1, t)
-		       + v * MmsCZcy(_p, x, yy, z1, t) + (Om + z1 * ht / h) * MmsCZcz(_p, x, yy, z1, t);
+		out[k] = MmsCZLocal(p, x, yy, z1, t) + u * MmsCZcx(p, x, yy, z1, t)
+		       + v * MmsCZcy(p, x, yy, z1, t) + (Om + z1 * ht / h) * MmsCZcz(p, x, yy, z1, t);
 	}
 }

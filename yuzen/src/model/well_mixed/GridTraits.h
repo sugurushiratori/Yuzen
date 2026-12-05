@@ -218,6 +218,12 @@ struct WM1D_Grid
 	 */
 	static double CellAvgCoord(Grid *g, Site &s, tEdge te)
 	{ return FaceCoord(g, s, te); }
+	/**
+	 * @brief The coordinate across the face te (y for an x face): the
+	 *        line of the 1-D strip, y = 0.
+	 */
+	static double CrossCoord(Grid *g, Site &s, tEdge te)
+	{ (void)g; (void)s; (void)te; return 0.0; }
 
 	//--------------------------------------------------------------
 	//  How a physics term recognizes the edges of the grid.
@@ -495,6 +501,16 @@ struct WM2D_Grid
 		case PhysicsFace::Ym: return 0.5*(g->YOf<Site>(ix,jy-1) + g->YOf<Site>(ix,jy));
 		default:              return 0.5*(g->YOf<Site>(ix,jy+1) + g->YOf<Site>(ix,jy));
 		}
+	}
+	/**
+	 * @brief The coordinate across the face te: the y of the cell for an x
+	 *        face, its x for a y face (the two cells that share the face
+	 *        share it).
+	 */
+	static double CrossCoord(Grid *g, Site &s, tEdge te)
+	{
+		const int ix = g->ix(s), jy = g->iy(s);
+		return (te == PhysicsFace::Xm || te == PhysicsFace::Xp) ? g->YOf<Site>(ix,jy) : g->XOf<Site>(ix,jy);
 	}
 
 	//--- Recognizing the edges of the grid (see WM1D_Grid) ---

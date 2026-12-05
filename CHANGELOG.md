@@ -34,6 +34,21 @@ bit-identical output (the shipped cases compared file by file).
   `wm_arm_2d`, `wm_arm_slip_1d`: second order in dx and dt), by the
   Jacobian against finite differences, and by restart chains, bit for bit.
 
+- **A rotation rate that changes in time.** `[Physics.Centrifugal.Schedule]`
+  gives the rate as a piecewise-linear function, `Rates` (rad/s) at `Times`
+  (s), for recipes that spread at one rate and cast at another. The
+  centrifugal force follows w(t)^2 (Sp is printed for the largest |rate|),
+  and while the rate changes the Euler force −rho (dw/dt) e_z × r acts
+  along e_theta (2-D; in 1-D it has no component along the strip). Both
+  halves of a Crank–Nicolson step take the rate of the middle of the step,
+  and steps land on every time listed. Works with the frozen arm and in
+  both models. Verified against the closed-form thinning of a uniform film
+  under a ramp (second order in dt, 1-D and 2-D), against the ODE of a
+  drying film, by ConcZ's order in dt, by manufactured solutions with the
+  Euler force (`wm_sched_*`, `cz_sched_2d`; leaving the force out drops the
+  2-D orders to 1.15–1.66), by restart chains restarted mid-ramp, and by a
+  unit test that steps land on the times.
+
 ### Changed
 
 - **After a breakdown of AMGCL's BiCGStab the system is solved with the

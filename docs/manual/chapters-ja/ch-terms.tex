@@ -101,6 +101,19 @@ $S$は$H+S$の形でしか式に入らず、それも\cref{eq:q-cap,eq:q-vg}に�
 
 アームの固定は$\ell/r_0$の次数の近似である。軸から\SI{30}{\milli\metre}の位置にある\SI{20}{\micro\metre}のピッチなら、$7\times10^{-4}$となる。$r_0$程度の距離にわたって変わるものはモデルの外にある。別の半径の区画は、その$r_0$による別の計算になる。
 
+\subsection{時間とともに変わる回転数}
+\label{sec:terms:schedule}
+
+実際のレシピでは回転数を上げたり変えたりする。低い回転数で液を広げ、高い回転数で膜にする。\key{Physics.Centrifugal.Schedule}は回転数$\omega(t)$を区分線形の関数として与える（\cref{sec:ref-physics:schedule}）。このとき遠心力は$\omega(t)^2$に従う。$\Spn$は列挙した中で最大の$|\omega|$、すなわち$\omega_\mathrm{ref}$で作り、$(\omega/\omega_\mathrm{ref})^2$を掛ける。回転数が変わっている間は基板の座標系も加速し、オイラー力$-\rho\,\dot\omega\,\mathbf{e}_z\times\mathbf{r}$が$\mathbf{e}_\theta$方向に働く。
+%
+\begin{equation}\label{eq:q-euler}
+  \Qvec_{\mathrm{cf}} = \frac{\Spn}{3}\,\frac{H^{3}}{\hat{\mu}}
+     \Big[\Big(\frac{\omega}{\omega_\mathrm{ref}}\Big)^{2} r\,\er
+          - \frac{\dot\omega}{\omega_\mathrm{ref}^{2}}\, r\,\mathbf{e}_\theta\Big],
+\end{equation}
+%
+ここで$r$は軸からのアーム、または$R_0$に固定したアームである。一様な膜は動かさないが、一様でない膜では液を軸のまわりに運ぶ。1次元では帯は軸を通る直線で、$\mathbf{e}_\theta$は帯を横切る向きになる。オイラー力は帯に沿う成分を持たないので含めない。側方流出と、固定アームのスピンオフの吸い込みは$(\omega/\omega_\mathrm{ref})^2$に従う。クランク・ニコルソンの一ステップの両半分では、ノズルと同じくステップ中央の回転数を用いる。これでステップは2次精度を保つ（\cref{sec:time:newton}）。列挙した時刻にはどれもステップが着地するので、傾きの変わり目をまたぐステップはない。\val{"CZ"}モデルもスケジュールとオイラー力を扱う。ノズル（\key{Physics.Source}）は基板の座標系で自身の\key{RotationRate}で回り、スケジュールの影響は受けない。
+
 \section{溶質マランゴニ効果}
 \label{sec:terms:marangoni}
 

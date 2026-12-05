@@ -20,7 +20,8 @@ Everything is dimensional (SI). The equations:
 
     h_t + div Q = S_h - E
     Q = h^3/(3 mu) [ cap sigma grad lap(h + s) - rho g grad(h + s)
-                     + P grad Pi(h) + rho g_par + rho Om^2 (r - axis) ]
+                     + P grad Pi(h) + rho g_par + rho Om^2 (r - axis)
+                     - rho dOm e_z x (r - axis) ]
         + ms h^2/(2 mu) sigma_c grad c
 
 (and with a Navier slip length lam, MmsHeightResidualSlip and
@@ -61,7 +62,7 @@ OUT = os.path.join(os.path.dirname(HERE), "yuzen", "src", "model", "Manufactured
 
 PARAMS = ("M A w kx ky CM CA cw ckx cky cph CB bw bkx bky SB SA skx sky "
           "rho sig0 sigc c0s mu0 mue c0m D0 De c0D g gx gy Om2 ax ay "
-          "P hs pn pm cap ms conv diff lam r0x r0y").split()
+          "P hs pn pm cap ms conv diff lam r0x r0y dOm").split()
 
 
 def build(slip=False, frozen=False):
@@ -92,10 +93,13 @@ def build(slip=False, frozen=False):
     mob = (h ** 3 / 3 + p["lam"] * h ** 2) / mu if slip else h ** 3 / (3 * mu)
     armx = p["r0x"] if frozen else (x - p["ax"])
     army = p["r0y"] if frozen else (y - p["ay"])
+    #  The Euler force of a changing rate, -dOm e_z x r = dOm (r_y, -r_x)
     bx = (p["cap"] * sig * sp.diff(lap, x) - p["rho"] * p["g"] * sp.diff(f, x)
-          + p["P"] * sp.diff(Pi, x) + p["rho"] * p["gx"] + p["rho"] * p["Om2"] * armx)
+          + p["P"] * sp.diff(Pi, x) + p["rho"] * p["gx"] + p["rho"] * p["Om2"] * armx
+          + p["rho"] * p["dOm"] * army)
     by = (p["cap"] * sig * sp.diff(lap, y) - p["rho"] * p["g"] * sp.diff(f, y)
-          + p["P"] * sp.diff(Pi, y) + p["rho"] * p["gy"] + p["rho"] * p["Om2"] * army)
+          + p["P"] * sp.diff(Pi, y) + p["rho"] * p["gy"] + p["rho"] * p["Om2"] * army
+          - p["rho"] * p["dOm"] * armx)
     mar = (p["ms"] * (h ** 2 / 2 + p["lam"] * h) / mu * p["sigc"] if slip
            else p["ms"] * h ** 2 / (2 * mu) * p["sigc"])
     Qx = mob * bx + mar * sp.diff(c, x)
@@ -172,9 +176,9 @@ def build_cz():
     f = h + sub
     lap = sp.diff(f, x, 2) + sp.diff(f, y, 2)
     bx = (p["cap"] * sig * sp.diff(lap, x) - p["rho"] * p["g"] * sp.diff(f, x)
-          + p["rho"] * p["gx"] + p["rho"] * p["Om2"] * (x - p["ax"]))
+          + p["rho"] * p["gx"] + p["rho"] * p["Om2"] * (x - p["ax"]) + p["rho"] * p["dOm"] * (y - p["ay"]))
     by = (p["cap"] * sig * sp.diff(lap, y) - p["rho"] * p["g"] * sp.diff(f, y)
-          + p["rho"] * p["gy"] + p["rho"] * p["Om2"] * (y - p["ay"]))
+          + p["rho"] * p["gy"] + p["rho"] * p["Om2"] * (y - p["ay"]) - p["rho"] * p["dOm"] * (x - p["ax"]))
     Kx = (h ** 2 * (1 - sv) * bx + h * p["ms"] * p["sigc"] * sp.diff(cs, x)) * m
     Ky = (h ** 2 * (1 - sv) * by + h * p["ms"] * p["sigc"] * sp.diff(cs, y)) * m
     #  In 1-D (ky = cky = bky = 0, y = 0) d/dy of h Ky leaves the sideways

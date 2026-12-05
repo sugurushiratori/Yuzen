@@ -661,6 +661,34 @@ void Input::ReadPhysics()
 			if(Physics.Centrifugal.ArmDirection != 0 && !Physics.Centrifugal.ArmSet)
 				Error("Physics.Centrifugal.ArmDirection is given without Physics.Centrifugal.Arm: the direction belongs to the frozen arm. Give Arm too, or leave ArmDirection out. ");
 
+			// ####### Get block [Schedule] (optional): the rotation rate in time #####
+			try { bnum = sb->getBlockSize("Schedule"); } catch(const BlockNotFound&) { bnum = 0; }
+			if(bnum > 1) Error("Block [Physics.Centrifugal.Schedule] may appear only once (found " + std::to_string(bnum) + ").");
+			Physics.Centrifugal.Schedule.Present = (bnum == 1);
+			if(bnum == 1)
+			{
+				Block *cb = sb->getBlock("Schedule");
+				I_Physics::I_Centrifugal::I_Schedule &sc = Physics.Centrifugal.Schedule;
+				cb->getin("Times", Physics.Centrifugal.Schedule.Times);
+				cb->getin("Rates", Physics.Centrifugal.Schedule.Rates);
+				if(sc.Times.size() < 2)
+					Error("Physics.Centrifugal.Schedule.Times must list at least two times (the rate is linear between them). ");
+				if(sc.Rates.size() != sc.Times.size())
+					Error("Physics.Centrifugal.Schedule.Rates must have one rate for each of Times (" + std::to_string(sc.Times.size())
+					      + " times, " + std::to_string(sc.Rates.size()) + " rates). ");
+				if(sc.Times[0] != 0)
+					Error("Physics.Centrifugal.Schedule.Times must start at 0 (the rate at the start of the run). ");
+				for(size_t k = 0; k < sc.Times.size(); ++k)
+				{
+					if(!std::isfinite(sc.Times[k]) || !std::isfinite(sc.Rates[k]))
+						Error("Physics.Centrifugal.Schedule: every time and rate must be a finite number. ");
+					if(k > 0 && !(sc.Times[k] > sc.Times[k-1]))
+						Error("Physics.Centrifugal.Schedule.Times must be strictly ascending. ");
+				}
+				if(Physics.Centrifugal.RotationRate != 0)
+					Error("Physics.Centrifugal.RotationRate and [Physics.Centrifugal.Schedule] are both given: with a schedule the rate is taken from it; leave RotationRate out (or at 0). ");
+			}
+
 		}
 		// ####### END: block [Centrifugal] #####
 

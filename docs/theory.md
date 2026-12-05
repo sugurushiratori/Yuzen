@@ -361,6 +361,16 @@ liquid at the cell's concentration and is counted in `OutflowedVol` and
 `OutflowedResin`, in 1-D and 2-D. `Arm = 0` (the default) is the arm from
 `RotationAxis`; the `CZ` model refuses a positive `Arm`.
 
+**A rate that changes in time.** `[Physics.Centrifugal.Schedule]` gives the
+rate as a piecewise-linear function, `Rates` [rad/s] at `Times` [s] (the
+first time 0; constant after the last; `RotationRate` left out). Sp is that
+of the largest |rate| listed, $`\omega_\mathrm{ref}`$, and the centrifugal
+force follows $`(\omega/\omega_\mathrm{ref})^2`$. While the rate changes the
+Euler force $`-\rho\dot\omega\,\mathbf{e}_z\times\mathbf{r}`$ acts along
+$`\mathbf{e}_\theta`$ (in 1-D it has no component along the strip). Both
+halves of a Crank–Nicolson step take the rate of the middle of the step, and
+steps land on every time listed. Both models take it.
+
 ### 3.6 Solutal capillarity (Marangoni)
 
 ```math

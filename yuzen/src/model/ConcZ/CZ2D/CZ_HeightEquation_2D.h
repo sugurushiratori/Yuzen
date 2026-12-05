@@ -371,6 +371,15 @@ private:
 	//  CentrifugalKernel on the well-mixed side, the driving force is the face
 	//  coordinate minus this.
 	double _rotCenter[2];
+	//  The Euler force of a rotation schedule, per unit mobility at an x
+	//  face (EulerX) and a y face (EulerY): Sp_ref (dw/dt)/w_ref^2 times
+	//  (y − y0) and −(x − x0), the coordinate across the face that of the
+	//  cell. Only in 2-D with a schedule (Euler()).
+	bool Euler() const { return _Ny > 1 && _NonDim->SpinScheduled(); }
+	double EulerX(int ix, int jy) const
+	{ return _NonDim->SpRef() * _NonDim->SpinF1() * (_G2->YOf<Yedge>(ix, jy) - _rotCenter[1]); }
+	double EulerY(int ix, int jy) const
+	{ return -_NonDim->SpRef() * _NonDim->SpinF1() * (_G2->XOf<Xedge>(ix, jy) - _rotCenter[0]); }
 
 	C_FiniteDifferences _fdm;
 

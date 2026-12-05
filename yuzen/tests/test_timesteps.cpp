@@ -320,3 +320,42 @@ TEST_CASE("C_OutputIntervals: a listed schedule restored from a state file")
 	it.RestoreListAfter(0.25, 3, 0.25);		// no state: the first after 0.25
 	CHECK(it.NextScheduled() == 0.4);
 }
+
+TEST_CASE("C_TimeSteps: steps land on the breakpoints of a rotation schedule, with a fixed and a listed output")
+{
+	//  The breakpoints (Add_Breakpoints) cut a step that would pass one, as
+	//  an exact listed time does; the step after goes back to the step of
+	//  the run. With a field listed at the closest step (not exact) as
+	//  well, the breakpoint still wins: it is applied after the list.
+	for(int listed = 0; listed < 2; ++listed)
+	{
+		CAPTURE(listed);
+		C_TimeSteps ts;
+		ts.Build(0.035, 0.0, 0.35, false);
+		ts.SetMaxDT(10.0);
+		ts.SetMinDT(1e-12);
+		ts.Add_Breakpoints({0.0, 0.1, 0.25, 0.3});
+		if(listed) ts.Add_OutputList("field", {0.1, 0.25, 0.3}, false);
+		std::vector<double> ends, steps;
+		int n = 0;
+		while(ts.IsRunning() && n < 100)
+		{
+			if(listed && ts.TimeForOut("field")) ts.UpdateItem("field");
+			ts.ApplyListedTimes();
+			steps.push_back(ts.DT().now);
+			++ts; ++n;
+			ends.push_back(ts.NowTime());
+		}
+		for(double b : {0.1, 0.25, 0.3})
+		{
+			CAPTURE(b);
+			double best = 1e300;
+			for(double t : ends) best = std::min(best, std::fabs(t - b));
+			CHECK(best <= 1e-14);
+		}
+		//  0.035, 0.035, cut to 0.03, back to 0.035
+		REQUIRE(steps.size() >= 4u);
+		CHECK(steps[2] == doctest::Approx(0.03));
+		CHECK(steps[3] == doctest::Approx(0.035));
+	}
+}

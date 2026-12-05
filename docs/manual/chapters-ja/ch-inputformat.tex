@@ -55,7 +55,7 @@ Yuzenのケースは木構造をなす。名前付きのブロックが入れ子
 
 キーが必須かどうかは、ファイルのどこにも宣言しない。ソルバーがそのキーに対して\code{getin}のどのオーバーロードを呼ぶかで決まる。既定値を持たない\code{getin(name, v)}は\code{VariableNotFound}を送出し、\code{Input::Read}がこれを捕捉してプロセスを直ちに終了させる。\code{getin(name, v, def)}は何も出力せずに\code{def}を格納する。ブロックも同じ仕組みである。\code{getBlockSize}や\code{getBlock}をそのまま呼んで取得するブロックは必須、\code{try \dots{} catch(BlockNotFound)}の中で取得するブロックは省略可能となる。
 
-ファイル全体で、条件なしに必須となるキーは十三個ある。ルートレベルの\key{SolverName}と\key{JobName}、\key{Grid}の\key{Dimension}、\key{Nx}、\key{Xmin}、\key{Xmax}、\key{Initial.Concentration}の\key{Value}、\key{Physics.ConcField}の\key{Model}（ブロックがある場合のみ）、\key{Numerics}の\key{InitialDt}、各\key{Output.ProbeList.Probe}の\key{X}、\key{Output.FieldData.LogSchedule}の\key{Start}、\key{End}、\key{PerDecade}（ブロックがある場合のみ）である。それ以外のキーには組み込みの既定値がある。リファレンスの各章では、必須キーの既定値の欄に\reqd{}と記す。
+ファイル全体で、条件なしに必須となるキーは十五個ある。ルートレベルの\key{SolverName}と\key{JobName}、\key{Grid}の\key{Dimension}、\key{Nx}、\key{Xmin}、\key{Xmax}、\key{Initial.Concentration}の\key{Value}、\key{Physics.ConcField}の\key{Model}（ブロックがある場合のみ）、\key{Numerics}の\key{InitialDt}、各\key{Output.ProbeList.Probe}の\key{X}、\key{Output.FieldData.LogSchedule}の\key{Start}、\key{End}、\key{PerDecade}（ブロックがある場合のみ）、\key{Physics.Centrifugal.Schedule}の\key{Times}と\key{Rates}（ブロックがある場合のみ）である。それ以外のキーには組み込みの既定値がある。リファレンスの各章では、必須キーの既定値の欄に\reqd{}と記す。
 
 省略可能なブロックを省くと、空のブロックとして読み、各キーは既定値をとる。例外は\key{Physics}である。ここではサブブロックを省くと項は無効となり、書いたブロックの中では\key{Enable}の既定値が\val{true}であってもこれは変わらない。また\key{Physics.ConcField}がない場合は\key{Model}~$=$~\val{"None"}とみなす（\cref{ch:ref-physics}）。
 
@@ -157,7 +157,7 @@ Type = "Outlet"
 \section{ファイルの対応表}
 \label{sec:inputformat:map}
 
-入力ファイルのトップレベルに書けるすべてのブロックと、そのキーをマニュアルのこの部のどこに記載したかを\cref{tab:file-map}に示す。このバージョンのパーサーが読むブロックパスは58個、そのうちキーを持つものは54個、キー項目は合計231個である。
+入力ファイルのトップレベルに書けるすべてのブロックと、そのキーをマニュアルのこの部のどこに記載したかを\cref{tab:file-map}に示す。このバージョンのパーサーが読むブロックパスは59個、そのうちキーを持つものは55個、キー項目は合計233個である。
 
 \begin{yzntable}{トップレベルのブロックと記載箇所\label{tab:file-map}}{@{}L{0.20\textwidth} L{0.13\textwidth} L{0.11\textwidth} L{0.44\textwidth}@{}}
 \textsf{\bfseries ブロック} & \textsf{\bfseries 必須} & \textsf{\bfseries 繰り返し} &

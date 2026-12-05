@@ -217,6 +217,18 @@ public:
 			double Arm;
 			//  The direction of e_r in the x-y plane [rad], 2-D only
 			double ArmDirection;
+			//  [Physics.Centrifugal.Schedule]: the rotation rate as a
+			//  piecewise-linear function of time, Rates [rad/s] at Times [s]
+			//  (Present: the block is given; RotationRate is 0 then)
+			class I_Schedule
+			{
+			public:
+				I_Schedule() : Present(false) {}
+				bool Present;
+				vector<double> Times;
+				vector<double> Rates;
+			};
+			I_Schedule Schedule;
 		};
 		I_Centrifugal Centrifugal;
 		//  Navier slip at the substrate (Mobility.h)

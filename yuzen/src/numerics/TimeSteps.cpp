@@ -191,4 +191,20 @@ void C_TimeSteps::ApplyListedTimes()
 			}
 		}
 	}
+	//  The breakpoints of the rotation schedule, last (a fixed step held
+	//  down by a listed gap is put back up above): the next one after now
+	//  (a remainder below 1e-9 of it is rounding: there already)
+	for(size_t k = 0; k < _breaks.size(); ++k)
+	{
+		const double b = _breaks[k];
+		const double cap = b - _nowTime;
+		if(cap <= 1e-9 * Math::abs(b)) continue;
+		if(_deltaT.now > cap)
+		{
+			if(_cutFrom == 0) _cutFrom = _deltaT.now;
+			_deltaT.now = cap;
+			_cutTo = cap;
+		}
+		break;
+	}
 }

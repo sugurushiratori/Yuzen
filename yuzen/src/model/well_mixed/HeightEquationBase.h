@@ -1339,6 +1339,10 @@ void WellMixed_HeightEquationBase<T>::BeforeNKLoop()
 		if( ! _crsA.IsBC(Index(s)) ) _evapOld[Index(s)] = EvapAt(*_field, s, dt);
 	}
 	_Source.SetEvalTime(_timeStep->NowTime() + 0.5 * dt);
+	//  The rotation rate of a schedule at the middle of the step, for both
+	//  halves of the step (as the source): second order, like
+	//  Crank-Nicolson with the rate at each end
+	_NonDim->SetSpinTime(_timeStep->NowTime() + 0.5 * dt);
 	if(_Source.Enabled())
 	{
 		if(_cStepStart.size() != _nRows) _cStepStart.resize(_nRows);

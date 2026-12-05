@@ -191,6 +191,25 @@ nothing changes, bit for bit.
 \key{ArmDirection} & double & \val{0} & With \key{Arm}, 2-D only: the angle $\phi$ of the outward direction $\er = (\cos\phi, \sin\phi)$ from the $x$ axis, in radians, any finite value. A value other than 0 is refused without \key{Arm} and in 1-D, where $\er$ is $+x$. \\
 \end{keytable}
 
+\subsection{\key{Physics.Centrifugal.Schedule}}
+\label{sec:ref-physics:schedule}
+
+The rotation rate as a piecewise-linear function of time, for recipes that
+ramp up and change speed: the rate is \key{Rates}[$k$] at \key{Times}[$k$],
+linear in between, and stays at the last rate after the last time. Without
+the block the rate is the constant \key{RotationRate}; with it,
+\key{RotationRate} must be left out (or at~0). The spin number $\Spn$ of the
+log is that of the largest $|$rate$|$ listed, $\omega_\mathrm{ref}$, and the
+centrifugal force follows $(\omega(t)/\omega_\mathrm{ref})^2$. While the
+rate changes, the Euler force $-\rho\,\dot\omega\,\mathbf{e}_z\times\mathbf{r}$
+acts as well, along $\mathbf{e}_\theta$ (\cref{sec:terms:schedule}); in 1-D
+it has no component along the strip. Steps land on every time listed. The
+\val{"CZ"} model takes the schedule too.
+
+\begin{keytable}{Keys of \key{Physics.Centrifugal.Schedule}\label{tab:physics-schedule-keys}}\key{Times} & array & \reqd & The times in seconds: at least two, the first 0, strictly ascending. \\
+\key{Rates} & array & \reqd & The rotation rate $\omega$ at each time in \si{\radian\per\second}, one per entry of \key{Times}, any finite value (the sign is the sense of rotation). \\
+\end{keytable}
+
 \section{\key{Physics.Slip}}
 \label{sec:ref-physics:slip}
 

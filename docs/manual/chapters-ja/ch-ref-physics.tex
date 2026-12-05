@@ -106,6 +106,15 @@
 \key{ArmDirection} & double & \val{0} & \key{Arm}とともに、2次元でのみ使う。外向きの方向$\er = (\cos\phi, \sin\phi)$の$x$軸からの角度$\phi$。単位はラジアンで、有限の値なら制限はない。0以外の値は、\key{Arm}がないときと、$\er$が$+x$に決まる1次元では指定できない。 \\
 \end{keytable}
 
+\subsection{\key{Physics.Centrifugal.Schedule}}
+\label{sec:ref-physics:schedule}
+
+回転数を時間の区分線形関数として与える。回転数を上げたり変えたりするレシピのためのものである。\key{Times}[$k$]での回転数が\key{Rates}[$k$]で、その間は線形、最後の時刻の後は最後の回転数のままとなる。このブロックがなければ回転数は一定の\key{RotationRate}である。ブロックを書くときは\key{RotationRate}を省く（または0とする）。ログに出す$\Spn$は列挙した中で最大の$|$回転数$|$、$\omega_\mathrm{ref}$に対するもので、遠心力は$(\omega(t)/\omega_\mathrm{ref})^2$に従う。回転数が変わっている間は、オイラー力$-\rho\,\dot\omega\,\mathbf{e}_z\times\mathbf{r}$も$\mathbf{e}_\theta$方向に働く（\cref{sec:terms:schedule}）。1次元では帯に沿う成分を持たない。列挙した時刻にはどれもステップが着地する。\val{"CZ"}モデルもスケジュールを扱う。
+
+\begin{keytable}{\key{Physics.Centrifugal.Schedule}のキー\label{tab:physics-schedule-keys}}\key{Times} & array & \reqd & 時刻（秒）。2つ以上、最初は0、狭義に昇順とする。 \\
+\key{Rates} & array & \reqd & 各時刻での回転数$\omega$。単位は\si{\radian\per\second}で、\key{Times}の各項目に1つずつ与える。有限の値なら制限はない（符号は回転の向き）。 \\
+\end{keytable}
+
 \section{\key{Physics.Slip}}
 \label{sec:ref-physics:slip}
 

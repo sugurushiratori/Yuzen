@@ -987,7 +987,9 @@ REQUIRED_VALUES = {"SolverName": None, "JobName": "everykey", "Grid.Dimension": 
                    "Initial.Concentration.Value": 0.5, "Physics.ConcField.Model": "WM",
                    "Numerics.InitialDt": 1e-6, "Output.ProbeList.Probe.X": 0.0,
                    "Output.FieldData.LogSchedule.Start": 1e-6, "Output.FieldData.LogSchedule.End": 1.0,
-                   "Output.FieldData.LogSchedule.PerDecade": 10.0}
+                   "Output.FieldData.LogSchedule.PerDecade": 10.0,
+                   "Physics.Centrifugal.Schedule.Times": [0.0, 1.0],
+                   "Physics.Centrifugal.Schedule.Rates": [0.0, 10.0]}
 #  Defaults that, all present at once, make a combination CheckParameters
 #  refuses: an EdgeBump (at Xmax by default) needs a pinned edge there.
 EVERY_KEY_OVERRIDES = {"Boundary.XmaxBC.Type": "Pinning"}

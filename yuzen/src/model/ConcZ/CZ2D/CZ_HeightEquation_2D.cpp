@@ -121,6 +121,9 @@ bool CZ_HeightEquation_2D::EveryTimeStepTrial()
 {
 	//Restore the field before the time-step trial.
 	_field->operator=(_field_tmp);
+	//  The rotation rate of a schedule at the middle of the step tried
+	//  (both stages and the concentration take it)
+	_NonDim->SetSpinTime(_timeStep->NowTime() + 0.5 * _timeStep->DT().now);
 	return true;
 }
 
@@ -949,6 +952,8 @@ void CZ_HeightEquation_2D::SetMatrixA()
 			const double xR = _G2->XOf<Yedge>(ix+1, jy) - _rotCenter[0];
 			const double xL = _G2->XOf<Yedge>(ix  , jy) - _rotCenter[0];
 			dhdt -= (DR*_NonDim->Sp()*xR - DL*_NonDim->Sp()*xL)*rdx;
+			//  The Euler force of a changing rotation rate (2-D)
+			if(Euler()) dhdt -= (DR*EulerX(ix+1, jy) - DL*EulerX(ix, jy))*rdx;
 			//  In 1-D the film is flung sideways as well, into the y that is
 			//  not solved for: d/dy of the flux D Sp (y - y0) is D Sp. The
 			//  well-mixed model counts this outflow too, so the two models
@@ -1031,6 +1036,7 @@ void CZ_HeightEquation_2D::SetMatrixA()
 				const double yT = _G2->YOf<Xedge>(ix, jy+1) - _rotCenter[1];
 				const double yB = _G2->YOf<Xedge>(ix, jy  ) - _rotCenter[1];
 				dhdt -= (DT*_NonDim->Sp()*yT - DB*_NonDim->Sp()*yB)*rdy;
+				if(Euler()) dhdt -= (DT*EulerY(ix, jy+1) - DB*EulerY(ix, jy))*rdy;
 			}
 
 			if(_sw_SolutoCapillarity)
@@ -1193,6 +1199,8 @@ void CZ_HeightEquation_2D::StoreFaceFluxParts()
 			expl += D*_NonDim->Pgx();
 		if(_sw_Centrifugal)
 			expl += D*_NonDim->Sp()*(_G2->XOf<Yedge>(ix, jy) - _rotCenter[0]);
+		if(_sw_Centrifugal && Euler())
+			expl += D*EulerX(ix, jy);
 		if(_sw_SolutoCapillarity)
 			expl += MarangoniFlux(ix, jy, FaceX);
 		_qCapX[IL(ix, jy)] = cap;
@@ -1222,6 +1230,8 @@ void CZ_HeightEquation_2D::StoreFaceFluxParts()
 			expl += D*_NonDim->Pgy();
 		if(_sw_Centrifugal)
 			expl += D*_NonDim->Sp()*(_G2->YOf<Xedge>(ix, jy) - _rotCenter[1]);
+		if(_sw_Centrifugal && Euler())
+			expl += D*EulerY(ix, jy);
 		if(_sw_SolutoCapillarity)
 			expl += MarangoniFlux(ix, jy, FaceY);
 		_qCapY[IL(ix, jy)] = cap;
@@ -1490,6 +1500,7 @@ void CZ_HeightEquation_2D::CalVelocity()
 		const double kBo   = _sw_VerticalGravity   ? -_NonDim->Bo()*dxhs                : 0.0;
 		const double kPg   = _sw_HorizontalGravity ? _NonDim->Pgx()                     : 0.0;
 		const double kSp   = _sw_Centrifugal       ? _NonDim->Sp() * xL                 : 0.0;
+		const double kEu   = (_sw_Centrifugal && Euler()) ? EulerX(ix, jy)           : 0.0;
 		const double hLsL  = hL + sL;
 
 		//  In the film-thickness direction the linear indices are spaced nx*ny apart.
@@ -1548,6 +1559,7 @@ void CZ_HeightEquation_2D::CalVelocity()
 			if( _sw_VerticalGravity)   uu += kBo*PP;
 			if( _sw_HorizontalGravity) uu += kPg*PP;
 			if( _sw_Centrifugal)       uu += kSp*PP;
+			if( kEu != 0.0)            uu += kEu*PP;
 			if(sideOut) _ppSide[iXf] = PP;
 
 			xf = Xface(iXf);
@@ -1638,6 +1650,7 @@ void CZ_HeightEquation_2D::CalVelocity()
 			const double kBoY  = _sw_VerticalGravity   ? -_NonDim->Bo()*dyhs                  : 0.0;
 			const double kPgY  = _sw_HorizontalGravity ? _NonDim->Pgy()                       : 0.0;
 			const double kSpY  = _sw_Centrifugal       ? _NonDim->Sp() * yB                   : 0.0;
+			const double kEuY  = (_sw_Centrifugal && Euler()) ? EulerY(ixx, jyy)           : 0.0;
 			const double hBsB  = hB + sB;
 
 			int iCoo2 = _G3->template At<Cell>(ixx, jyy  , 2).Index();
@@ -1679,6 +1692,7 @@ void CZ_HeightEquation_2D::CalVelocity()
 				if( _sw_VerticalGravity)   vv += kBoY*QQ;
 				if( _sw_HorizontalGravity) vv += kPgY*QQ;
 				if( _sw_Centrifugal)       vv += kSpY*QQ;
+				if( kEuY != 0.0)           vv += kEuY*QQ;
 
 				_field->Uy(Yface(iYf2)) = vv;
 				iYf2 += strideZ;

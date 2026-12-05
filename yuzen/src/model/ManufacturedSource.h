@@ -62,6 +62,7 @@
 #ifndef _YUZEN_MANUFACTURED_SOURCE_H_
 #define _YUZEN_MANUFACTURED_SOURCE_H_
 
+#include <vector>
 #include "Input.h"
 #include "NonDimensionalNumbers.h"
 
@@ -83,6 +84,7 @@ struct MmsParams
 	double cap, ms, conv, diff;
 	double lam;							// Navier slip length [m] (Physics.Slip); 0: none
 	double r0x, r0y;					// the frozen arm [m] (Physics.Centrifugal.Arm)
+	double dOm;							// the angular acceleration [rad/s^2] (schedule)
 	bool   fz;							// the arm is frozen: the *Arm residuals
 };
 
@@ -146,6 +148,10 @@ public:
 private:
 	bool   _enabled, _twoD, _concZ, _evap, _raoult, _negpow;
 	MmsParams _p;
+	//  The rotation schedule [s], [rad/s] (empty: the constant rate of _p)
+	std::vector<double> _schedT, _schedW;
+	bool _spin = false;
+	MmsParams At(double t) const;
 	double _E0, _Mr, _powN, _concR, _negN, _rmax, _hsEvap;
 	double _L0, _H0, _T0;
 	double Y(double y) const { return _twoD ? y : 0.0; }

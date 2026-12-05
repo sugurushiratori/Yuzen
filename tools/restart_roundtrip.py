@@ -393,6 +393,20 @@ CHAIN = {
         "Grid": {"Nx": 16, "Ny": 16},
         "Physics.Centrifugal": {"Arm": "0.03", "ArmDirection": "2.0"}},
         "0.03", "0.01", "0.005", [13, 11]),
+    #  a rotation schedule, restarted in the middle of its ramps (and with
+    #  the arm frozen in 2-D, where the Euler force acts)
+    "wm1d_sched": chain_case("allphys_1d_reg", {
+        "Grid": {"Nx": 60}, "Physics.Centrifugal": {"RotationRate": "0.0"}},
+        "0.03", "0.01", "0.002", [97, 89],
+        append="\n\n[Physics.Centrifugal.Schedule]\nTimes = [0.0, 0.013, 0.02]\nRates = [10.0, 300.0, 120.0]\n"),
+    "wm2d_sched": chain_case("allphys_2d_reg", {
+        "Grid": {"Nx": 16, "Ny": 16},
+        "Physics.Centrifugal": {"RotationRate": "0.0", "Arm": "0.03", "ArmDirection": "2.0"}},
+        "0.03", "0.01", "0.005", [13, 11],
+        append="\n\n[Physics.Centrifugal.Schedule]\nTimes = [0.0, 0.013, 0.02]\nRates = [10.0, 300.0, 120.0]\n"),
+    "cz1d_sched": chain_case("concz_1d_reg", {"Physics.Centrifugal": {"Enable": "true", "RotationRate": "0.0"}},
+        "0.03", "0.01", "0.002", [23, 41],
+        append="\n\n[Physics.Centrifugal.Schedule]\nTimes = [0.0, 0.013, 0.02]\nRates = [10.0, 300.0, 120.0]\n"),
     "wm1d_open": chain_case("allphys_1d_reg", {
         "Grid": {"Nx": 60}, "Boundary.XminBC": {"Type": '"FreshInlet"'},
         "Boundary.XmaxBC": {"Type": '"Outlet"'}}, "0.03", "0.01", "0.002", [97, 89]),

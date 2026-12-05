@@ -57,6 +57,12 @@ should fall at a known rate, it is the rate that is checked, from two runs:
                     above (Emslie, Bonner and Peck), second order in dt, in
                     1-D and 2-D; _evap with Raoult drying and mu(c) against
                     the ODE of the uniform film integrated here
+    spin_sched_*    the same with the rate following a schedule (up from
+                    rest, held, down): 1/h^2 = 1/h0^2 + 4 rho int w^2 dt/3mu,
+                    and with drying against the ODE, second order in dt
+                    (that steps land on the schedule's times is a unit test,
+                    test_timesteps.cpp); _cz: ConcZ in a spinning closed box,
+                    order in dt
     spin_arm_balance  the frozen arm on a patterned periodic substrate,
                     drying, 1-D and 2-D: |VolErr| and |ResinVolErr| at
                     rounding, the spin-off counted as outflowed
@@ -1426,6 +1432,114 @@ def check_spin_arm(workdir, exe, dt=1e-2, steps=30, twoD=False, evap=False):
     return worst, None
 
 
+SCHED_T, SCHED_W = [0.0, 0.1, 0.25, 0.3], [0.0, 2000.0, 2000.0, 800.0]   # s, rad/s
+
+
+def sched_w(t):
+    """w(t) of SCHED_T, SCHED_W (piecewise linear, last rate after)."""
+    for k in range(len(SCHED_T) - 1):
+        a, b = SCHED_T[k], SCHED_T[k + 1]
+        if t < b:
+            return SCHED_W[k] + (SCHED_W[k + 1] - SCHED_W[k]) * (t - a) / (b - a)
+    return SCHED_W[-1]
+
+
+def sched_w2_int(t):
+    """int_0^t w^2 dt' of the schedule, exactly (a cubic on each ramp)."""
+    s = 0.0
+    for k in range(len(SCHED_T) - 1):
+        a, b = SCHED_T[k], SCHED_T[k + 1]
+        if t <= a:
+            return s
+        e = min(t, b)
+        wa, wb = SCHED_W[k], SCHED_W[k + 1]
+        sl = (wb - wa) / (b - a)
+        if sl == 0:
+            s += wa * wa * (e - a)
+        else:
+            s += ((wa + sl * (e - a)) ** 3 - wa ** 3) / (3 * sl)
+    return s + SCHED_W[-1] ** 2 * max(0.0, t - SCHED_T[-1])
+
+
+def with_schedule(s):
+    """The case with [Physics.Centrifugal.Schedule] SCHED_T, SCHED_W."""
+    s = edit_toml(s, {}, {"Physics.Centrifugal": {"RotationRate": "0.0"}})
+    return s.rstrip("\n") + "\n\n[Physics.Centrifugal.Schedule]\nTimes = %s\nRates = %s\n" % (
+        arr(*SCHED_T), arr(*SCHED_W))
+
+
+def sched_ode(T, E0=0.0, c0=0.5, mr=20.0, mue=0.0, c0m=0.5, n=20000):
+    """spin_arm_ode with the rate of the schedule."""
+    def rhs(t, y):
+        h, c = y
+        mu = MU * math.exp(mue * (c - c0m))
+        chi = (c / mr) / (c / mr + (1.0 - c))
+        e = E0 * (1.0 - chi) / H0
+        return (-2.0 * RHO * sched_w(t) ** 2 * (h * H0) ** 3 / (3.0 * mu) / H0 - e, c * e / h)
+    y, dt, t = (1.0, c0), T / n, 0.0
+    for _ in range(n):
+        k1 = rhs(t, y)
+        k2 = rhs(t + dt / 2, tuple(a + 0.5 * dt * b for a, b in zip(y, k1)))
+        k3 = rhs(t + dt / 2, tuple(a + 0.5 * dt * b for a, b in zip(y, k2)))
+        k4_ = rhs(t + dt, tuple(a + dt * b for a, b in zip(y, k3)))
+        y = tuple(a + dt * (b1 + 2 * b2 + 2 * b3 + b4) / 6.0 for a, b1, b2, b3, b4 in zip(y, k1, k2, k3, k4_))
+        t += dt
+    return y
+
+
+def check_spin_sched(workdir, exe, dt=1e-2, steps=40, twoD=False, evap=False):
+    """check_spin_arm with the rate following SCHED_T, SCHED_W (up from rest
+    in 0.1 s, held, down): 1/h^2 = 1/h0^2 + (4 rho/(3 mu)) int w^2 dt for
+    the film alone; with evap against sched_ode. On a uniform film the
+    Euler force (2-D) moves nothing."""
+    extra, mue = {}, 0.0
+    if evap:
+        E0, mue = 5e-6, 3.0
+        extra = {"Physics.Evaporation": {"Enable": "true", "Coef": repr(E0),
+                                         "ConcFunc": '"Raoult"', "SpatialFunc": '"uniform"'},
+                 "Fluid.Viscosity": {"Exponent": repr(mue), "BaseConc": "0.5"},
+                 "Fluid.Diffusivity": {"BaseValue": "1e-6", "Exponent": "0.0"}}
+    s = with_schedule(arm_flat(twoD, extra))
+    interval = dt * steps / 4
+    s = fixed_steps(s, dt, steps, interval)
+    d = os.path.join(workdir, "spin_sched_%s%s_%g" % ("2d" if twoD else "1d", "_evap" if evap else "", dt))
+    rc, log = run(exe, d, "a", s, 900)
+    if rc != 0:
+        return None, "run failed: " + log[-400:]
+    worst = 0.0
+    for t, (f, nx, ny, nz) in fields(os.path.join(d, "a"), interval):
+        if t == 0:
+            continue
+        if evap:
+            hr, cr = sched_ode(t, E0=5e-6, mue=mue)
+        else:
+            hr, cr = 1.0 / math.sqrt(1.0 + 4.0 * RHO * H0 * H0 * sched_w2_int(t) / (3.0 * MU)), 0.5
+        for k in range(len(f["HH"])):
+            worst = max(worst, abs(f["HH"][k] * 1e-6 / H0 - hr) / (1.0 - hr))
+            if evap:
+                worst = max(worst, abs(f["CC"][k] - cr) / (cr - 0.5))
+    return worst, None
+
+
+def check_spin_sched_cz(workdir, exe, dts=(4e-3, 2e-3), ref=5e-4):
+    """ConcZ with the schedule: a 1-D closed box over a bump (closed_box,
+    spinning about an axis off the box, the rate of the schedule), the film
+    at 0.2 s against a run at a quarter of the smaller step: the order in
+    dt."""
+    def once(dt):
+        s = with_schedule(cz_box(closed_box(False, spin=1000.0)))
+        s = fixed_steps(s, dt, int(round(0.2 / dt)), 0.2)
+        d = os.path.join(workdir, "spin_sched_cz_%g" % dt)
+        rc, log = run(exe, d, "a", s, 900)
+        if rc != 0:
+            raise RuntimeError("run failed: " + log[-400:])
+        t, (f, nx, ny, nz) = fields(os.path.join(d, "a"), 0.2)[-1]
+        return f["HH"]
+    r = once(ref)
+    e = [max(abs(a - b) for a, b in zip(once(dt), r)) for dt in dts]
+    return order(e[0], e[1], dts[0] / dts[1]), None
+
+
 def check_spin_arm_balance(workdir, exe):
     """A film over a patterned substrate, periodic, spinning with the arm
     frozen, drying (Raoult) with mu(c) and the Marangoni flux: the liquid of
@@ -2132,6 +2246,13 @@ def plan():
             b, _ = check_spin_arm(W, X, dt=5e-3, steps=int(round(T / 5e-3)), twoD=twoD, evap=evap)
             return order(a, b)
         return f
+    def sch(twoD, evap):
+        def f():
+            T = 0.4
+            a, _ = check_spin_sched(W, X, dt=1e-2, steps=int(round(T / 1e-2)), twoD=twoD, evap=evap)
+            b, _ = check_spin_sched(W, X, dt=5e-3, steps=int(round(T / 5e-3)), twoD=twoD, evap=evap)
+            return order(a, b)
+        return f
     def evo(fn):
         def f():
             T = 0.4
@@ -2201,6 +2322,14 @@ def plan():
         ("spin_arm_evap_1d", "frozen arm with Raoult drying and mu(c), against the ODE, order in dt",
          arm(False, True), 1.9, 2.1),
         ("spin_arm_evap_2d", "the same in 2-D, order in dt", arm(True, True), 1.9, 2.1),
+        ("spin_sched_1d", "rotation schedule (up, hold, down), frozen arm: 1/h^2 = 1/h0^2 + 4 rho int w^2 dt/3mu, order in dt",
+         sch(False, False), 1.9, 2.1),
+        ("spin_sched_2d", "the same in 2-D (the Euler force moves a uniform film nowhere), order in dt",
+         sch(True, False), 1.9, 2.1),
+        ("spin_sched_evap_1d", "rotation schedule with Raoult drying and mu(c), against the ODE, order in dt",
+         sch(False, True), 1.9, 2.1),
+        ("spin_sched_cz", "ConcZ with the schedule, a spinning closed box: order in dt (4, 2 ms)",
+         lambda: check_spin_sched_cz(W, X)[0], 1.8, 2.3),
         ("evap_wm", "drying flat film against the ODE, order in dt (10, 5 ms)",
          evo(check_evap_wm), 1.9, 2.3),
         ("evap_cz", "the same with ConcZ, order in dt",

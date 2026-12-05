@@ -216,6 +216,37 @@ The frozen arm is an approximation of order $\ell/r_0$: for a pitch of
 $7\times10^{-4}$. Whatever varies over distances of order $r_0$ is outside
 the model: a patch at another radius is another run, with its own $r_0$.
 
+\subsection{A rotation rate that changes in time}
+\label{sec:terms:schedule}
+
+Recipes ramp up and change speed: the liquid is spread at a low rate and cast
+at a high one. \key{Physics.Centrifugal.Schedule} gives the rate $\omega(t)$
+as a piecewise-linear function (\cref{sec:ref-physics:schedule}). The
+centrifugal force then follows $\omega(t)^2$: $\Spn$ is formed with the
+largest $|\omega|$ listed, $\omega_\mathrm{ref}$, and multiplied by
+$(\omega/\omega_\mathrm{ref})^2$. While the rate changes, the frame of the
+substrate is accelerated as well, and the Euler force
+$-\rho\,\dot\omega\,\mathbf{e}_z\times\mathbf{r}$ acts along $\mathbf{e}_\theta$:
+%
+\begin{equation}\label{eq:q-euler}
+  \Qvec_{\mathrm{cf}} = \frac{\Spn}{3}\,\frac{H^{3}}{\hat{\mu}}
+     \Big[\Big(\frac{\omega}{\omega_\mathrm{ref}}\Big)^{2} r\,\er
+          - \frac{\dot\omega}{\omega_\mathrm{ref}^{2}}\, r\,\mathbf{e}_\theta\Big],
+\end{equation}
+%
+with $r$ the arm from the axis or frozen at $R_0$. On a uniform film it moves
+nothing, but on a film that is not uniform it carries liquid round the axis.
+In 1-D the strip is the line through the axis, where $\mathbf{e}_\theta$ is
+across the strip: the Euler force has no component along it and is left out.
+The sideways outflow and the spin-off sink of a frozen arm follow
+$(\omega/\omega_\mathrm{ref})^2$. Both halves of a Crank--Nicolson step take
+the rate of the middle of the step, as the nozzle does, which keeps the step
+second order (\cref{sec:time:newton}); steps land on every time listed, so no
+step straddles a change of slope. The \val{"CZ"} model takes the schedule
+and the Euler force too. The nozzle (\key{Physics.Source}) turns with its
+own \key{RotationRate} in the frame of the substrate; the schedule does not
+change it.
+
 \section{Solutal capillarity (Marangoni)}
 \label{sec:terms:marangoni}
 

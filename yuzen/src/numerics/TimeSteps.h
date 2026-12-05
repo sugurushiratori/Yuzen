@@ -546,6 +546,13 @@ public:
 	 * and is not stepped to.
 	 */
 	void ApplyListedTimes();
+	/**
+	 * @brief Times a step must land on without an output there
+	 *        (dimensionless, ascending): the breakpoints of the rotation
+	 *        schedule. ApplyListedTimes cuts a step that would pass one, as
+	 *        for an exact listed output time.
+	 */
+	void Add_Breakpoints(const std::vector<double>& t) { _breaks = t; }
 
 	/** @brief The step asked for by RequestNextDT() and not yet taken up (0: none). */
 	double PendingDT() const {return _pendingDT;}
@@ -565,6 +572,7 @@ protected:
 	t_deltaTime _deltaT{};
 	double _pendingDT;	// the next step asked for (RequestNextDT), 0 when none
 	double _cutFrom = 0;	// the step a listed time shortened (ApplyListedTimes), 0: none
+	std::vector<double> _breaks;	// times a step lands on (Add_Breakpoints)
 	double _cutTo   = 0;	// what it was shortened to
 	double _lastStepDT;	// the step the last accepted step was solved with
 

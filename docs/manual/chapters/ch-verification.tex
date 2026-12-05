@@ -109,8 +109,8 @@ Calling the executable directly prints the counts.
 
 \begin{plain}
 $ ./build/bin/yuzen_tests
-[doctest] test cases:    130 |    130 passed | 0 failed | 0 skipped
-[doctest] assertions: 183472 | 183472 passed | 0 failed |
+[doctest] test cases:    131 |    131 passed | 0 failed | 0 skipped
+[doctest] assertions: 183484 | 183484 passed | 0 failed |
 \end{plain}
 
 \Cref{tab:testfiles} breaks that down by file.
@@ -543,6 +543,9 @@ $1.5\hstar$, in the linear range (the unstable one grows 1.85 times).
 \code{spin\_balance} & a 1-D closed box spinning (\val{"Symmetry"} or \val{"Pinning"} walls; \val{"WM"} at a fixed and an adaptive step, \val{"CZ"} with and without evaporation): $|\code{VolErr}|$, $|\code{ResinVolErr}|$ with the outflow into $y$ counted & $\le 10^{-12}$ ($2\times10^{-15}$) \\
 \code{spin\_arm\_1d}, \code{\_2d} & the arm frozen (\cref{sec:terms:frozen-arm}), a flat periodic film: $h_0/\sqrt{1 + 4\rho\omega^2 h_0^2 t/3\mu}$ from the spin-off sink alone, $\Delta t$ = 10 and \SI{5}{\milli\second}; in 2-D along $\phi = 0.7$ & order 2.00 in $\Delta t$ ($1.1\times10^{-5}$ at \SI{5}{\milli\second}) \\
 \code{spin\_arm\_evap\_1d}, \code{\_2d} & the same with Raoult drying and $\mu(c)$, against the ODE of the uniform film (the sink leaves $c$ as it is) & order 2.00 in $\Delta t$ \\
+\code{spin\_sched\_1d}, \code{\_2d} & the rate of \key{Physics.Centrifugal.Schedule} up from rest in \SI{0.1}{\second}, held, and down: $1/h^2 = 1/h_0^2 + (4\rho/3\mu)\int\omega^2\,\mathrm{d}t$ on a flat periodic film with the arm frozen, $\Delta t$ = 10 and \SI{5}{\milli\second} (in 2-D the Euler force moves the uniform film nowhere) & order 2.00 in $\Delta t$ ($6.0\times10^{-4}$ at \SI{5}{\milli\second}) \\
+\code{spin\_sched\_evap\_1d} & the same with Raoult drying and $\mu(c)$, against the ODE of the uniform film & order 2.00 ($4.8\times10^{-5}$) \\
+\code{spin\_sched\_cz} & \val{"CZ"} in a spinning closed box with the schedule, against a run at a quarter of the step, $\Delta t$ = 4 and \SI{2}{\milli\second} & order 2.03 in $\Delta t$ \\
 \code{spin\_arm\_balance} & the arm frozen over the patterned periodic substrate of \file{periodic\_1d\_reg} (adaptive step) and over a plateau in 2-D, drying, with $\mu(c)$ and the Marangoni flux: $|\code{VolErr}|$, $|\code{ResinVolErr}|$ with the sink counted & $\le 10^{-12}$ ($4\times10^{-15}$) \\
 \code{evap\_wm} & drying flat film against the ODE, $\Delta t$ = 10 and \SI{5}{\milli\second} & order 2.00 in $\Delta t$ \\
 \code{evap\_cz} & the same with \val{"CZ"} & order 2.16 \\
@@ -812,7 +815,11 @@ from the solver's own code.
 \val{"WM"}, 1-D, all, slip & $2.1\times10^{-3} \to 5.1\times10^{-4}$ (64, 128): 2.03 ($h$ 2.03, $c$ 1.90) & $6.6\times10^{-4} \to 1.6\times10^{-4}$ (1, \SI{0.5}{\milli\second}): 2.07 \\ \midrule
 \val{"WM"}, 1-D, all, arm & $1.0\times10^{-3} \to 2.6\times10^{-4}$ (64, 128): 1.99 ($h$ 1.99, $c$ 1.93) & $4.4\times10^{-4} \to 1.1\times10^{-4}$ (1, \SI{0.5}{\milli\second}): 2.07 \\
 \val{"WM"}, 2-D, all, arm$^{*}$ & $7.0\times10^{-3} \to 1.6\times10^{-3}$ (24, 48): 2.12 ($h$ 2.12, $c$ 2.39) & $1.3\times10^{-3} \to 3.2\times10^{-4}$ (2, \SI{1}{\milli\second}): 2.07 \\
-\val{"WM"}, 1-D, all, arm, slip & $2.1\times10^{-3} \to 5.1\times10^{-4}$ (64, 128): 2.03 ($h$ 2.03, $c$ 1.88) & $6.5\times10^{-4} \to 1.5\times10^{-4}$ (1, \SI{0.5}{\milli\second}): 2.07 \\
+\val{"WM"}, 1-D, all, arm, slip & $2.1\times10^{-3} \to 5.1\times10^{-4}$ (64, 128): 2.03 ($h$ 2.03, $c$ 1.88) & $6.5\times10^{-4} \to 1.5\times10^{-4}$ (1, \SI{0.5}{\milli\second}): 2.07 \\ \midrule
+\val{"WM"}, 1-D, all, schedule & $9.7\times10^{-4} \to 2.7\times10^{-4}$ (64, 128): 1.88 ($h$ 1.88, $c$ 1.95) & $3.9\times10^{-4} \to 9.2\times10^{-5}$ (1, \SI{0.5}{\milli\second}): 2.07 \\
+\val{"WM"}, 2-D, all, schedule$^{*}$ & $7.3\times10^{-3} \to 1.7\times10^{-3}$ (24, 48): 2.11 ($h$ 2.11, $c$ 2.34) & $1.2\times10^{-3} \to 2.9\times10^{-4}$ (2, \SI{1}{\milli\second}): 2.07 \\
+\val{"WM"}, 2-D, all, arm, schedule$^{*}$ & $6.7\times10^{-3} \to 1.6\times10^{-3}$ (24, 48): 2.11 ($h$ 2.11, $c$ 2.42) & $1.2\times10^{-3} \to 2.8\times10^{-4}$ (2, \SI{1}{\milli\second}): 2.07 \\
+\val{"CZ"}, 2-D, all, schedule & $3.6\times10^{-2} \to 9.0\times10^{-3}$ (16, 32): 1.98 & $3.9\times10^{-3} \to 9.8\times10^{-4}$ (2, \SI{1}{\milli\second}): 2.00 \\
 \end{yzntable}
 \noindent$^{*}$\,With a tenth of the diffusivity and half the relief of the 1-D case (see below).
 The rows marked ``slip'' are \code{wm\_slip\_1d} and \code{wm\_all\_slip\_1d}: the
@@ -823,7 +830,16 @@ as large as $h^3/3$; the source is that of the slip mobilities
 \code{wm\_arm\_1d}, \code{wm\_arm\_2d} and \code{wm\_arm\_slip\_1d}: the rows ``all''
 with the centrifugal arm frozen at \SI{0.4}{\milli\metre} (in 2-D along
 $\phi = 0.6$), the uniform body force and the spin-off sink of
-\cref{eq:q-cf-arm}, whose source the script generates as well.
+\cref{eq:q-cf-arm}, whose source the script generates as well. The rows
+marked ``schedule'' are \code{wm\_sched\_1d}, \code{wm\_sched\_2d},
+\code{wm\_sched\_arm\_2d} and \code{cz\_sched\_2d}: the rate of
+\key{Physics.Centrifugal.Schedule} rises from 1000 to
+\SI{4000}{\radian\per\second} in \SI{8}{\milli\second} and falls to 2500 by
+the end of the run, and in 2-D the Euler force of \cref{eq:q-euler} acts
+with it; for \val{"CZ"} the rate goes from $-3000$ to
+\SI{3000}{\radian\per\second} and back in \SI{20}{\milli\second}, so that the
+Euler force is of the size of the centrifugal one. With the Euler force left
+out of the solver, the 2-D orders fall to 1.64, 1.15 and 1.66.
 
 The well-mixed orders above two in $\Delta x$ are the pre-asymptotic mixture
 of a second-order capillary term and a third-order upwinded in-plane gravity,
@@ -1053,7 +1069,9 @@ restart; two more (\code{wm1d\_open}, \code{wm2d\_open}) feed the film
 through a \val{"FreshInlet"} and drain it through \val{"Outlet"} edges, so
 that the totals of what crossed them go on from the state; and two
 (\code{wm1d\_arm}, \code{wm2d\_arm}) spin with the arm frozen, the first on a
-periodic patterned substrate, so that the spin-off counted goes on as well. Every field file, every row of
+periodic patterned substrate, so that the spin-off counted goes on as well;
+three (\code{wm1d\_sched}, \code{wm2d\_sched}, \code{cz1d\_sched}) follow a
+rotation schedule and are restarted in the middle of its ramps. Every field file, every row of
 \file{History.dat}, \file{CalcInfo.dat} and the probes, and the step counts
 summed over the parts must be identical, bit for bit. Without the state file
 (\cref{sec:ref-numerics:restart}) two fixed-step cases must keep the output

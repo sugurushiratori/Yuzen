@@ -510,6 +510,8 @@ void WellMixed_ModelBase<T>::Build(Input& inp)
 	}
 	else
 	_timeStep.Add_OutputItem(itemField.c_str(), _inputParam->Output.FieldData.TimeInterval / T0);
+	//  The breakpoints of a rotation schedule: steps land on them
+	_timeStep.Add_Breakpoints(_NonDim.SpinBreakpoints());
 	_timeStep.Add_OutputItem(itemProbe.c_str(),   _inputParam->Output.ProbeList.TimeInterval / T0);
 	_timeStep.Add_OutputItem(itemHistory.c_str(), _inputParam->Output.GeneralHistory.TimeInterval / T0);
 	_timeStep.Add_OutputItem(itemCalc.c_str(),    _inputParam->Output.CalcInfo.TimeInterval / T0);

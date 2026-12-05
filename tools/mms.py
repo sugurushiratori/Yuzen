@@ -43,6 +43,12 @@ checked: second in dx and second in dt.
     wm_arm_1d, wm_arm_2d, wm_arm_slip_1d   wm_all_* (and with slip) with the
                          centrifugal arm frozen (Physics.Centrifugal.Arm,
                          arm_terms): uniform body force and spin-off sink
+    wm_sched_1d, wm_sched_2d, wm_sched_arm_2d   wm_all_* (wm_arm_2d) with the
+                         rotation rate following a schedule (sched_terms):
+                         w(t)^2 and, in 2-D, the Euler force; cz_sched_2d
+                         ConcZ (cz_all_2d) with a rate that reverses twice
+                         (-3000 to 3000 rad/s and back in 20 ms), where the
+                         Euler force is of the size of the centrifugal one
     wm_slip_1d, wm_all_slip_1d   wm_1d and wm_all_1d with Navier slip
                          (Physics.Slip, lam = 2.5 um, half the mean film):
                          mobility h^3/3 + lam h^2, h^2/2 + lam h for the
@@ -161,6 +167,19 @@ def arm_terms(twoD, law):
     if twoD:
         cf["ArmDirection"] = "0.6"
     t["Physics.Centrifugal"] = cf
+    return t
+
+
+def sched_terms(twoD, law, arm=False):
+    """full_terms (arm: arm_terms) with the rotation rate following a
+    schedule over the run: up from 1000 to 4000 rad/s by 8 ms, down to
+    2500 by T_END (rates about the constant sqrt(1.2e7) of full_terms). The
+    centrifugal force follows w(t)^2, and in 2-D the Euler force
+    -dw/dt e_z x r acts as well (dw/dt = 3.75e5 and -1.25e5 rad/s^2)."""
+    t = arm_terms(twoD, law) if arm else full_terms(twoD, law)
+    t["Physics.Centrifugal"] = dict(t["Physics.Centrifugal"], RotationRate="0.0")
+    t["Physics.Centrifugal.Schedule"] = {"Times": arr(0.0, 0.008, T_END),
+                                         "Rates": arr(1000.0, 4000.0, 2500.0)}
     return t
 
 
@@ -451,6 +470,14 @@ PLAN = [("wm_1d", "WM", False, (32, 64), 2.5e-5, 128, (1e-3, 5e-4), None),
         ("wm_arm_2d", "WM", True, (24, 48), 2.5e-4, 32, (2e-3, 1e-3), arm_terms(True, "Raoult")),
         ("wm_arm_slip_1d", "WM", False, (64, 128), 2.5e-5, 128, (1e-3, 5e-4),
          dict(arm_terms(False, "PowerN"), **SLIP)),
+        #  wm_sched_*: wm_all_* with a rotation schedule (sched_terms)
+        ("wm_sched_1d", "WM", False, (64, 128), 2.5e-5, 128, (1e-3, 5e-4), sched_terms(False, "PowerN")),
+        ("wm_sched_2d", "WM", True, (24, 48), 2.5e-4, 32, (2e-3, 1e-3), sched_terms(True, "Raoult")),
+        ("wm_sched_arm_2d", "WM", True, (24, 48), 2.5e-4, 32, (2e-3, 1e-3), sched_terms(True, "Raoult", arm=True)),
+        ("cz_sched_2d", "CZ", True, (16, 32), 1e-4, 32, (2e-3, 1e-3),
+         dict(cz_terms(True), **{"Physics.Centrifugal": dict(cz_terms(True)["Physics.Centrifugal"], RotationRate="0.0"),
+                                 "Physics.Centrifugal.Schedule": {"Times": arr(0.0, 0.01, T_END),
+                                                                  "Rates": arr(-3000.0, 3000.0, -3000.0)}})),
         ("cz_all_1d", "CZ", False, (32, 64), 2.5e-5, 128, (1e-3, 5e-4), cz_terms(False)),
         ("cz_all_2d", "CZ", True, (16, 32), 1e-4, 32, (2e-3, 1e-3), cz_terms(True)),
         ("cz_conc_1d", "CZ", False, (32, 64), 2.5e-5, 128, (1e-3, 5e-4), cz_conc_terms(False)),
@@ -591,8 +618,7 @@ def main():
         each = ""
         if len(rx[0][2]) > 1:
             po = {k: math.log(rx[0][2][k] / rx[1][2][k]) / math.log(grids[1] / grids[0]) for k in rx[0][2]}
-            if "u" in po or name in ("wm_all_1d", "wm_all_2d", "wm_all_slip_1d",
-                                     "wm_arm_1d", "wm_arm_2d", "wm_arm_slip_1d"):
+            if "u" in po or name.startswith(("wm_all_", "wm_arm_", "wm_sched_")):
                 ok = ok and min(po.values()) >= args.lo
             each = "  [%s]" % ", ".join("%s %.2e -> %.2e: %.2f" % (k, rx[0][2][k], rx[1][2][k], po[k])
                                         for k in sorted(po))

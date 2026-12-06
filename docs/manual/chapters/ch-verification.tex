@@ -819,7 +819,7 @@ model, $K = \lambda - B_s\Pi(F)$, shot from the apex in arclength
 ($\psi' = K - \sin\psi/r$) with its precursor matched to the run's volume.
 
 \Cref{tab:independent} gives the results. \code{ctest} runs the checks above
-the line as \code{independent}, in about twelve minutes on two cores; \code{-{}-long} adds
+the line as \code{independent}, in about four minutes on one thread; \code{-{}-long} adds
 the rest (the drops take 5 to 40 minutes a run and need numpy and scipy).
 
 \begin{yzntable}{The checks of \file{tools/independent.py}\label{tab:independent}}{@{}L{0.22\textwidth} L{0.54\textwidth} L{0.16\textwidth}@{}}
@@ -868,8 +868,11 @@ one wavelength across, for \SI{20}{\milli\second} at $\Omega =
 \SI{60}{\per\second}$. The error is the largest difference from the
 manufactured film at the end, relative to $a$; the order in $\Delta x$ is
 measured at a time step too small to matter, the order in $\Delta t$ on a fine
-grid against a run at a quarter of the smaller step. \code{ctest} runs it as
-\code{mms}; it requires both orders to be at least 1.8.
+grid against a run at a quarter of the smaller step. It requires both orders
+to be at least 1.8. \code{ctest} runs it as \code{mms} with \code{-{}-quick}:
+every 1-D case of \cref{tab:mms} and, in 2-D, \code{wm\_carreau\_arm\_sched\_2d}
+and \code{cz\_conc\_2d}, in about four minutes on one thread; the whole table
+(\file{tools/mms.py} without \code{-{}-quick}) takes twenty-three.
 
 The four rows of \cref{tab:mms} marked ``all'' switch on every term of the
 model at once, each tuned to move $h_t$ (or $c_t$) by about as much as the others, so

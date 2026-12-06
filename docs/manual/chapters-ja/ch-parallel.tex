@@ -44,7 +44,7 @@ OMP_NUM_THREADS=2 ./build/bin/yuzen cases/leveling_2d_fine_reg.toml
   \env{OMP\_WAIT\_POLICY=passive}とすると\SI{5}{\second}であった。計算機を共有する場合は、
   スレッド数を空いているコアの数までにとどめるか、
   \env{OMP\_WAIT\_POLICY=passive}を設定する。どちらにしても答えは変わらない。
-  \code{ctest}は、ソルバーを実行するテストではこの変数を設定している。
+  \code{ctest}は、ソルバーを実行するテストを代わりに 1スレッドで実行する。
 
   \textbf{コアを専有できるときは、\env{OMP\_WAIT\_POLICY}を設定してはならない。}
   \val{passive}にすると、並列ループのたびに休止と起床が入る。Xeon Max 9480の

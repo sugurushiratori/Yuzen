@@ -716,7 +716,7 @@ $K = \lambda - B_s\Pi(F)$と比べる。平衡形状は頂点から弧長でシ�
 （$\psi' = K - \sin\psi/r$）、前駆膜を計算の体積に合わせる。
 
 結果を\cref{tab:independent}に示す。線より上のチェックは\code{ctest}が\code{independent}として
-二コアで約 12分で実行する。\code{-{}-long}を付けると残りも実行する（液滴は 1回 5〜40分かかり、
+1スレッドで約 4分で実行する。\code{-{}-long}を付けると残りも実行する（液滴は 1回 5〜40分かかり、
 numpyとscipyが必要）。
 
 \begin{yzntable}{\file{tools/independent.py}のチェック\label{tab:independent}}{@{}L{0.22\textwidth} L{0.54\textwidth} L{0.16\textwidth}@{}}
@@ -761,8 +761,10 @@ Korenリミッターが働くためである。ニュートン流体の重力流
 \SI{60}{\per\second}$として\SI{20}{\milli\second}実行する。誤差は、終了時の製造解の膜との
 最大差を$a$に対する相対値で表したものである。$\Delta x$についての次数は、時間刻みの影響を無視できる
 ほど小さい刻みで測る。$\Delta t$についての次数は細かい格子で、小さい方の刻みの
-四分の一で実行した結果を基準として測る。\code{ctest}では\code{mms}として実行し、
-両方の次数が 1.8以上であることを要求する。
+四分の一で実行した結果を基準として測る。両方の次数が 1.8以上であることを要求する。
+\code{ctest}では\code{mms}として\code{-{}-quick}付きで実行する。対象は\cref{tab:mms}の 1次元の
+すべてのケースと、2次元の\code{wm\_carreau\_arm\_sched\_2d}と\code{cz\_conc\_2d}で、1スレッドで
+約 4分かかる。表全体（\code{-{}-quick}を付けない\file{tools/mms.py}）には 23分かかる。
 
 \cref{tab:mms}で「all」と記した四行では、モデルのすべての項を同時にオンにする。各項が
 $h_t$（または$c_t$）に与える変化がほぼ同程度になるよう調整し、どの項も他の項に

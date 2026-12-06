@@ -49,7 +49,7 @@ ctest --test-dir build
 
 \code{ctest --test-dir}には CMake 3.20 以降が必要である。それより古い\code{ctest}はこの
 オプションを無視し、テストを一つも見つけないまま 0 で終了してしまう。そのため、CMake 3.16 から
-3.19 では代わりに\code{cd build \&\& ctest}を実行する。スイート全体の実行には二コアで約 40 分かかる。
+3.19 では代わりに\code{cd build \&\& ctest}を実行する。スイート全体の実行には二コアで約 15 分かかり、項目を二つずつ並べて実行する\code{ctest -j 2}では約 8 分である（ソルバーを実行する項目は 1スレッドで実行する）。
 \code{ctest -R yuzen\_tests}なら単体テストだけを数秒で実行できる。
 
 ビルドすると、\file{build/bin/}にソルバー\file{yuzen}とテスト用バイナリ\file{yuzen\_tests}の

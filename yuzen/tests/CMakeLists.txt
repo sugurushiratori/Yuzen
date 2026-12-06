@@ -201,11 +201,13 @@ endif()
 # capillary pressure and both gravities, and then with every term of each
 # model at once (and, in the well-mixed model, a concentration that varies),
 # and ConcZ with a concentration that varies in the plane, mu(c), sigma(c),
-# D(c) and Marangoni, its velocity profile checked as well.
+# D(c) and Marangoni, its velocity profile checked as well. ctest runs the
+# slice --quick: every 1-D case and two of the 2-D ones (the whole set takes
+# twenty minutes on one thread; tools/mms.py without --quick runs it).
 if(Python3_FOUND)
   add_test(NAME mms
     COMMAND ${Python3_EXECUTABLE}
-            ${CMAKE_SOURCE_DIR}/tools/mms.py
+            ${CMAKE_SOURCE_DIR}/tools/mms.py --quick
             --exe $<TARGET_FILE:yuzen>
             --workdir ${CMAKE_CURRENT_BINARY_DIR}/mms)
   set_tests_properties(mms PROPERTIES TIMEOUT 3600)
@@ -274,16 +276,24 @@ if(Python3_FOUND)
   set_tests_properties(proptest PROPERTIES TIMEOUT 600)
 endif()
 
-# The solver runs above make thousands of short OpenMP loops. The default
-# wait policy spins at every barrier, and once the machine has fewer free
-# cores than threads -- ctest -j, a second job, a busy CI runner -- each
-# barrier waits a scheduler slice instead: concz_vs_wm takes 246 s instead of
-# 5 s with two threads on a machine with one core busy, and equivalence and
-# analytic run into their timeouts. Passive waiting costs little when the
-# cores are free, and the answers do not depend on it.
+# The solver runs above make thousands of short OpenMP loops, most of them
+# on 1-D strips and small 2-D grids that a second thread does not speed up.
+# Each barrier either spins, which once the machine has fewer free cores than
+# threads (ctest -j, a second job, a busy CI runner) waits a scheduler slice
+# instead -- concz_vs_wm took 246 s instead of 5 s with two threads on a
+# machine with one core busy -- or sleeps (OMP_WAIT_POLICY=PASSIVE), which
+# costs 3 to 5 times the run on a 1-D strip even with the cores free. These
+# entries therefore run the solver on one thread, so that ctest -j N runs N of
+# them side by side; the answers they check do not depend on the thread count,
+# which yuzen_tests_1thread and _4thread, proptest and backend_agreement test.
 if(Python3_FOUND)
   foreach(t concz_vs_wm concz_vs_wm_2d restart_roundtrip restart_chain input_guards
-            equivalence analytic independent mms features advection proptest backend_agreement)
+            equivalence analytic independent mms features advection)
+    if(TEST ${t})
+      set_property(TEST ${t} APPEND PROPERTY ENVIRONMENT "OMP_NUM_THREADS=1")
+    endif()
+  endforeach()
+  foreach(t proptest backend_agreement)
     if(TEST ${t})
       set_property(TEST ${t} APPEND PROPERTY ENVIRONMENT "OMP_WAIT_POLICY=PASSIVE")
     endif()

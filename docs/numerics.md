@@ -908,8 +908,8 @@ count the runtime offered (`OMP_THREADS_REQUESTED`) and the cells per thread (`O
 * **Cores that are busy count as missing.** The OpenMP runtime spins at the end of every parallel
   loop; with one of two cores busy, `concz_vs_wm` took 246 s on two threads against 5 s with
   `OMP_WAIT_POLICY=passive`. If you share the machine, use one thread per free core or set
-  `OMP_WAIT_POLICY=passive` (the answer is the same either way); `ctest` sets it for the tests that
-  run the solver.
+  `OMP_WAIT_POLICY=passive` (the answer is the same either way); `ctest` runs the tests that call
+  the solver on one thread instead.
 * **On cores of your own, leave `OMP_WAIT_POLICY` unset.** `passive` puts a sleep and a wake-up into
   every parallel loop: an empty loop costs 25 µs on 8 threads and 258 µs on 112 with it, against
   1.7 and 24 µs unset (Xeon Max 9480, `tools/scaling/omp_overhead.cpp`).

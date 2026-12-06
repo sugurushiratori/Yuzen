@@ -128,7 +128,7 @@ bit-identical output (the shipped cases compared file by file).
   5 s of computing).
 
 - **Checks against solutions built apart from the solver**,
-  `tools/independent.py` (`ctest`: `independent`, about twelve minutes on two cores): the
+  `tools/independent.py` (`ctest`: `independent`, about four minutes on one thread): the
   spin-off of a uniform film about the axis with Ellis and Carreau against
   its characteristics (order 1.8 and 1.6 in dx away from the axis, 4e-3 of
   the thinning at 80 cells), a gravity current against Huppert's similarity
@@ -153,6 +153,15 @@ bit-identical output (the shipped cases compared file by file).
 - The `yuzen_tests` check that an upwinded term puts no liquid through a
   wall now takes the diagonal sink of the centrifugal term off first, so it
   covers the 1-D centrifugal term too (it was skipped).
+- **`ctest` takes about 15 minutes on two cores, about 8 with
+  `ctest -j 2`.** The entries that run the solver run it on one thread
+  (they set `OMP_NUM_THREADS=1` where they set `OMP_WAIT_POLICY=passive`,
+  which cost 3 to 5 times the run on a 1-D strip), so that `-j` runs them
+  side by side; `proptest`, `backend_agreement` and the three
+  `yuzen_tests` entries keep testing the thread count. `mms` runs
+  `tools/mms.py --quick`, every 1-D case and two of the 2-D ones (four
+  minutes against twenty-three for the whole set, which `tools/mms.py`
+  alone still runs).
 
 ## [1.0.2]
 

@@ -3,6 +3,7 @@
 
     python3 tools/mms.py --exe build/bin/yuzen --workdir /tmp/mms
     python3 tools/mms.py --exe build/bin/yuzen --workdir /tmp/mms --only wm_1d
+    python3 tools/mms.py --exe build/bin/yuzen --workdir /tmp/mms --quick   # the ctest slice
     python3 tools/mms.py --exe build/bin/yuzen --workdir /tmp/mms --scheme Koren --each
 
 --scheme sets [Numerics.Convection] Concentration and (well-mixed only)
@@ -707,11 +708,25 @@ def dt_each(runs, ref):
     return out
 
 
+#  The ctest slice (--quick). The 1-D cases take seconds each; the 2-D ones
+#  half a minute to two minutes, and all of them twenty minutes on one thread.
+#  The slice keeps every 1-D case and, in 2-D, one well-mixed case with every
+#  term, a generalized Newtonian viscosity, the frozen arm and a schedule
+#  (with it the Euler force), and one ConcZ case with a concentration that
+#  varies in the plane. cz_strat_1d_koren, which differs from cz_strat_1d
+#  only in the scheme of the concentration and takes as long as all the
+#  other 1-D cases together, is left to the full run.
+QUICK_2D = ("wm_carreau_arm_sched_2d", "cz_conc_2d")
+QUICK_SKIP = ("cz_strat_1d_koren",)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--exe", required=True)
     ap.add_argument("--workdir", required=True)
     ap.add_argument("--only", action="append")
+    ap.add_argument("--quick", action="store_true",
+                    help="the ctest slice: every 1-D case, and in 2-D " + " and ".join(QUICK_2D))
     ap.add_argument("--lo", type=float, default=1.8, help="lowest order accepted")
     ap.add_argument("--scheme", help="Numerics.Convection: this scheme for the concentration"
                     " and (well-mixed) the film height, e.g. Koren")
@@ -732,6 +747,8 @@ def main():
     bad = 0
     for name, model, twoD, grids, dt_fine, n_fine, dts, extra in PLAN:
         if args.only and name not in args.only:
+            continue
+        if args.quick and (twoD and name not in QUICK_2D or name in QUICK_SKIP):
             continue
         tag = "_" + name
         #  A case with a film of its own (curv_terms) sets MEAN and AMP

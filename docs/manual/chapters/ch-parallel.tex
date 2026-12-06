@@ -47,7 +47,7 @@ OMP_NUM_THREADS=2 ./build/bin/yuzen cases/leveling_2d_fine_reg.toml
   \SI{5}{\second} with \env{OMP\_WAIT\_POLICY=passive}. If you share the
   machine, either leave the threads at one per free core or set
   \env{OMP\_WAIT\_POLICY=passive}; the answer is the same either way.
-  \code{ctest} sets it for the tests that run the solver.
+  \code{ctest} runs the tests that call the solver on one thread instead.
 
   \textbf{When the cores are yours, leave \env{OMP\_WAIT\_POLICY} unset.}
   \val{passive} puts a sleep and a wake-up into every one of those loops. On

@@ -748,7 +748,7 @@ exactly ([`numerics.md`](numerics.md) §2.1); `VolErr` is 2e-13.
 
 ### 9.1 Reference solutions built apart from the solver
 
-`tools/independent.py` (`ctest`: `independent`, about twelve minutes on two cores; `--long`
+`tools/independent.py` (`ctest`: `independent`, about four minutes on one thread; `--long`
 adds the rest of the table) compares problems whose solution has structure in
 space with references built here by other means than the solver's, for the
 same model or, where marked, a limit of it.
@@ -804,7 +804,9 @@ to 1.5; the power-law front, $`(1-\xi^{1.5})^{0.4}`$, is less steep.
 With `Numerics.ManufacturedSolution` the solver adds the source that makes
 $`h = h_0 + a\cos(k_x x - \Omega t)\cos(k_y y)`$ an exact solution, with
 $`a = 0.3\,h_0`$ (the mobility varies sixfold over a wavelength);
-`tools/mms.py` (`ctest`: `mms`) requires order ≥ 1.8 in Δx and in Δt. The
+`tools/mms.py` requires order ≥ 1.8 in Δx and in Δt; `ctest` (`mms`) runs it
+with `--quick`, every 1-D case and `wm_carreau_arm_sched_2d` and `cz_conc_2d`
+in 2-D (four minutes on one thread against twenty-three for the whole table). The
 sources are derived with SymPy by `tools/mms_generate.py` from the equations as
 the manual states them (`mms_source_current` checks that the generated file is
 current); the evaporation is written out by hand.

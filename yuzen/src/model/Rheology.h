@@ -38,9 +38,11 @@
 *  out to first and second order (Integrals1, Integrals2), or through the
 *  dual numbers below (Integrals is a template on the number type). At each
 *  node the law is evaluated once, with its derivatives in q = |tau|^2
-*  (Coefs): Ellis by one pow; Carreau by inverting s = mu0hat m(gd) gd from
-*  a tabulated starting value with Newton in gd (Solve), one pow a step,
-*  the derivatives from the implicit function.
+*  (Coefs, CoefsN): Ellis by one pow; Carreau by inverting s = mu0hat
+*  m(gd) gd, in squared variables, from a starting value tabulated against
+*  the bits of (Wi s/mu0hat)^2 with Newton steps, one pow a step (usually
+*  one), the nodes of a piece stage by stage; the derivatives from the
+*  implicit function.
 *
 *  Copyright 2017-2026 Suguru Shiratori, Tokyo City University
 *  SPDX-License-Identifier: Apache-2.0
@@ -217,7 +219,7 @@ public:
 	{
 		//  Ellis: 1 + (E^2 q)^((alpha - 1)/2), the value Coefs gives
 		if(_kind == Ellis) return 1.0 + std::pow(_E2 * q, _pE);
-		if(_kind == Carreau) return CarreauPhi(q, mu0hat, nullptr);
+		if(_kind == Carreau) { double c[3]; CarreauN(&q, 1, mu0hat, &c, 0); return c[0]; }
 		return 1.0;
 	}
 	template<class V, int N>
@@ -260,6 +262,14 @@ public:
 		else Piece(T, u, dim, mu0hat, S(0.0), S(1.0), I1, I2);
 	}
 
+	/** @brief Integrals for plain numbers: the values of Integrals1, by the same arithmetic. */
+	void Integrals(const double T[2], const double u[2], int dim, double mu0hat, double &I1, double &I2) const
+	{
+		double I[2], dI[2][2];
+		IntegralsU<0>(T, u, dim, mu0hat, I, dI, nullptr);
+		I1 = I[0]; I2 = I[1];
+	}
+
 	/**
 	 * @brief The integrals of Integrals (I[0] = I1, I[1] = I2), their values
 	 *        those of Integrals<double> to the bit, with their derivatives
@@ -269,25 +279,25 @@ public:
 	 */
 	void Integrals1(const double T[2], const double u[2], int dim, double mu0hat,
 	                double I[2], double dI[2][2]) const
-	{ IntegralsU<false>(T, u, dim, mu0hat, I, dI, nullptr); }
+	{ IntegralsU<1>(T, u, dim, mu0hat, I, dI, nullptr); }
 	/**
 	 * @brief Integrals1 (the same values to the bit) and the second
 	 *        derivatives, hI[k] = (d2/du0^2, d2/du0du1, d2/du1^2) of I_k.
 	 */
 	void Integrals2(const double T[2], const double u[2], int dim, double mu0hat,
 	                double I[2], double dI[2][2], double hI[2][3]) const
-	{ IntegralsU<true>(T, u, dim, mu0hat, I, dI, hI); }
+	{ IntegralsU<2>(T, u, dim, mu0hat, I, dI, hI); }
 
 private:
 	Kind _kind = Newtonian;
 	double _E = 0, _alpha = 2, _E2 = 0, _pE = 0.5;
 	double _Wi = 0, _n = 1, _beta = 0;
-	//  Carreau: R = ln(Z/Y) = -ln m and its first two derivatives by X at
-	//  X = ln Y = kX0 + i kDX, Y = Wi y, Z = Wi gdot (Tabulate)
-	enum { kTab = 2001 };
-	static constexpr double kX0 = -10.0, kDX = 0.025;
-	static constexpr double kY0 = 4.5399929762484854e-05;	// e^kX0
-	std::vector<double> _tabR, _tabS, _tabC;
+	//  Carreau: rho = W/Y^2 (Y = Wi y, W = Z^2 = (Wi gdot)^2) and its slope by
+	//  t, from the right and from the left, at t = kE0 + j/kPer, t the
+	//  coordinate the bits of Y^2 give: Y^2 = 2^E (1 + f), f in [0, 1),
+	//  t = E + f (Tabulate)
+	enum { kPer = 32, kE0 = -30, kE1 = 116, kTab = (kE1 - kE0)*kPer + 1 };
+	std::vector<double> _tabP, _tabSR, _tabSL;
 
 	static const rheo::GaussLegendre01<kNodes> &GL() { static const rheo::GaussLegendre01<kNodes> g; return g; }
 
@@ -299,11 +309,12 @@ private:
 	//  -T.u/u.u by the chain rule: dQ/du = Q_u + Q_s s_j, d2Q/du_i du_j =
 	//  Q_uiuj + Q_sui s_j + Q_suj s_i + Q_ss s_i s_j + Q_s s_ij. The values
 	//  are formed as Piece<double> forms them, operation for operation.
-	template<bool Second>
+	template<int Ord>
 	void IntegralsU(const double T[2], const double u[2], int dim, double mu0hat,
 	                double I[2], double dI[2][2], double hI[2][3]) const
 	{
 		I[0] = I[1] = 0; dI[0][0] = dI[0][1] = dI[1][0] = dI[1][1] = 0;
+		const bool Second = (Ord > 1);
 		if(Second) for(int k = 0; k < 2; ++k) hI[k][0] = hI[k][1] = hI[k][2] = 0;
 		if(!On()) { I[0] = 0.5; I[1] = 1.0/3.0; return; }
 		const bool two = dim > 1;
@@ -334,20 +345,28 @@ private:
 			double h1[3] = {0, 0, 0}, h2[3] = {0, 0, 0};	// sum w F_uu
 			double y1[2] = {0, 0}, y2[2] = {0, 0};		// sum w e F_xu
 			double z1 = 0, z2 = 0;				// sum w e^2 F_xx
+			//  the nodes, then the law at all of them (CoefsN), then the sums
+			double xa[kNodes], t0a[kNodes], t1a[kNodes], ssa[kNodes], ca[kNodes][3];
 			for(int i = 0; i < kNodes; ++i)
 			{
-				const double w = g.w[i];
 				const double x = a + L * g.x[i];
 				const double t0 = T0 + u0 * x;
 				double ss = t0 * t0;
 				double t1 = 0;
 				if(two) { t1 = T1 + u1 * x; ss = ss + t1 * t1; }
-				double c[3];
-				Coefs(ss, mu0hat, c);
+				xa[i] = x; t0a[i] = t0; t1a[i] = t1; ssa[i] = ss;
+			}
+			CoefsN(ssa, kNodes, mu0hat, ca, Ord);
+			for(int i = 0; i < kNodes; ++i)
+			{
+				const double w = g.w[i];
+				const double x = xa[i], t0 = t0a[i], t1 = t1a[i];
+				const double *c = ca[i];
 				const double f = c[0];
 				const double wx = w * x;
 				s1 = s1 + wx * f;
 				s2 = s2 + wx * (x * f);
+				if(Ord == 0) continue;
 				//  dq/du_j = 2 t_j x: w F_u = w x^k phi' 2 t_j x
 				const double p1 = wx * c[1] * 2.0 * x;
 				d1[0] += p1 * t0; d1[1] += p1 * t1;
@@ -504,9 +523,177 @@ private:
 			return;
 		}
 		if(_kind != Carreau) { c[0] = 1.0; return; }
-		CarreauPhi(q, mu0hat, c);
+		double cc[1][3];
+		CarreauN(&q, 1, mu0hat, cc, 2);
+		c[0] = cc[0][0]; c[1] = cc[0][1]; c[2] = cc[0][2];
 	}
-	//  m(gd) gd = y for gd: a prediction, then Newton in t = ln gd.
+	//  Coefs for n nodes at once (ord: the order of the derivatives wanted),
+	//  each node's arithmetic that of Coefs, so the values are the same to
+	//  the bit; the Carreau inversions go stage by stage over the nodes, so
+	//  that the independent ones overlap
+	void CoefsN(const double *q, int n, double mu0hat, double (*c)[3], int ord) const
+	{
+		if(_kind == Carreau) { CarreauN(q, n, mu0hat, c, ord); return; }
+		for(int i = 0; i < n; ++i) Coefs(q[i], mu0hat, c[i]);
+	}
+	//  The table of rho = W/Y^2 at the nodes of t, from the bracketed
+	//  inversion (SolveFrom), with its slope d rho/dt = rho (1/(1 + k) - 1)
+	//  d ln Y^2/dt, d ln Y^2/dt = 1/(1 + f) (from the left at the start of
+	//  an octave, f = 1 there)
+	void Tabulate()
+	{
+		_tabP.assign(kTab, 0.0); _tabSR.assign(kTab, 0.0); _tabSL.assign(kTab, 0.0);
+		if(_Wi == 0 || _n == 1.0) return;
+		for(int j = 0; j < kTab; ++j)
+		{
+			const int E = kE0 + j / kPer;
+			const double f = (double)(j % kPer) / kPer;
+			const double Y2 = std::ldexp(1.0 + f, E);
+			const double gd = SolveFrom(std::sqrt(Y2) / _Wi);
+			double m, k;
+			MK(gd, m, k);
+			const double W = (_Wi * gd) * (_Wi * gd);
+			const double rho = W / Y2;
+			const double d = rho * (1.0 / (1.0 + k) - 1.0);
+			_tabP[j] = rho;
+			_tabSR[j] = d / (1.0 + f);
+			_tabSL[j] = (j % kPer == 0) ? d / 2.0 : d / (1.0 + f);
+		}
+	}
+	//  The starting value of W for Y^2: within the table its cubic Hermite
+	//  value in t (no log, exp or sqrt: t from the bits of Y^2), good to
+	//  about 1e-8; below it (Y^2 < 2^kE0) the predictor of SolveFrom, good
+	//  there to rounding. False above the table.
+	bool GuessW(double Y2, double &W) const
+	{
+		if(Y2 < std::ldexp(1.0, kE0))
+		{
+			W = (1.0 + Y2 == 1.0) ? Y2 : Y2 * std::pow(1.0 + Y2, 1.0/_n - 1.0);
+			if(_beta > 0) W = std::min(W, Y2 / (_beta * _beta));
+			return true;
+		}
+		int ex;
+		const double mant = std::frexp(Y2, &ex);	// Y^2 = mant 2^ex, mant in [0.5, 1)
+		const double u = ((double)(ex - 1 - kE0) + (2.0 * mant - 1.0)) * kPer;
+		if(!(u < (double)(kTab - 1))) return false;
+		const int j = (int)u;
+		const double h = u - j, h2 = h*h, h3 = h2*h;
+		const double dt = 1.0 / kPer;
+		const double rho = (2.0*h3 - 3.0*h2 + 1.0) * _tabP[j] + (h3 - 2.0*h2 + h) * dt * _tabSR[j]
+		                 + (-2.0*h3 + 3.0*h2) * _tabP[j + 1] + (h3 - h2) * dt * _tabSL[j + 1];
+		W = Y2 * rho;
+		return true;
+	}
+	//  Carreau's phi(q) = 1/m and (ord) its derivatives by q at n nodes. In
+	//  squared variables, Y^2 = q (Wi/mu0hat)^2 and W = (Wi gdot)^2, the law
+	//  reads m(W)^2 W = Y^2: from GuessW, Newton in W, each step one pow,
+	//  F = 1 - Y^2/(m^2 W), d ln W = -F/(1 + k), until a step of at most
+	//  2e-8 has been made (the error then about 1e-16); m, k and k' = dk/d
+	//  ln gd carried to its end (k by k' times the step, m by k, k' anew).
+	//  Then, R = -ln m, X = ln Y: dR/dX = -k/(1 + k), d2R/dX2 = -k'/(1 + k)^3,
+	//  dX/dq = 1/(2q), phi' = phi R'/(2q), phi'' = phi ((R'^2 + R'')/(4q^2)
+	//  - R'/(2q^2)). Above the table, and should Newton not settle, the
+	//  bracketed inversion. The stages go over all nodes in turn; each
+	//  node's arithmetic does not depend on the others, nor on n.
+	void CarreauN(const double *q, int n, double mu0hat, double (*c)[3], int ord) const
+	{
+		enum { kMax = 32 };
+		const double m0 = _beta + (1.0 - _beta);
+		const double s = _Wi / mu0hat, e = 0.5*(_n - 1.0);
+		double Y2[kMax], W[kMax], m[kMax] = {}, k[kMax] = {}, kp[kMax] = {};
+		int st[kMax];	// 0 iterating, 1 settled, 2 the bracketed inversion, 3 at rest
+		for(int i0 = 0; i0 < n; i0 += kMax)
+		{
+			const int nb = std::min((int)kMax, n - i0);
+			const double *qb = q + i0;
+			double (*cb)[3] = c + i0;
+			for(int i = 0; i < nb; ++i)
+			{
+				if(!(qb[i] > 0) || _Wi == 0 || _n == 1.0) { st[i] = 3; continue; }
+				Y2[i] = qb[i] * (s * s);
+				st[i] = GuessW(Y2[i], W[i]) ? 0 : 2;
+			}
+			for(int it = 0; it < 8; ++it)
+			{
+				bool more = false;
+				for(int i = 0; i < nb; ++i)
+				{
+					if(st[i] != 0) continue;
+					const double w = W[i];
+					const double p = (1.0 + w == 1.0) ? 1.0 : std::pow(1.0 + w, e);
+					const double mm = _beta + (1.0 - _beta) * p;
+					const double inv = 1.0 / ((1.0 + w) * mm);
+					const double kk = (1.0 - _beta) * p * (_n - 1.0) * w * inv;
+					const double F = 1.0 - Y2[i] / (mm * mm * w);
+					const double dl = -F / (1.0 + kk);
+					W[i] = w * (1.0 + dl);
+					if(std::fabs(dl) <= 2e-8)
+					{
+						//  carried to the end of the step, d ln gd = dl/2
+						const double kq = kk * (2.0*(e*w + 1.0)*mm*inv - kk);
+						k[i] = kk + kq * (0.5 * dl);
+						m[i] = mm * (1.0 + kk * (0.5 * dl));
+						const double wf = W[i];
+						kp[i] = k[i] * (2.0*(e*wf + 1.0)/(1.0 + wf) - k[i]);
+						st[i] = 1;
+					}
+					else more = true;
+				}
+				if(!more) break;
+			}
+			for(int i = 0; i < nb; ++i)
+			{
+				if(st[i] == 0 || st[i] == 2)
+				{
+					const double gd = SolveFrom(std::sqrt(qb[i]) / mu0hat);
+					MKK(gd, m[i], k[i], kp[i]);
+				}
+				if(st[i] == 3)
+				{
+					cb[i][0] = 1.0 / m0;
+					cb[i][1] = cb[i][2] = 0;
+					continue;
+				}
+				const double phi = 1.0 / m[i];
+				cb[i][0] = phi;
+				cb[i][1] = cb[i][2] = 0;
+				if(ord > 0)
+				{
+					const double i1k = 1.0 / (1.0 + k[i]), iq = 1.0 / qb[i];
+					const double R1 = -k[i] * i1k;
+					cb[i][1] = phi * R1 * (0.5 * iq);
+					if(ord > 1)
+					{
+						const double R2 = -kp[i] * i1k * i1k * i1k;
+						cb[i][2] = phi * ((R1*R1 + R2) * 0.25 - R1 * 0.5) * (iq * iq);
+					}
+				}
+			}
+		}
+	}
+	//  m(gd) gd = y for gd, by CarreauN's inversion (gd = sqrt(W)/Wi).
+	//  The result depends on y alone.
+	double Solve(double y) const
+	{
+		if(!(y > 0)) return 0.0;
+		if(_Wi == 0 || _n == 1.0) return y / (_beta + (1.0 - _beta));
+		const double Y2 = (_Wi * y) * (_Wi * y);
+		double W;
+		if(!GuessW(Y2, W)) return SolveFrom(y);
+		const double e = 0.5*(_n - 1.0);
+		for(int it = 0; it < 8; ++it)
+		{
+			const double p = (1.0 + W == 1.0) ? 1.0 : std::pow(1.0 + W, e);
+			const double mm = _beta + (1.0 - _beta) * p;
+			const double kk = (1.0 - _beta) * p * (_n - 1.0) * W / ((1.0 + W) * mm);
+			const double F = 1.0 - Y2 / (mm * mm * W);
+			const double dl = -F / (1.0 + kk);
+			W = W * (1.0 + dl);
+			if(std::fabs(dl) <= 2e-8) return std::sqrt(W) / _Wi;
+		}
+		return SolveFrom(y);
+	}
+	//  The bracketed inversion: a prediction, then Newton in t = ln gd.
 	//
 	//  The prediction inverts the Carreau law without mu_inf exactly in its
 	//  two limits, gd = y below the knee and (Wi^(1-n) y)^(1/n) far above
@@ -517,144 +704,7 @@ private:
 	//  (between min(n, ...) and 1 with mu_inf), so Newton from a prediction
 	//  within a factor of two converges in a few steps; each takes one
 	//  pow. The steps are kept inside the bracket the signs of F give.
-	//  The result does not depend on anything but y: the same y gives the
-	//  same gd, whatever came before.
-	//  The table of R(X) = ln(Z/Y) = -ln m, R' = -k/(1 + k) and R'' =
-	//  -k'/(1 + k)^3 (k' = dk/d ln gd) from the bracketed inversion
-	//  (SolveFrom) at each node
-	void Tabulate()
-	{
-		_tabR.assign(kTab, 0.0); _tabS.assign(kTab, 0.0); _tabC.assign(kTab, 0.0);
-		if(_Wi == 0 || _n == 1.0) return;
-		for(int i = 0; i < kTab; ++i)
-		{
-			const double Y = std::exp(kX0 + i*kDX);
-			const double gd = SolveFrom(Y / _Wi);
-			double m, k, kp;
-			MKK(gd, m, k, kp);
-			_tabR[i] = -std::log(m);
-			_tabS[i] = -k / (1.0 + k);
-			_tabC[i] = -kp / ((1.0 + k)*(1.0 + k)*(1.0 + k));
-		}
-	}
-	//  R and (dR1, dR2 given) its derivatives by X from the quintic Hermite
-	//  interpolant of the table (u = (X - kX0)/kDX within it): the starting
-	//  value of SolveM
-	double TableR(double u, double *dR1, double *dR2) const
-	{
-		const int i = std::min((int)u, (int)kTab - 2);
-		const double s = u - i, s2 = s*s, s3 = s2*s, s4 = s3*s, s5 = s4*s;
-		const double h = kDX;
-		const double f0 = _tabR[i], f1 = _tabR[i + 1];
-		const double d0 = h*_tabS[i], d1 = h*_tabS[i + 1];
-		const double c0 = h*h*_tabC[i], c1 = h*h*_tabC[i + 1];
-		const double R = f0*(1.0 - 10.0*s3 + 15.0*s4 - 6.0*s5) + d0*(s - 6.0*s3 + 8.0*s4 - 3.0*s5)
-		               + c0*(0.5*s2 - 1.5*s3 + 1.5*s4 - 0.5*s5) + c1*(0.5*s3 - s4 + 0.5*s5)
-		               + d1*(-4.0*s3 + 7.0*s4 - 3.0*s5) + f1*(10.0*s3 - 15.0*s4 + 6.0*s5);
-		if(dR1)
-		{
-			const double g = f0*(-30.0*s2 + 60.0*s3 - 30.0*s4) + d0*(1.0 - 18.0*s2 + 32.0*s3 - 15.0*s4)
-			               + c0*(s - 4.5*s2 + 6.0*s3 - 2.5*s4) + c1*(1.5*s2 - 4.0*s3 + 2.5*s4)
-			               + d1*(-12.0*s2 + 28.0*s3 - 15.0*s4) + f1*(30.0*s2 - 60.0*s3 + 30.0*s4);
-			const double gg = f0*(-60.0*s + 180.0*s2 - 120.0*s3) + d0*(-36.0*s + 96.0*s2 - 60.0*s3)
-			                + c0*(1.0 - 9.0*s + 18.0*s2 - 10.0*s3) + c1*(3.0*s - 12.0*s2 + 10.0*s3)
-			                + d1*(-24.0*s + 84.0*s2 - 60.0*s3) + f1*(60.0*s - 180.0*s2 + 120.0*s3);
-			*dR1 = g / h;
-			*dR2 = gg / (h*h);
-		}
-		return R;
-	}
-	//  Carreau's phi(q) = 1/m at y = sqrt(q)/mu0hat and (c given) its first
-	//  two derivatives by q, from the inversion (SolveM) and the implicit
-	//  function
-	double CarreauPhi(double q, double mu0hat, double *c) const
-	{
-		const double y = std::sqrt(q) / mu0hat;
-		double gd, m, k, kp;
-		SolveM(y, gd, m, k, kp);
-		if(!(gd > 0))
-		{
-			const double g0 = 1.0 / (_beta + (1.0 - _beta));
-			if(c) { c[0] = g0; c[1] = c[2] = 0; }
-			return g0;
-		}
-		const double phi = 1.0 / m;
-		if(c)
-		{
-			c[0] = phi;
-			//  G(y) = 1/m: G' = -R/y, R = k/(m (1 + k)) (m gd = y), dln gd/dy =
-			//  1/(y (1 + k)), dR/dln gd = (k' - k^2 (1 + k))/(m (1 + k)^2)
-			const double iy = 1.0 / y, i1k = 1.0 / (1.0 + k), iq = 1.0 / q;
-			const double Rr = k * phi * i1k;
-			const double g1 = -Rr * iy;
-			const double dR = (kp - k*k*(1.0 + k)) * phi * i1k * i1k;
-			const double g2 = (Rr - dR * i1k) * iy * iy;
-			//  y = sqrt(q)/mu0hat: dy/dq = y/(2q), d2y/dq2 = -y/(4q^2)
-			const double yq = 0.5 * y * iq;
-			c[1] = g1 * yq;
-			c[2] = g2 * yq * yq - 0.25 * g1 * y * iq * iq;
-		}
-		return phi;
-	}
-	//  m(gd) gd = y for gd. A starting value (within the table its
-	//  interpolated ln(Z/Y), good to about 1e-14; below it, Wi y <
-	//  e^-10, the predictor of SolveFrom, good there to rounding), then
-	//  Newton in gd, each step one pow, until a step below 1e-8 (relative)
-	//  is made, the error then about 1e-16; above the table (Wi y > e^40),
-	//  and should Newton not settle, SolveFrom. The result depends on y
-	//  alone.
-	double Solve(double y) const
-	{
-		double gd, m, k, kp;
-		SolveM(y, gd, m, k, kp);
-		return gd;
-	}
-	//  Solve with m, k and k' = dk/d ln gd at the result: k that of the last
-	//  Newton step's start carried to its end by k' times the step, m = y/gd
-	//  (the residual then gone), k' (MKK) of those, good to the square of
-	//  the step
-	void SolveM(double y, double &gd, double &m, double &k, double &kp) const
-	{
-		k = kp = 0;
-		m = _beta + (1.0 - _beta);
-		if(!(y > 0)) { gd = 0.0; return; }
-		if(_Wi == 0 || _n == 1.0) { gd = y / (_beta + (1.0 - _beta)); return; }
-		const double Y = _Wi * y;
-		const double u = (Y < kY0) ? -1.0 : (std::log(Y) - kX0) / kDX;
-		if(u < 0.0)
-		{
-			gd = (1.0 + Y*Y == 1.0) ? y : y * std::pow(1.0 + Y*Y, 0.5*(1.0/_n - 1.0));
-			if(_beta > 0) gd = std::min(gd, y / _beta);
-		}
-		else if(u < (double)(kTab - 1)) gd = y * std::exp(TableR(u, nullptr, nullptr));
-		else { gd = SolveFrom(y); MKK(gd, m, k, kp); return; }
-		const double e = 0.5*(_n - 1.0);
-		for(int it = 0; it < 8; ++it)
-		{
-			//  MK, with 1/((1 + w^2) m) kept for k'
-			const double w2 = (_Wi * gd) * (_Wi * gd);
-			const double q = (1.0 + w2 == 1.0) ? 1.0 : std::pow(1.0 + w2, e);
-			m = _beta + (1.0 - _beta) * q;
-			const double inv = 1.0 / ((1.0 + w2) * m);
-			k = (1.0 - _beta) * q * (_n - 1.0) * w2 * inv;
-			const double r = (m * gd - y) / (m * gd);
-			const double dl = -r / (1.0 + k);
-			gd = gd * (1.0 + dl);
-			if(std::fabs(r) <= 1e-8)
-			{
-				kp = k * (2.0*(e*w2 + 1.0)*m*inv - k);
-				k = k + kp * dl;
-				m = y / gd;
-				const double w2f = (_Wi * gd) * (_Wi * gd);
-				kp = k * (2.0*(e*w2f + 1.0)/(1.0 + w2f) - k);
-				return;
-			}
-		}
-		gd = SolveFrom(y);
-		MKK(gd, m, k, kp);
-	}
-	//  The bracketed inversion, from the predictor below (the table's
-	//  source, and the fallback outside it)
+	//  The source of the table, and the fallback outside it.
 	double SolveFrom(double y) const
 	{
 		if(!(y > 0)) return 0.0;
@@ -713,9 +763,10 @@ private:
 	}
 	double CarreauG(double y) const
 	{
-		double gd, m, k, kp;
-		SolveM(y, gd, m, k, kp);
-		return 1.0 / m;
+		const double q = y * y;
+		double c[1][3];
+		CarreauN(&q, 1, 1.0, c, 0);
+		return c[0][0];
 	}
 	template<int N>
 	Dual<double, N> CarreauG(const Dual<double, N> &y) const

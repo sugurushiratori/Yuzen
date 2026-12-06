@@ -88,7 +88,7 @@ bit-identical output (the shipped cases compared file by file).
   flux with a frozen arm. The Jacobian carries the change of the factors
   exactly (the derivatives of the same quadrature, written out). Each state
   is worked out once per cell and face; a 2-D run costs about twice the
-  Newtonian one with Ellis, about two and a half times with Carreau. Not with CZ, slip or the Coriolis factors; without
+  Newtonian one with either law. Not with CZ, slip or the Coriolis factors; without
   the block every result is bit-identical. Verified against the ODE of a
   uniform film on a frozen arm (Ellis in closed form, Carreau integrated
   apart; with and without a schedule; second order in dt, 1-D and 2-D), by

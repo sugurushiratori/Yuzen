@@ -465,7 +465,9 @@ where the stress changes sign). At each node the fluidity is evaluated
 once: Ellis by one power; Carreau by inverting $|\tau| = \mu(\dot\gamma)\dot\gamma$
 with Newton steps in $\dot\gamma^2$ from a starting value tabulated against
 the bits of $|\tau|^2$ (no logarithm, exponential or root), usually a single
-step of one power, to rounding, the nodes of a face taken stage by stage. In 1-D the stress across the strip of the Euler force of a
+step of one power (on the Newtonian plateau, $\lambda^2\dot\gamma^2 < 2^{-10}$,
+the power by its binomial series), to rounding, the nodes of a face taken
+stage by stage. In 1-D the stress across the strip of the Euler force of a
 schedule counts too. The side sink of the centrifugal term follows: on a
 1-D strip $\partial_y q_y$, in which $f_G$ of the cell takes the place of 1;
 with a frozen arm $q_r/r_0 + (\partial q_r/\partial\mathbf{G})\cdot\partial_r\mathbf{G}$,
@@ -478,8 +480,9 @@ with the film; to second order for the side sink with a frozen arm or on
 a 1-D strip), so that the Newton iteration converges as fast as with a
 Newtonian liquid. Each state of the film is worked out once: the
 potential of every cell, then every face, then the side sink of every
-cell. A run costs about twice the Newtonian one with Ellis and about
-2.5 times with Carreau (2-D shipped cases with the block added; more on
+cell; a face or cell whose stress state is the same to the bit as at its
+last evaluation keeps its integrals. A run costs about twice the
+Newtonian one with either law (2-D shipped cases with the block added; more on
 a 1-D strip, where the Newtonian run itself is cheap); part of it is the
 linear solve, the Jacobian reaching 21 points in 2-D where the Newtonian
 one reaches 13.

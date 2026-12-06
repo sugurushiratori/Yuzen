@@ -298,6 +298,22 @@ private:
 	//  t = E + f (Tabulate)
 	enum { kPer = 32, kE0 = -30, kE1 = 116, kTab = (kE1 - kE0)*kPer + 1 };
 	std::vector<double> _tabP, _tabSR, _tabSL;
+	//  (1 + W)^e by its binomial series below kWs, to rounding (the next term
+	//  below 1e-22 there): the shear rates of the Newtonian plateau
+	enum { kPJ = 8 };
+	static constexpr double kWs = 1.0 / 1024.0;
+	double _pc[kPJ + 1] = {1, 0, 0, 0, 0, 0, 0, 0, 0};
+	double PowW(double w, double e) const
+	{
+		if(1.0 + w == 1.0) return 1.0;
+		if(w < kWs)
+		{
+			double s = _pc[kPJ];
+			for(int j = kPJ - 1; j >= 0; --j) s = s * w + _pc[j];
+			return s;
+		}
+		return std::pow(1.0 + w, e);
+	}
 
 	static const rheo::GaussLegendre01<kNodes> &GL() { static const rheo::GaussLegendre01<kNodes> g; return g; }
 
@@ -543,6 +559,11 @@ private:
 	void Tabulate()
 	{
 		_tabP.assign(kTab, 0.0); _tabSR.assign(kTab, 0.0); _tabSL.assign(kTab, 0.0);
+		{
+			const double e = 0.5*(_n - 1.0);
+			_pc[0] = 1.0;
+			for(int j = 1; j <= kPJ; ++j) _pc[j] = _pc[j - 1] * (e - (j - 1)) / j;
+		}
 		if(_Wi == 0 || _n == 1.0) return;
 		for(int j = 0; j < kTab; ++j)
 		{
@@ -562,14 +583,14 @@ private:
 	}
 	//  The starting value of W for Y^2: within the table its cubic Hermite
 	//  value in t (no log, exp or sqrt: t from the bits of Y^2), good to
-	//  about 1e-8; below it (Y^2 < 2^kE0) the predictor of SolveFrom, good
-	//  there to rounding. False above the table.
+	//  about 1e-8; below it (Y^2 < 2^kE0) Y^2 itself, good to about 1e-9.
+	//  False above the table.
 	bool GuessW(double Y2, double &W) const
 	{
 		if(Y2 < std::ldexp(1.0, kE0))
 		{
-			W = (1.0 + Y2 == 1.0) ? Y2 : Y2 * std::pow(1.0 + Y2, 1.0/_n - 1.0);
-			if(_beta > 0) W = std::min(W, Y2 / (_beta * _beta));
+			//  W = Y^2 (1 + O(Y^2)): one Newton step makes it exact
+			W = Y2;
 			return true;
 		}
 		int ex;
@@ -588,11 +609,11 @@ private:
 	//  squared variables, Y^2 = q (Wi/mu0hat)^2 and W = (Wi gdot)^2, the law
 	//  reads m(W)^2 W = Y^2: from GuessW, Newton in W, each step one pow,
 	//  F = 1 - Y^2/(m^2 W), d ln W = -F/(1 + k), until a step of at most
-	//  2e-8 has been made (the error then about 1e-16); m, k and k' = dk/d
+	//  2e-8 has been made (the error then about 1e-16; the power by its
+	//  series on the plateau, PowW); m, k and k' = dk/d
 	//  ln gd carried to its end (k by k' times the step, m by k, k' anew).
 	//  Then, R = -ln m, X = ln Y: dR/dX = -k/(1 + k), d2R/dX2 = -k'/(1 + k)^3,
-	//  dX/dq = 1/(2q), phi' = phi R'/(2q), phi'' = phi ((R'^2 + R'')/(4q^2)
-	//  - R'/(2q^2)). Above the table, and should Newton not settle, the
+	//  dX/dq = 1/(2q), phi' = phi R'/(2q), phi'' = phi (R'^2 + R'' - 2R')/(4q^2). Above the table, and should Newton not settle, the
 	//  bracketed inversion. The stages go over all nodes in turn; each
 	//  node's arithmetic does not depend on the others, nor on n.
 	void CarreauN(const double *q, int n, double mu0hat, double (*c)[3], int ord) const
@@ -600,7 +621,7 @@ private:
 		enum { kMax = 32 };
 		const double m0 = _beta + (1.0 - _beta);
 		const double s = _Wi / mu0hat, e = 0.5*(_n - 1.0);
-		double Y2[kMax], W[kMax], m[kMax] = {}, k[kMax] = {}, kp[kMax] = {};
+		double Y2[kMax], W[kMax] = {}, m[kMax] = {}, k[kMax] = {}, kp[kMax] = {};
 		int st[kMax];	// 0 iterating, 1 settled, 2 the bracketed inversion, 3 at rest
 		for(int i0 = 0; i0 < n; i0 += kMax)
 		{
@@ -620,7 +641,7 @@ private:
 				{
 					if(st[i] != 0) continue;
 					const double w = W[i];
-					const double p = (1.0 + w == 1.0) ? 1.0 : std::pow(1.0 + w, e);
+					const double p = PowW(w, e);
 					const double mm = _beta + (1.0 - _beta) * p;
 					const double inv = 1.0 / ((1.0 + w) * mm);
 					const double kk = (1.0 - _beta) * p * (_n - 1.0) * w * inv;
@@ -633,8 +654,6 @@ private:
 						const double kq = kk * (2.0*(e*w + 1.0)*mm*inv - kk);
 						k[i] = kk + kq * (0.5 * dl);
 						m[i] = mm * (1.0 + kk * (0.5 * dl));
-						const double wf = W[i];
-						kp[i] = k[i] * (2.0*(e*wf + 1.0)/(1.0 + wf) - k[i]);
 						st[i] = 1;
 					}
 					else more = true;
@@ -647,6 +666,7 @@ private:
 				{
 					const double gd = SolveFrom(std::sqrt(qb[i]) / mu0hat);
 					MKK(gd, m[i], k[i], kp[i]);
+					W[i] = (_Wi * gd) * (_Wi * gd);
 				}
 				if(st[i] == 3)
 				{
@@ -664,8 +684,12 @@ private:
 					cb[i][1] = phi * R1 * (0.5 * iq);
 					if(ord > 1)
 					{
-						const double R2 = -kp[i] * i1k * i1k * i1k;
-						cb[i][2] = phi * ((R1*R1 + R2) * 0.25 - R1 * 0.5) * (iq * iq);
+						//  R'^2 + R'' - 2R' with R'' - 2R' = k (5k + 2k^2 + 2(1 - e) W/(1 + W))/(1 + k)^3
+						//  (k' = k (2(eW + 1)/(1 + W) - k)): free of the cancellation of
+						//  the two terms of order 1/q on the plateau
+						const double w = W[i], kk = k[i];
+						const double D = kk * (5.0*kk + 2.0*kk*kk + 2.0*(1.0 - e)*w/(1.0 + w)) * (i1k * i1k * i1k);
+						cb[i][2] = phi * 0.25 * (R1*R1 + D) * (iq * iq);
 					}
 				}
 			}
@@ -683,7 +707,7 @@ private:
 		const double e = 0.5*(_n - 1.0);
 		for(int it = 0; it < 8; ++it)
 		{
-			const double p = (1.0 + W == 1.0) ? 1.0 : std::pow(1.0 + W, e);
+			const double p = PowW(W, e);
 			const double mm = _beta + (1.0 - _beta) * p;
 			const double kk = (1.0 - _beta) * p * (_n - 1.0) * W / ((1.0 + W) * mm);
 			const double F = 1.0 - Y2 / (mm * mm * W);

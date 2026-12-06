@@ -49,6 +49,8 @@
 #define _RHEOLOGY_KERNEL_INCLUDED_
 
 #include <cmath>
+#include <cstdint>
+#include <cstring>
 #include <stdexcept>
 #include <vector>
 #include "PhysicsTermBase.h"
@@ -402,6 +404,26 @@ private:
 	};
 	//  The fluxes of the other terms through a face (the Jacobian's)
 	struct FaceF { double FG = 0, FT = 0; };
+	//  The last integrals of a face or a cell and the inputs they were of,
+	//  bit for bit (Memo::Same): the integrals are a function of those
+	//  alone, so the same inputs give them again (level: -1 none, 0 the
+	//  values, 1 with the derivatives)
+	struct Memo
+	{
+		enum { kIn = 7 };
+		std::uint64_t key[kIn];
+		double v[2] = {0, 0}, d[2][2] = {{0, 0}, {0, 0}}, h[2][3] = {{0, 0, 0}, {0, 0, 0}};
+		int level = -1;
+		static void Key(const double *in, int n, std::uint64_t *k) { std::memcpy(k, in, sizeof(double) * n); }
+		bool Same(const double *in, int n, int need) const
+		{
+			if(level < need) return false;
+			std::uint64_t k[kIn];
+			Key(in, n, k);
+			return std::memcmp(k, key, sizeof(std::uint64_t) * n) == 0;
+		}
+	};
+	mutable std::vector<Memo> _fm[2], _cm;
 	//  A cell's side sink over Mag(0) h^3/mu, s, its derivatives by u, and
 	//  the state it is of
 	struct CellC
@@ -475,10 +497,10 @@ private:
 		_cp.assign(ns, CellP()); _cpGen.assign(ns, 0);
 		for(int a = 0; a < 2; ++a)
 		{
-			_fc[a].assign(ns, FaceC()); _fcGen[a].assign(ns, 0);
+			_fc[a].assign(ns, FaceC()); _fcGen[a].assign(ns, 0); _fm[a].assign(ns, Memo());
 			_ff[a].assign(ns, FaceF()); _ffGen[a].assign(ns, 0);
 		}
-		_cc.assign(ns, CellC()); _ccGen.assign(ns, 0);
+		_cc.assign(ns, CellC()); _ccGen.assign(ns, 0); _cm.assign(ns, Memo());
 		_keyValid = false;
 		//  the cells the faces of Update read
 		std::vector<char> mark(ns, 0);
@@ -695,7 +717,7 @@ private:
 		fs.Tv[n] = Tn;
 		if(T::nAxis > 1) { fs.Gv[t] = Gt + b[t]; fs.Tv[t] = Tt; }
 		else fs.Gv[1] = b[1];
-		Factors(fs, this->_NonDim->Viscosity(cc), deriv);
+		Factors(fs, this->_NonDim->Viscosity(cc), deriv, _fm[n][slot]);
 		_fcGen[n][slot] = _gen;
 		return fs;
 	}
@@ -780,22 +802,23 @@ private:
 
 	//  f_G and f_T of the face and their derivatives by u (the values those
 	//  of the plain quadrature to the bit either way: Rheology::Integrals1)
-	void Factors(FaceC &fs, double mu0hat, bool deriv) const
+	void Factors(FaceC &fs, double mu0hat, bool deriv, Memo &mo) const
 	{
 		const Rheology &rh = this->_NonDim->Rheo();
-		if(!deriv)
-		{
-			double Tv[2] = {fs.Tv[0], fs.Tv[1]}, u[2] = {fs.H*fs.Gv[0], fs.H*fs.Gv[1]}, I1, I2;
-			rh.Integrals(Tv, u, 2, mu0hat, I1, I2);
-			fs.fG = 3.0*I2; fs.fT = 2.0*I1;
-			return;
-		}
-		fs.deriv = true;
 		const double Tv[2] = {fs.Tv[0], fs.Tv[1]}, u[2] = {fs.H*fs.Gv[0], fs.H*fs.Gv[1]};
-		double I[2], dI[2][2];
-		rh.Integrals1(Tv, u, 2, mu0hat, I, dI);
-		fs.fG = 3.0*I[1]; fs.fT = 2.0*I[0];
-		for(int j = 0; j < 2; ++j) { fs.dfG[j] = 3.0*dI[1][j]; fs.dfT[j] = 2.0*dI[0][j]; }
+		const double in[5] = {Tv[0], Tv[1], u[0], u[1], mu0hat};
+		const int need = deriv ? 1 : 0;
+		if(!mo.Same(in, 5, need))
+		{
+			if(!deriv) rh.Integrals(Tv, u, 2, mu0hat, mo.v[0], mo.v[1]);
+			else rh.Integrals1(Tv, u, 2, mu0hat, mo.v, mo.d);
+			Memo::Key(in, 5, mo.key);
+			mo.level = need;
+		}
+		fs.fG = 3.0*mo.v[1]; fs.fT = 2.0*mo.v[0];
+		if(!deriv) return;
+		fs.deriv = true;
+		for(int j = 0; j < 2; ++j) { fs.dfG[j] = 3.0*mo.d[1][j]; fs.dfT[j] = 2.0*mo.d[0][j]; }
 	}
 
 	//  The side sink of a cell from its faces: G_a and T_a the means of
@@ -824,7 +847,7 @@ private:
 		}
 		const double mu = this->_NonDim->Viscosity(field.CC(st));
 		const double u[2] = {c.H*c.Gv[0], c.H*c.Gv[1]};
-		Side(c.Tv, u, mu, c.s, deriv ? c.sd : nullptr);
+		Side(c.Tv, u, mu, c.s, deriv ? c.sd : nullptr, _cm[slot]);
 		c.deriv = deriv;
 		_ccGen[slot] = _gen;
 		return c;
@@ -849,13 +872,22 @@ private:
 	//    frozen arm: q_r/r0 + (dq/dG) . dG/dr:
 	//      3 I2 f2 + 3 [T_r (dI1/du . d) + u_r (dI2/du . d) + I2 d_r],
 	//      d = f2 e_r - f1 e_theta.
-	void Side(const double Tv[2], const double u[2], double mu0hat, double &s, double *sd) const
+	void Side(const double Tv[2], const double u[2], double mu0hat, double &s, double *sd, Memo &mo) const
 	{
 		const Rheology &rh = this->_NonDim->Rheo();
 		const double f2 = this->_NonDim->SpinF2(), f1 = this->_NonDim->SpinF1();
-		double I[2], dI[2][2], hI[2][3];
-		if(sd) rh.Integrals2(Tv, u, 2, mu0hat, I, dI, hI);
-		else rh.Integrals1(Tv, u, 2, mu0hat, I, dI);
+		const double in[5] = {Tv[0], Tv[1], u[0], u[1], mu0hat};
+		const int need = sd ? 1 : 0;
+		if(!mo.Same(in, 5, need))
+		{
+			if(sd) rh.Integrals2(Tv, u, 2, mu0hat, mo.v, mo.d, mo.h);
+			else rh.Integrals1(Tv, u, 2, mu0hat, mo.v, mo.d);
+			Memo::Key(in, 5, mo.key);
+			mo.level = need;
+		}
+		const double (&I)[2] = mo.v;
+		const double (&dI)[2][2] = mo.d;
+		const double (&hI)[2][3] = mo.h;
 		//  d2I_k/du_i du_j
 		auto H = [&](int k, int i, int j) { return hI[k][i + j]; };
 		if(!_frozen)

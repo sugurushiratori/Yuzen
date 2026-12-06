@@ -58,19 +58,23 @@ PLAN = [("leveling_1d_reg", None),
 #  set as (table, key, TOML value)). With a viscosity law the Jacobian
 #  reaches 21 points in 2-D; the full curvature; the arm frozen; the
 #  Coriolis factors under a rotation schedule (the shipped spin_patch_1d
-#  has the frozen arm and a schedule in 1-D).
-VARIANTS = [("carreau_full_2d", "allphys_2d_reg", None,
-             [("Fluid.Rheology", "Model", '"Carreau"'), ("Fluid.Rheology", "TimeConstant", "1.0"),
+#  has the frozen arm and a schedule in 1-D). On 20 x 20 cells to 0.1 s:
+#  the 2-D variants of 40 x 40 to 0.3 s took two to three minutes each.
+VARIANTS = [("carreau_full_2d", "allphys_2d_reg", "0.1",
+             [("Grid", "Nx", "20"), ("Grid", "Ny", "20"),
+              ("Fluid.Rheology", "Model", '"Carreau"'), ("Fluid.Rheology", "TimeConstant", "1.0"),
               ("Fluid.Rheology", "PowerIndex", "0.5"),
               ("Physics.LaplacePressure", "Curvature", '"full"')]),
-            ("ellis_arm_2d", "allphys_2d_reg", None,
-             [("Fluid.Rheology", "Model", '"Ellis"'), ("Fluid.Rheology", "HalfStress", "0.1"),
+            ("ellis_arm_2d", "allphys_2d_reg", "0.1",
+             [("Grid", "Nx", "20"), ("Grid", "Ny", "20"),
+              ("Fluid.Rheology", "Model", '"Ellis"'), ("Fluid.Rheology", "HalfStress", "0.1"),
               ("Fluid.Rheology", "Alpha", "2.5"), ("Physics.Centrifugal", "RotationRate", "15.0"),
               ("Physics.Centrifugal", "Arm", "0.01"), ("Physics.Centrifugal", "ArmDirection", "0.5")]),
-            ("coriolis_sched_2d", "allphys_2d_reg", None,
-             [("Fluid.Viscosity", "Exponent", "0.0"),
+            ("coriolis_sched_2d", "allphys_2d_reg", "0.1",
+             [("Grid", "Nx", "20"), ("Grid", "Ny", "20"),
+              ("Fluid.Viscosity", "Exponent", "0.0"),
               ("Physics.Centrifugal", "RotationRate", "0.0"), ("Physics.Centrifugal", "Coriolis", "true"),
-              ("Physics.Centrifugal.Schedule", "Times", "[0.0, 0.1, 0.3]"),
+              ("Physics.Centrifugal.Schedule", "Times", "[0.0, 0.03, 0.1]"),
               ("Physics.Centrifugal.Schedule", "Rates", "[2.0, -3.0, 1.0]")]),
             ("spin_patch_1d", "spin_patch_1d", "1.0", [])]
 

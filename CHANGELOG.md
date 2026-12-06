@@ -162,7 +162,7 @@ bit-identical output (the shipped cases compared file by file).
 - The `yuzen_tests` check that an upwinded term puts no liquid through a
   wall now takes the diagonal sink of the centrifugal term off first, so it
   covers the 1-D centrifugal term too (it was skipped).
-- **`ctest` takes about 15 minutes on two cores, about 8 with
+- **`ctest` takes about 17 minutes on two cores, about 8 with
   `ctest -j 2`.** The entries that run the solver run it on one thread
   (they set `OMP_NUM_THREADS=1` where they set `OMP_WAIT_POLICY=passive`,
   which cost 3 to 5 times the run on a 1-D strip), so that `-j` runs them

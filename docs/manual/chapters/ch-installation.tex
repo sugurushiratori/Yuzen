@@ -55,7 +55,7 @@ ctest --test-dir build
 
 \code{ctest --test-dir} needs CMake 3.20 or later. An older \code{ctest}
 ignores the option, finds no tests and still exits with 0, so with CMake 3.16
-to 3.19 run \code{cd build \&\& ctest} instead. The whole suite takes about 15 minutes on two
+to 3.19 run \code{cd build \&\& ctest} instead. The whole suite takes about 17 minutes on two
 cores, about 8 with \code{ctest -j 2}, which runs two entries at a time (the entries that run
 the solver run it on one thread); \code{ctest -R yuzen\_tests} runs the unit tests alone in a few seconds.
 

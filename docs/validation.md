@@ -47,8 +47,8 @@ cmake --build build -j
 ctest --test-dir build
 ```
 
-`ctest` registers **seventeen entries** (sixteen where SymPy is not installed;
-all but the three test-binary entries need Python), and an eighteenth,
+`ctest` registers **eighteen entries** (seventeen where SymPy is not installed;
+all but the three test-binary entries need Python), and a nineteenth,
 `backend_agreement`, on a build with AMGCL.
 
 | Entry | What it requires |
@@ -61,6 +61,7 @@ all but the three test-binary entries need Python), and an eighteenth,
 | `error_paths` | what a new user, a full disk or a job scheduler does to a run stops it with the path and the reason, leaves no file cut short, and an interrupted run continued is the straight run to the bit (§12) |
 | `equivalence` | the same problem posed twice gives the same answer (§8) |
 | `analytic` | problems with a closed-form answer get it, at the order the scheme promises (§9) |
+| `independent` | problems with structure in space — spin-off with Ellis and Carreau, a gravity current — converge to references built apart from the solver (§9.1) |
 | `mms` | manufactured solutions with every term on converge at second order in space and time (§10) |
 | `advection` | the convection schemes keep a step bounded where they promise to and converge on a smooth profile at their order; the well-mixed concentration converges in 2-D at second order with convection and diffusion together (§11) |
 | `features` | probes, the stop conditions, the adaptive step and its clock, edited restart files (§12) |
@@ -744,6 +745,57 @@ capillary $`A\cdot\varphi`$ was formed as a product of the entries and the 1-D
 `Symmetry` ghosts came off their mirror by rounding. Corrected by forming the
 capillary and vertical-gravity parts face by face and satisfying the boundary rows
 exactly ([`numerics.md`](numerics.md) §2.1); `VolErr` is 2e-13.
+
+### 9.1 Reference solutions built apart from the solver
+
+`tools/independent.py` (`ctest`: `independent`, about twelve minutes on two cores; `--long`
+adds the rest of the table) compares problems whose solution has structure in
+space with references built here by other means than the solver's, for the
+same model or, where marked, a limit of it.
+
+- **Spin-off about the axis.** A uniform 10 µm film spun at 500 rad/s for 2 s
+  about the axis of a 2-D square of half-width 5 mm (`Outlet` edges, no
+  capillarity, μ0 = 0.1 Pa s), Ellis (τ½ = 3 Pa, α = 2.5) and Carreau
+  (λ = 0.1 s, n = 0.5). Without capillarity
+  $`h_t + r^{-1}\partial_r(rq) = 0`$, $`q = \int_0^h z\,\dot\gamma(Gz)\,dz`$,
+  $`G = \rho\omega^2 r`$, is hyperbolic; the reference follows its
+  characteristics $`\dot r = h\dot\gamma(Gh)`$,
+  $`\dot h = -(\rho\omega^2\partial q/\partial G + q/r)`$ by RK4, with q in
+  closed form for Ellis and as $`\Phi(\tau_w)/G^2`$,
+  $`\Phi = \int\tau\dot\gamma\,d\tau`$ taken in $`\dot\gamma`$, for Carreau.
+  Errors are relative to the thinning $`h_0 - h`$.
+- **Gravity current.** A planar current of fixed volume starts from the
+  similarity solution of the power-law thin-film equation (front at 1.5 mm,
+  through a restart file) and runs until the front is at 3 mm:
+  $`h = t^{-b}f(xt^{-b})`$, $`b = n/(2n+3)`$,
+  $`f = [A(e_f^{n+1}-e^{n+1})]^{1/(n+2)}`$, $`A = \frac{n+2}{n+1}(b/C)^n`$,
+  $`C = \frac{n}{2n+1}(\rho g/K)^{1/n}`$ (Huppert's for n = 1). Carreau
+  (n = 0.5) is compared with the power law it tends to at high shear,
+  $`K = \mu_0\lambda^{n-1}`$ — a limit: the crest keeps a Newtonian core.
+- **The drop at rest** (`--long`, needs numpy and scipy). Quarter drops at
+  60° and 80° under the full curvature and the disjoining pressure against the
+  axisymmetric equilibrium of the same model, shot from the apex in arclength
+  with the precursor matched to the run's volume.
+
+| Check | What is compared | Result |
+|---|---|---|
+| `spinoff_ellis`, `_carreau` | largest error over 0.2L ≤ r ≤ 0.75L, order over 40 and 80 cells | 1.83, 1.64 |
+| `spinoff_ellis_80`, `_carreau_80` | largest error over r ≤ 0.75L, axis included (an extremum: the limiter is first order there), 80 cells | 4.3e-3, 4.0e-3 |
+| `spinoff_ctrl` | the Ellis run against the Newtonian reference (must miss) | 0.97 |
+| `spinoff_newton` | the Newtonian run against its uniform thinning | 5.7e-6 |
+| `gravity_newton`, `_front` | Newtonian current against Huppert's, largest error over x < 0.9x_f relative to the apex, order over 400 and 800 cells; front at 800 cells | 2.06; −3.5 % |
+| `gravity_carreau`, `_l1` | Carreau against the power law, 400 cells, λ = 10 s and 1 s | 4.4e-3, 1.1e-2 |
+| `spinoff_*_fine` (`--long`) | order over 80 and 160 cells | 1.85, 1.66 |
+| `gravity_newton_fine` (`--long`) | order over 800 and 1600 cells; front −1.0 % | 1.46 |
+| `gravity_carreau_800` (`--long`) | λ = 10 s, 800 cells | 3.2e-3 |
+| `drop2d_60`, `_80` (`--long`) | largest \|h − F(r)\|/F_max, 64 cells | 1.0e-3, 2.5e-3 |
+| `drop2d_*_linear` (`--long`) | the linear-curvature drop against the same reference (apex) | 1.8e-2, 3.4e-2 |
+| `drop2d_60_order` (`--long`) | order over 64 and 96 cells | 1.99 |
+
+The spin-off converges at 1.6–1.9 rather than 2 away from the axis, where the
+Koren limiter acts on the change of the profile's curvature. Huppert's front,
+$`h \sim (x_f-x)^{1/3}`$, is vertical, and the order over the finer pair falls
+to 1.5; the power-law front, $`(1-\xi^{1.5})^{0.4}`$, is less steep.
 
 ---
 

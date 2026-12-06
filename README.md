@@ -185,7 +185,7 @@ ctest --test-dir build
 `ctest --test-dir` needs CMake 3.20 or later. An older `ctest` ignores the
 option, finds no tests and still exits 0; with it, run `cd build && ctest`
 instead. The test entries that run the solver need Python 3. The whole suite
-takes about 25 minutes on two cores; `ctest -R yuzen_tests` runs the unit tests
+takes about 40 minutes on two cores; `ctest -R yuzen_tests` runs the unit tests
 alone in a few seconds. `cmake --install build --prefix DIR` copies the solver
 into `DIR/bin` (and the license and notices into `DIR/share/doc/yuzen`).
 

@@ -99,7 +99,7 @@ ctest --test-dir build
 
 \code{ctest} runs the same executable three times, in separate processes: once
 at the default thread count, once with \env{OMP\_NUM\_THREADS} set to \val{1},
-and once with it set to \val{4}; it also runs the fourteen other
+and once with it set to \val{4}; it also runs the fifteen other
 entries described in \cref{ch:installation}. That is not redundancy. \textbf{Invariance
 under a change of thread count is itself one of the claims}
 (\cref{sec:verification:linalg,ch:reproducibility}), so it has to be exercised
@@ -764,6 +764,90 @@ mutation testing, \cref{sec:notverified:mutation}). Corrected, the test allows a
 whole diagonal of the cell, $R + \sqrt{\Delta x^2 + \Delta y^2}$, and what
 is left is the error of counting $20\times20$ points a cell. On cells less
 than 3.9 times longer than wide the results are the same, bit for bit.
+
+\section{Reference solutions built apart from the solver}
+\label{sec:verification:independent}
+
+The problems of \cref{sec:verification:analytic} are uniform films, small
+sinusoids and steady states. \file{tools/independent.py} adds problems whose
+solution has structure in space, each with a reference built here by other
+means than the solver's --- characteristics, shooting, a similarity solution
+--- for the same model (or, where marked, for a limit of it), so that the
+difference is the solver's error and must fall with the grid.
+
+\paragraph{Spin-off about the axis.} A film of \SI{10}{\micro\metre}, uniform
+at first, spins at \SI{500}{\radian\per\second} about the axis of a 2-D square
+of half-width $L = \SI{5}{\milli\metre}$ (\val{"Outlet"} edges, no capillary
+pressure, $\mu_0 = \SI{0.1}{\pascal\second}$) for \SI{2}{\second}. With Ellis
+($\tau_{1/2} = \SI{3}{\pascal}$, $\alpha = 2.5$) or Carreau
+($\lambda = \SI{0.1}{\second}$, $n = 0.5$) the film thins faster where the
+stress is larger, away from the axis: at $r = 0.75L$ it is \SI{5.55}{\micro\metre}
+(Ellis) where the Newtonian film is \SI{7.75}{\micro\metre}. Without
+capillarity the axisymmetric equation
+$h_t + r^{-1}\partial_r(r q) = 0$, $q = \int_0^h z\,\dot\gamma(Gz)\,\mathrm{d}z$,
+$G = \rho\omega^2 r$, is hyperbolic; the reference follows its characteristics,
+$\dot r = h\,\dot\gamma(Gh)$, $\dot h = -(\rho\omega^2\,\partial q/\partial G + q/r)$,
+by RK4, with $q$ in closed form for Ellis and, for Carreau,
+$q = \Phi(\tau_w)/G^2$, $\Phi = \int_0^{\tau_w}\tau\dot\gamma\,\mathrm{d}\tau$
+taken in $\dot\gamma$, where $\tau(\dot\gamma)$ is explicit; on the axis the
+stress vanishes and the film thins as the Newtonian one. The error is taken
+relative to the thinning $h_0 - h$.
+
+\paragraph{Gravity current.} A planar current of fixed volume
+(\SI{1e-6}{\metre\squared} on each side), vertical gravity only, starts from
+the similarity solution of the power-law thin-film equation at the time its
+front is at \SI{1.5}{\milli\metre}, written into a restart file, and runs to
+the time it is at \SI{3}{\milli\metre}:
+\begin{equation}
+  \begin{gathered}
+  h = t^{-b} f(x t^{-b}),\quad b = \frac{n}{2n+3},\quad
+  f = \bigl[A(e_f^{\,n+1} - e^{n+1})\bigr]^{1/(n+2)},\\
+  A = \frac{n+2}{n+1}\Bigl(\frac{b}{C}\Bigr)^{n},\quad
+  C = \frac{n}{2n+1}\Bigl(\frac{\rho g}{K}\Bigr)^{1/n},
+  \end{gathered}
+\end{equation}
+Huppert's solution for $n = 1$. The Newtonian run is compared with it; the
+Carreau run ($n = 0.5$) with the power law it tends to at high shear,
+$K = \mu_0\lambda^{n-1}$ --- a limit, not the same model: the crest, where the
+shear vanishes, keeps a Newtonian core, smaller for the larger $\lambda$.
+
+\paragraph{The drop at rest (\code{-{}-long}).} A quarter drop at
+\SI{60}{\degree} and \SI{80}{\degree} under the full curvature and the
+disjoining pressure (the setup of \code{curv\_drop\_1d}, on
+$[0, \SI{0.1}{\milli\metre}]^2$) against the axisymmetric equilibrium of the same
+model, $K = \lambda - B_s\Pi(F)$, shot from the apex in arclength
+($\psi' = K - \sin\psi/r$) with its precursor matched to the run's volume.
+
+\Cref{tab:independent} gives the results. \code{ctest} runs the checks above
+the line as \code{independent}, in about twelve minutes on two cores; \code{-{}-long} adds
+the rest (the drops take 5 to 40 minutes a run and need numpy and scipy).
+
+\begin{yzntable}{The checks of \file{tools/independent.py}\label{tab:independent}}{@{}L{0.22\textwidth} L{0.54\textwidth} L{0.16\textwidth}@{}}
+\textsf{\bfseries Check} & \textsf{\bfseries What is compared} & \textsf{\bfseries Result}\\ \midrule
+\code{spinoff\_ellis} & Ellis spin-off, the largest error over $0.2L \le r \le 0.75L$, 40 and 80 cells & order 1.83 \\
+\code{spinoff\_ellis\_80} & the largest error over $r \le 0.75L$, the axis included (an extremum, where the limiter is first order), 80 cells & \num{4.3e-3} \\
+\code{spinoff\_carreau} & the same for Carreau & order 1.64 \\
+\code{spinoff\_carreau\_80} & & \num{4.0e-3} \\
+\code{spinoff\_ctrl} & the Ellis run against the Newtonian reference: must miss & 0.97 \\
+\code{spinoff\_newton} & the Newtonian run against its uniform thinning & \num{5.7e-6} \\
+\code{gravity\_newton} & Newtonian current against Huppert's, the largest error over $x < 0.9x_f$ relative to the apex, 400 and 800 cells & order 2.06 \\
+\code{gravity\_newton\_front} & the front (at \SI{1}{\percent} of the apex), 800 cells & \SI{-3.5}{\percent} \\
+\code{gravity\_carreau} & Carreau, $\lambda = \SI{10}{\second}$, against the power law, 400 cells & \num{4.4e-3} \\
+\code{gravity\_carreau\_l1} & $\lambda = \SI{1}{\second}$: the Newtonian core, a larger gap & \num{1.1e-2} \\ \midrule
+\code{spinoff\_*\_fine} & order over 80 and 160 cells (Ellis, Carreau) & 1.85, 1.66 \\
+\code{gravity\_newton\_fine} & order over 800 and 1600 cells; front at 1600 cells \SI{-1.0}{\percent} & 1.46 \\
+\code{gravity\_carreau\_800} & $\lambda = \SI{10}{\second}$, 800 cells & \num{3.2e-3} \\
+\code{drop2d\_60}, \code{\_80} & the largest $|h - F(r)|/F_{\max}$ over the cells, 64 cells & \num{1.0e-3}, \num{2.5e-3} \\
+\code{drop2d\_*\_linear} & how far the drop of the linear curvature is (apex) & \num{1.8e-2}, \num{3.4e-2} \\
+\code{drop2d\_60\_order} & order over 64 and 96 cells & 1.99 \\
+\end{yzntable}
+
+The spin-off converges at 1.6 to 1.9 rather than 2 away from the axis: the
+Koren limiter acts where the profile's curvature changes. The Newtonian
+current's front, $h \sim (x_f - x)^{1/3}$, is vertical, and the order over the
+finer pair falls to 1.5; the power-law front, $(1 - \xi^{1.5})^{0.4}$, is less
+steep, and the Carreau run is closer to its limit at 400 cells than the
+Newtonian run to its own solution.
 
 \section{Manufactured solutions}
 \label{sec:verification:mms}
@@ -2490,7 +2574,7 @@ the calibration and equilibrium-droplet tests of
 \begin{shell}
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j
-ctest --test-dir build                        # all seventeen entries
+ctest --test-dir build                        # all eighteen entries
 ./build/bin/yuzen_tests                       # case and assertion counts
 ./build/bin/yuzen_tests -sf="*test_grid.cpp"  # the per-file breakdown
 YUZEN_DBG_EQ=1 ./build/bin/yuzen_tests -sf="*test_disjoining.cpp"
@@ -2546,7 +2630,7 @@ configure it explicitly and check the \code{Solver Info} section of
 \begin{shell}
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DYUZEN_WITH_AMGCL=ON
 cmake --build build -j
-ctest --test-dir build                        # all seventeen on this build too
+ctest --test-dir build                        # all eighteen on this build too
 \end{shell}
 
 \subsection{The equilibrium droplet}

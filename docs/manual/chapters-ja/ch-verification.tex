@@ -88,7 +88,7 @@ ctest --test-dir build
 
 \code{ctest}は同じ実行ファイルを別々のプロセスで三回実行する。既定のスレッド数、
 \env{OMP\_NUM\_THREADS}を\val{1}とした場合、\val{4}とした場合の三通りである。さらに
-\cref{ch:installation}で説明する十四の項目も実行する。この重複は無駄ではない。
+\cref{ch:installation}で説明する十五の項目も実行する。この重複は無駄ではない。
 \textbf{スレッド数を変えても結果が変わらないことは、それ自体が主張の一つであり}
 （\cref{sec:verification:linalg,ch:reproducibility}）、仮定せずに実際に
 試す必要があるからである。
@@ -667,6 +667,83 @@ $T_0$で割らずに掛けていたため、アームが独自の時計で動い
 \cref{sec:notverified:mutation}）。修正後は、セルの対角線一本分
 $R + \sqrt{\Delta x^2 + \Delta y^2}$まで判定を広げた。残る誤差は、セルあたり$20\times20$点で面積を数える
 ことによるものだけである。縦横比が 3.9未満のセルでは、結果は修正前とビット単位で同じである。
+
+\section{ソルバーとは別に構成した参照解}
+\label{sec:verification:independent}
+
+\cref{sec:verification:analytic}の問題は、一様な膜、小さな正弦波、定常状態である。
+\file{tools/independent.py}は、解が空間的な構造をもつ問題を加える。参照解はいずれも
+ソルバーとは別の手段（特性曲線、シューティング、相似解）で同じモデルについて
+（注記したものはその極限について）ここで構成したものであり、差はソルバーの誤差として
+格子とともに小さくならなければならない。
+
+\paragraph{軸まわりのスピンオフ}\SI{10}{\micro\metre}の一様な膜を、半幅
+$L = \SI{5}{\milli\metre}$の 2次元正方領域（辺は\val{"Outlet"}、毛管圧なし、
+$\mu_0 = \SI{0.1}{\pascal\second}$）の軸まわりに\SI{500}{\radian\per\second}で
+\SI{2}{\second}回転させる。Ellis（$\tau_{1/2} = \SI{3}{\pascal}$、$\alpha = 2.5$）や
+Carreau（$\lambda = \SI{0.1}{\second}$、$n = 0.5$）では、応力の大きい軸から離れた
+ところほど膜が速く薄くなる。$r = 0.75L$での膜厚は、ニュートン流体の
+\SI{7.75}{\micro\metre}に対し\SI{5.55}{\micro\metre}（Ellis）である。毛管圧がなければ、
+軸対称の式$h_t + r^{-1}\partial_r(r q) = 0$、$q = \int_0^h z\,\dot\gamma(Gz)\,\mathrm{d}z$、
+$G = \rho\omega^2 r$は双曲型である。参照解はその特性曲線
+$\dot r = h\,\dot\gamma(Gh)$、$\dot h = -(\rho\omega^2\,\partial q/\partial G + q/r)$を
+RK4で追う。$q$はEllisでは閉じた形、Carreauでは
+$q = \Phi(\tau_w)/G^2$、$\Phi = \int_0^{\tau_w}\tau\dot\gamma\,\mathrm{d}\tau$を
+$\dot\gamma$について積分して求める（$\tau(\dot\gamma)$は陽に書ける）。軸上では応力が
+ゼロになり、膜はニュートン流体と同じく薄くなる。誤差は薄化量$h_0 - h$に対する比で測る。
+
+\paragraph{重力流}体積一定（片側\SI{1e-6}{\metre\squared}）の平面重力流を、鉛直重力のみで
+扱う。べき乗則薄膜方程式の相似解を、前縁が\SI{1.5}{\milli\metre}にある時刻で
+リスタートファイルに書き出して初期値とし、前縁が\SI{3}{\milli\metre}に達する時刻まで
+計算する。
+\begin{equation}
+  \begin{gathered}
+  h = t^{-b} f(x t^{-b}),\quad b = \frac{n}{2n+3},\quad
+  f = \bigl[A(e_f^{\,n+1} - e^{n+1})\bigr]^{1/(n+2)},\\
+  A = \frac{n+2}{n+1}\Bigl(\frac{b}{C}\Bigr)^{n},\quad
+  C = \frac{n}{2n+1}\Bigl(\frac{\rho g}{K}\Bigr)^{1/n},
+  \end{gathered}
+\end{equation}
+$n = 1$ではHuppertの解になる。ニュートン流体の計算はこれと比べる。Carreau（$n = 0.5$）の
+計算は、高せん断で近づくべき乗則$K = \mu_0\lambda^{n-1}$と比べる。これは同じモデルではなく
+極限である。せん断がゼロになる頂部にはニュートン流体の芯が残り、$\lambda$が大きいほど
+小さい。
+
+\paragraph{静止液滴（\code{-{}-long}）}接触角\SI{60}{\degree}と\SI{80}{\degree}の 1/4液滴を、
+完全な曲率と分離圧のもとで（\code{curv\_drop\_1d}の設定、
+$[0, \SI{0.1}{\milli\metre}]^2$）、同じモデルの軸対称平衡形状
+$K = \lambda - B_s\Pi(F)$と比べる。平衡形状は頂点から弧長でシューティングし
+（$\psi' = K - \sin\psi/r$）、前駆膜を計算の体積に合わせる。
+
+結果を\cref{tab:independent}に示す。線より上のチェックは\code{ctest}が\code{independent}として
+二コアで約 12分で実行する。\code{-{}-long}を付けると残りも実行する（液滴は 1回 5〜40分かかり、
+numpyとscipyが必要）。
+
+\begin{yzntable}{\file{tools/independent.py}のチェック\label{tab:independent}}{@{}L{0.22\textwidth} L{0.54\textwidth} L{0.16\textwidth}@{}}
+\textsf{\bfseries チェック} & \textsf{\bfseries 比較するもの} & \textsf{\bfseries 結果}\\ \midrule
+\code{spinoff\_ellis} & Ellisのスピンオフ、$0.2L \le r \le 0.75L$での最大誤差、40セルと 80セル & 次数 1.83 \\
+\code{spinoff\_ellis\_80} & 軸を含む$r \le 0.75L$での最大誤差（軸は極値で、リミッターが 1次になる）、80セル & \num{4.3e-3} \\
+\code{spinoff\_carreau} & Carreauで同じもの & 次数 1.64 \\
+\code{spinoff\_carreau\_80} & & \num{4.0e-3} \\
+\code{spinoff\_ctrl} & Ellisの計算とニュートン流体の参照解（外れなければならない） & 0.97 \\
+\code{spinoff\_newton} & ニュートン流体の計算と一様な薄化 & \num{5.7e-6} \\
+\code{gravity\_newton} & ニュートン流体の重力流とHuppertの解、$x < 0.9x_f$での頂部に対する最大誤差、400セルと 800セル & 次数 2.06 \\
+\code{gravity\_newton\_front} & 前縁（頂部の\SI{1}{\percent}の位置）、800セル & \SI{-3.5}{\percent} \\
+\code{gravity\_carreau} & Carreau、$\lambda = \SI{10}{\second}$、べき乗則と比較、400セル & \num{4.4e-3} \\
+\code{gravity\_carreau\_l1} & $\lambda = \SI{1}{\second}$：ニュートン流体の芯で差が大きい & \num{1.1e-2} \\ \midrule
+\code{spinoff\_*\_fine} & 80セルと 160セルでの次数（Ellis、Carreau） & 1.85、1.66 \\
+\code{gravity\_newton\_fine} & 800セルと 1600セルでの次数。1600セルでの前縁は\SI{-1.0}{\percent} & 1.46 \\
+\code{gravity\_carreau\_800} & $\lambda = \SI{10}{\second}$、800セル & \num{3.2e-3} \\
+\code{drop2d\_60}、\code{\_80} & セル上での$|h - F(r)|/F_{\max}$の最大値、64セル & \num{1.0e-3}、\num{2.5e-3} \\
+\code{drop2d\_*\_linear} & 線形曲率の液滴との差（頂点） & \num{1.8e-2}、\num{3.4e-2} \\
+\code{drop2d\_60\_order} & 64セルと 96セルでの次数 & 1.99 \\
+\end{yzntable}
+
+スピンオフは軸から離れたところで 2ではなく 1.6〜1.9で収束する。分布の曲率が変わるところで
+Korenリミッターが働くためである。ニュートン流体の重力流の前縁$h \sim (x_f - x)^{1/3}$は
+鉛直で、細かい格子の組での次数は 1.5に下がる。べき乗則の前縁$(1 - \xi^{1.5})^{0.4}$は
+それほど急ではなく、400セルでのCarreauの計算とその極限との差は、ニュートン流体の計算と
+その解との差より小さい。
 
 \section{製造解}
 \label{sec:verification:mms}
@@ -2140,7 +2217,7 @@ sec:verification:linalg,sec:verification:velocity,sec:verification:bcio}と、
 \begin{shell}
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j
-ctest --test-dir build                        # all seventeen entries
+ctest --test-dir build                        # all eighteen entries
 ./build/bin/yuzen_tests                       # case and assertion counts
 ./build/bin/yuzen_tests -sf="*test_grid.cpp"  # the per-file breakdown
 YUZEN_DBG_EQ=1 ./build/bin/yuzen_tests -sf="*test_disjoining.cpp"
@@ -2192,7 +2269,7 @@ BiCGStabの総反復回数は、\file{CalcInfo.dat}の\code{BCG\_iter}列の和�
 \begin{shell}
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DYUZEN_WITH_AMGCL=ON
 cmake --build build -j
-ctest --test-dir build                        # all seventeen on this build too
+ctest --test-dir build                        # all eighteen on this build too
 \end{shell}
 
 \subsection{平衡液滴}

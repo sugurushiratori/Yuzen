@@ -182,6 +182,20 @@ if(Python3_FOUND)
   set_tests_properties(analytic PROPERTIES TIMEOUT 900)
 endif()
 
+# Against reference solutions built apart from the solver, with structure in
+# space: the spin-off of a film about the axis with a generalized Newtonian
+# viscosity (characteristics), and a gravity current against the similarity
+# solution of the Newtonian and of the power-law thin-film equation. (The
+# 2-D drop under the full curvature and the finer grids: --long.)
+if(Python3_FOUND)
+  add_test(NAME independent
+    COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_SOURCE_DIR}/tools/independent.py
+            --exe $<TARGET_FILE:yuzen>
+            --workdir ${CMAKE_CURRENT_BINARY_DIR}/independent)
+  set_tests_properties(independent PROPERTIES TIMEOUT 1800)
+endif()
+
 # The method of manufactured solutions, at an amplitude of 30 % of the film:
 # second order in dx and in dt, for both models in 1-D and 2-D -- with the
 # capillary pressure and both gravities, and then with every term of each
@@ -269,7 +283,7 @@ endif()
 # cores are free, and the answers do not depend on it.
 if(Python3_FOUND)
   foreach(t concz_vs_wm concz_vs_wm_2d restart_roundtrip restart_chain input_guards
-            equivalence analytic mms features advection proptest backend_agreement)
+            equivalence analytic independent mms features advection proptest backend_agreement)
     if(TEST ${t})
       set_property(TEST ${t} APPEND PROPERTY ENVIRONMENT "OMP_WAIT_POLICY=PASSIVE")
     endif()
@@ -281,7 +295,7 @@ endif()
 # they print, which Windows would otherwise encode in the ANSI code page.
 if(Python3_FOUND)
   foreach(t concz_vs_wm concz_vs_wm_2d restart_roundtrip restart_chain input_guards
-            error_paths doc_keys equivalence analytic mms advection features
+            error_paths doc_keys equivalence analytic independent mms advection features
             mms_source_current proptest backend_agreement)
     if(TEST ${t})
       set_property(TEST ${t} APPEND PROPERTY ENVIRONMENT "PYTHONUTF8=1")

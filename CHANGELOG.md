@@ -127,6 +127,16 @@ bit-identical output (the shipped cases compared file by file).
   that rises steeply (a hundredfold by c = 0.66), run to dry-out (about 7 s;
   5 s of computing).
 
+- **Checks against solutions built apart from the solver**,
+  `tools/independent.py` (`ctest`: `independent`, about twelve minutes on two cores): the
+  spin-off of a uniform film about the axis with Ellis and Carreau against
+  its characteristics (order 1.8 and 1.6 in dx away from the axis, 4e-3 of
+  the thinning at 80 cells), a gravity current against Huppert's similarity
+  solution (order 2.1) and with Carreau against the power-law similarity
+  solution it tends to (4e-3); with `--long`, sessile drops at 60 and 80
+  degrees under the full curvature against the axisymmetric equilibrium of
+  the same model (1e-3 and 2.5e-3 at 64 cells, second order).
+
 ### Changed
 
 - **After a breakdown of AMGCL's BiCGStab the system is solved with the

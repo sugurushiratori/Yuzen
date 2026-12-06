@@ -49,7 +49,7 @@ ctest --test-dir build
 
 \code{ctest --test-dir}には CMake 3.20 以降が必要である。それより古い\code{ctest}はこの
 オプションを無視し、テストを一つも見つけないまま 0 で終了してしまう。そのため、CMake 3.16 から
-3.19 では代わりに\code{cd build \&\& ctest}を実行する。スイート全体の実行には二コアで約 25 分かかる。
+3.19 では代わりに\code{cd build \&\& ctest}を実行する。スイート全体の実行には二コアで約 40 分かかる。
 \code{ctest -R yuzen\_tests}なら単体テストだけを数秒で実行できる。
 
 ビルドすると、\file{build/bin/}にソルバー\file{yuzen}とテスト用バイナリ\file{yuzen\_tests}の
@@ -109,13 +109,13 @@ cmake --install build --prefix $HOME/.local
 ctest --test-dir build
 \end{shell}
 
-\code{ctest}には十七個の項目を登録する（SymPy がインストールされていない環境では十六個）。AMGCL を含むビルドでは、さらに\code{backend\_agreement}が加わる。
+\code{ctest}には十八個の項目を登録する（SymPy がインストールされていない環境では十七個）。AMGCL を含むビルドでは、さらに\code{backend\_agreement}が加わる。
 
 三つはテスト用バイナリを別々のプロセスで実行する。環境が与えるスレッド数、\env{OMP\_NUM\_THREADS=1}、
 \env{OMP\_NUM\_THREADS=4}で一回ずつである。これは無駄な重複ではない。スレッド不変性はこのスイートが
 保証する性質の一つであり、プロセスを分けなければ検査できない（\cref{ch:reproducibility}）。
 
-十二個はソルバー自体を実行する。
+十三個はソルバー自体を実行する。
 \code{concz\_vs\_wm}と\code{concz\_vs\_wm\_2d}は、二つの濃度モデルが一致すべきところで
 一致することを確かめる。\code{restart\_roundtrip}は、どちらのモデルでも、1 次元と 2 次元で、リスタートが
 与えた状態と時刻から始まることを確かめる（\cref{sec:ref-numerics:restart}）。リスタート元は
@@ -134,7 +134,9 @@ ctest --test-dir build
 計算とビット単位で同一であることも確かめる（\cref{sec:output:failures}）。
 \code{equivalence}は、同じ問題を二通りに設定して同じ答えが得られることを確かめる
 （\cref{sec:verification:equivalence}）。\code{analytic}は、閉じた形の解をもつ問題で、スキームが
-保証する次数でその解が得られることを確かめる（\cref{sec:verification:analytic}）。\code{mms}は、
+保証する次数でその解が得られることを確かめる（\cref{sec:verification:analytic}）。
+\code{independent}は、空間的な構造をもつ問題（EllisとCarreauのスピンオフ、重力流）が、特性曲線や
+相似解で構成した参照解に収束することを確かめる（\cref{sec:verification:independent}）。\code{mms}は、
 各モデルのすべての項を有効にした大振幅の製造解が、空間と時間について二次で収束することを確かめる
 （\cref{sec:verification:mms}）。\code{advection}は、対流スキームが保証する場合には濃度の段差を
 範囲内に保ち、滑らかな分布ではスキームの次数で収束することを確かめる。さらに、鉛直一様モデルの濃度が、

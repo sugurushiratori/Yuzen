@@ -55,7 +55,7 @@ ctest --test-dir build
 
 \code{ctest --test-dir} needs CMake 3.20 or later. An older \code{ctest}
 ignores the option, finds no tests and still exits with 0, so with CMake 3.16
-to 3.19 run \code{cd build \&\& ctest} instead. The whole suite takes about 25 minutes on two
+to 3.19 run \code{cd build \&\& ctest} instead. The whole suite takes about 40 minutes on two
 cores; \code{ctest -R yuzen\_tests} runs the unit tests alone in a few seconds.
 
 This produces two executables in \file{build/bin/}: the solver \file{yuzen} and
@@ -119,13 +119,13 @@ this manual are used from the source tree.
 ctest --test-dir build
 \end{shell}
 
-\code{ctest} registers seventeen entries (sixteen where SymPy is not
-installed), and an eighteenth, \code{backend\_agreement}, on a build with
+\code{ctest} registers eighteen entries (seventeen where SymPy is not
+installed), and a nineteenth, \code{backend\_agreement}, on a build with
 AMGCL. Three run the test binary in separate
 processes: once with whatever thread count the environment gives, once with
 \env{OMP\_NUM\_THREADS=1} and once with \env{OMP\_NUM\_THREADS=4}. That is not
 redundancy. Thread invariance is one of the claims the suite makes, and it can
-only be asserted across processes (\cref{ch:reproducibility}). Twelve run the
+only be asserted across processes (\cref{ch:reproducibility}). Thirteen run the
 solver itself: \code{concz\_vs\_wm} and \code{concz\_vs\_wm\_2d} check
 that the two concentration models agree where they must;
 \code{restart\_roundtrip} that a restart of either model, in 1-D and 2-D, from
@@ -146,7 +146,11 @@ continued is, bit for bit, the run made straight through
 (\cref{sec:output:failures}); \code{equivalence} that the same problem
 posed in two ways gives the same answer (\cref{sec:verification:equivalence});
 \code{analytic} that the problems with a closed-form answer get it, at
-the order the scheme promises (\cref{sec:verification:analytic}); \code{mms}
+the order the scheme promises (\cref{sec:verification:analytic});
+\code{independent} that problems with structure in space --- spin-off with
+Ellis and Carreau, a gravity current, against references built by
+characteristics and a similarity solution --- converge to them
+(\cref{sec:verification:independent}); \code{mms}
 that a manufactured solution with a large amplitude, with every term of each
 model on, converges at second order in space and time
 (\cref{sec:verification:mms}); \code{advection} that the convection schemes

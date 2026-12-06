@@ -461,18 +461,20 @@ face: $\mathbf{G}$ and $\mathbf{T}$ across it from the differences of the two
 cells, and in 2-D along it from the mean of their central differences;
 $h$ the mean of the two. The integrals are by Gauss--Legendre quadrature,
 split where $|\vec\tau|$ is smallest (the kink of the Ellis fluidity
-where the stress changes sign). At each node the fluidity is evaluated
+where the stress changes sign), the 12 nodes of each piece graded toward the
+end $x_e$ where the stress is smallest, $x = x_e \pm L\xi^2$: there the
+fluidity of Ellis has its kink and that of Carreau its knees. At each node the fluidity is evaluated
 once: Ellis by one power; Carreau by inverting $|\tau| = \mu(\dot\gamma)\dot\gamma$
 with Newton steps in $\dot\gamma^2$ from a starting value tabulated against
 the bits of $|\tau|^2$ (no logarithm, exponential or root), usually a single
 step of one power (on the Newtonian plateau, $\lambda^2\dot\gamma^2 < 2^{-10}$,
 the power by its binomial series), to rounding, the nodes of a face taken
-stage by stage. With 12 nodes on each piece the factors are within
-$5\times10^{-7}$ of their value for Ellis with $\alpha \ge 2.6$, $7\times10^{-5}$
-at $\alpha = 1.5$, where the kink is sharpest; for Carreau within $10^{-5}$ up
-to $\lambda\tau_w/\mu_0 \approx 100$, and at worst $10^{-3}$ with
-$\mu_\infty$ at $10^4$, where the knee to the second plateau is narrow
-(\file{tools/rheology\_quadrature.py}). In 1-D the stress across the strip of the Euler force of a
+stage by stage. The factors are then within $2\times10^{-6}$ of their value
+for Ellis ($1.6\times10^{-6}$ at $\alpha = 1.5$, where the kink is sharpest);
+for Carreau within $10^{-5}$ without $\mu_\infty$ and $1.1\times10^{-4}$ at
+worst with it, at $\lambda\tau_w/\mu_0 = 10^4$, where the knee to the second
+plateau is narrow (\file{tools/rheology\_quadrature.py}; with the nodes
+ungraded $7\times10^{-5}$ and $1.1\times10^{-3}$). In 1-D the stress across the strip of the Euler force of a
 schedule counts too. The side sink of the centrifugal term follows: on a
 1-D strip $\partial_y q_y$, in which $f_G$ of the cell takes the place of 1;
 with a frozen arm $q_r/r_0 + (\partial q_r/\partial\mathbf{G})\cdot\partial_r\mathbf{G}$,

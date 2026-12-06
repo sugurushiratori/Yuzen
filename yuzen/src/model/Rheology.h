@@ -33,7 +33,10 @@
 *
 *  The integrals are by Gauss-Legendre quadrature (kNodes on each piece),
 *  split where |tau| is smallest (where it passes through zero in 1-D, the
-*  kink of the Ellis fluidity). The derivatives the Jacobian needs are
+*  kink of the Ellis fluidity), the nodes of each piece graded toward that
+*  end, x = end +- L xi^2: there the fluidity of Ellis has its kink and
+*  that of Carreau its knees (tools/rheology_quadrature.py: within 1.1e-4
+*  of the integrals at worst, against 1.1e-3 with the nodes ungraded). The derivatives the Jacobian needs are
 *  those of the same quadrature, the split point moving with u: written
 *  out to first and second order (Integrals1, Integrals2), or through the
 *  dual numbers below (Integrals is a template on the number type). At each
@@ -125,11 +128,13 @@ template<class V, int N> Dual<V, N> Pow(const Dual<V, N> &a, double p)
 	return r;
 }
 
-//  Gauss-Legendre nodes and weights on [0, 1]
+//  Gauss-Legendre nodes and weights on [0, 1], and the same graded toward
+//  0 by x = xi^2: the nodes z = xi^2 (1 - z, graded toward 1), the weights
+//  2 xi w
 template<int M>
 struct GaussLegendre01
 {
-	double x[M], w[M];
+	double x[M], w[M], z[M], oz[M], wz[M];
 	GaussLegendre01()
 	{
 		const double pi = 3.14159265358979323846;
@@ -147,6 +152,12 @@ struct GaussLegendre01
 			}
 			x[i] = 0.5 * (1.0 - z);
 			w[i] = 1.0 / ((1.0 - z*z) * dp * dp);	// (2/((1-z^2) P'^2)) / 2
+		}
+		for(int i = 0; i < M; ++i)
+		{
+			this->z[i] = x[i] * x[i];
+			oz[i] = 1.0 - this->z[i];
+			wz[i] = 2.0 * x[i] * w[i];
 		}
 	}
 };
@@ -258,12 +269,13 @@ public:
 			xs = -tu / uu;
 			split = Val(xs) > 1e-12 && Val(xs) < 1.0 - 1e-12;
 		}
+		//  the nodes graded toward the end where |T + u x| is smallest
 		if(split)
 		{
-			Piece(T, u, dim, mu0hat, S(0.0), xs, I1, I2);
-			Piece(T, u, dim, mu0hat, xs, S(1.0), I1, I2);
+			Piece(T, u, dim, mu0hat, S(0.0), xs, true, I1, I2);
+			Piece(T, u, dim, mu0hat, xs, S(1.0), false, I1, I2);
 		}
-		else Piece(T, u, dim, mu0hat, S(0.0), S(1.0), I1, I2);
+		else Piece(T, u, dim, mu0hat, S(0.0), S(1.0), Val(uu) > 0 && Val(xs) >= 1.0 - 1e-12, I1, I2);
 	}
 
 	/** @brief Integrals for plain numbers: the values of Integrals1, by the same arithmetic. */
@@ -358,6 +370,10 @@ private:
 			const double a = (split && pc == 1) ? xs : 0.0;
 			const double b = (split && pc == 0) ? xs : 1.0;
 			const double L = b - a;
+			//  the nodes graded toward the end of the smallest stress (as
+			//  Integrals): x = a + L p
+			const bool towardB = split ? (pc == 0) : (uu > 0 && xs >= 1.0 - 1e-12);
+			const double *gp = towardB ? g.oz : g.z;
 			double s1 = 0, s2 = 0;				// sum w F (as Piece<double>)
 			double d1[2] = {0, 0}, d2[2] = {0, 0};		// sum w F_u
 			double x1 = 0, x2 = 0;				// sum w e F_x
@@ -369,7 +385,7 @@ private:
 			double xa[kNodes], t0a[kNodes], t1a[kNodes], ssa[kNodes], ca[kNodes][3];
 			for(int i = 0; i < kNodes; ++i)
 			{
-				const double x = a + L * g.x[i];
+				const double x = a + L * gp[i];
 				const double t0 = T0 + u0 * x;
 				double ss = t0 * t0;
 				double t1 = 0;
@@ -379,7 +395,7 @@ private:
 			CoefsN(ssa, kNodes, mu0hat, ca, Ord);
 			for(int i = 0; i < kNodes; ++i)
 			{
-				const double w = g.w[i];
+				const double w = g.wz[i];
 				const double x = xa[i], t0 = t0a[i], t1 = t1a[i];
 				const double *c = ca[i];
 				const double f = c[0];
@@ -391,9 +407,9 @@ private:
 				const double p1 = wx * c[1] * 2.0 * x;
 				d1[0] += p1 * t0; d1[1] += p1 * t1;
 				d2[0] += p1 * x * t0; d2[1] += p1 * x * t1;
-				//  the moving end's share of a node, dx/dx_s: xi on [0, x_s],
-				//  1 - xi on [x_s, 1]
-				const double e = (pc == 0) ? g.x[i] : 1.0 - g.x[i];
+				//  the moving end's share of a node, dx/dx_s: p on [0, x_s],
+				//  1 - p on [x_s, 1]
+				const double e = (pc == 0) ? gp[i] : 1.0 - gp[i];
 				const double qx = 2.0*(t0*u0 + t1*u1);
 				if(split)
 				{
@@ -472,21 +488,23 @@ private:
 	}
 
 	template<class S>
-	void Piece(const S T[2], const S u[2], int dim, double mu0hat, const S &a, const S &b, S &I1, S &I2) const
+	void Piece(const S T[2], const S u[2], int dim, double mu0hat, const S &a, const S &b, bool towardB,
+	           S &I1, S &I2) const
 	{
 		using namespace rheo;
 		const rheo::GaussLegendre01<kNodes> &g = GL();
+		const double *gp = towardB ? g.oz : g.z;
 		const S L = b - a;
 		S s1(0.0), s2(0.0);
 		for(int i = 0; i < kNodes; ++i)
 		{
-			const S x = a + L * g.x[i];
+			const S x = a + L * gp[i];
 			const S t0 = T[0] + u[0] * x;
 			S ss = t0 * t0;
 			if(dim > 1) { const S t1 = T[1] + u[1] * x; ss = ss + t1 * t1; }
 			const S f = FluidityQ(ss, mu0hat);
-			s1 = s1 + (g.w[i] * x) * f;
-			s2 = s2 + (g.w[i] * x) * (x * f);
+			s1 = s1 + (g.wz[i] * x) * f;
+			s2 = s2 + (g.wz[i] * x) * (x * f);
 		}
 		I1 = I1 + L * s1;
 		I2 = I2 + L * s2;

@@ -85,7 +85,7 @@ bit-identical output (the shipped cases compared file by file).
   its viscosity divided by the factor of its face's stress state (all the
   terms together, the Marangoni stress included, along and in 2-D across
   the face), by Gauss-Legendre quadrature split where the stress is
-  smallest; the side sink of the centrifugal term takes the tangent of the
+  smallest, the nodes graded toward it; the side sink of the centrifugal term takes the tangent of the
   flux with a frozen arm. The Jacobian carries the change of the factors
   exactly (the derivatives of the same quadrature, written out). Each state
   is worked out once per cell and face; a 2-D run costs about twice the
@@ -144,7 +144,9 @@ bit-identical output (the shipped cases compared file by file).
   four cases with them; unit tests check Carreau's inversion against a
   long-double reference over 26 decades and that the memo of the rheology
   integrals changes no bit; `tools/rheology_quadrature.py` measures the
-  quadrature of the factors (within 1e-5 in the usual range, 1e-3 at worst).
+  quadrature of the factors (with the nodes graded toward the smallest
+  stress, within 2e-6 for Ellis and 1.1e-4 for Carreau at worst; 7e-5 and
+  1.1e-3 ungraded).
 
 ### Changed
 

@@ -801,21 +801,19 @@ to 1.5; the power-law front, $`(1-\xi^{1.5})^{0.4}`$, is less steep.
 
 `tools/rheology_quadrature.py` (numpy, scipy and a C++ compiler; not in `ctest`)
 compiles a small program around `Rheology.h` and compares f_G and f_T, by 12
-Gauss-Legendre nodes on each side of the stress minimum, with 400 nodes graded
-toward it, over u = (1, 0) and T = 0, (0.3, 0), (−0.5, 0) (the stress through
-zero at mid-depth), (−0.5, 1e-3) and (−0.5, 0.1) in 2-D. The largest relative
-error:
+Gauss-Legendre nodes on each side of the stress minimum graded toward it
+(x = end ± L ξ²), with 400 nodes graded alike, over u = (1, 0) and T = 0,
+(0.3, 0), (−0.5, 0) (the stress through zero at mid-depth), (−0.5, 1e-3) and
+(−0.5, 0.1) in 2-D. The largest relative error, and the same with the 12
+nodes ungraded, for comparison:
 
-| Law | Range | Largest error | Where |
+| Law | Range | Largest error, graded | Ungraded |
 |---|---|---|---|
-| Ellis α = 1.5 / 2 / 2.6 / 3.5 | E\|u\| 0.1–1000 | 7.4e-5 / 4.9e-6 / 5.2e-7 / 1.3e-8 | at the kink, E\|u\| = 1000 |
-| Carreau n = 0.2 / 0.4 / 0.7, β = 0 | Wi\|u\| 0.1–1e4 | 4.8e-6 / 6.0e-6 / 1.1e-4 | T through zero |
-| Carreau n = 0.2 / 0.4 / 0.7, β = 0.01 | Wi\|u\| 0.1–1e4 | 1.1e-3 / 7.2e-4 / 1.5e-4 | Wi\|u\| = 1e4, T through zero |
+| Ellis α = 1.5 / 2 / 2.6 / 3.5 | E\|u\| 0.1–1000 | 1.6e-6 / 6.2e-8 / 1.0e-9 / 6.2e-11 | 7.4e-5 / 4.9e-6 / 5.2e-7 / 1.3e-8 |
+| Carreau n = 0.2 / 0.4 / 0.7, β = 0 | Wi\|u\| 0.1–1e4 | 6.8e-6 / 1.9e-6 / 3.3e-6 | 4.8e-6 / 6.0e-6 / 1.1e-4 |
+| Carreau n = 0.2 / 0.4 / 0.7, β = 0.01 | Wi\|u\| 0.1–1e4 | 1.1e-4 / 1.7e-5 / 3.7e-6 | 1.1e-3 / 7.2e-4 / 1.5e-4 |
 
-Up to Wi|u| = 100 Carreau is within 1e-5 (7e-5 with β); the worst cases are
-the knee to the second plateau of μ_inf, narrow at the highest rates. Nodes
-graded toward the minimum (x = end ± L ξ²) would bring the worst to 1.1e-4 with
-12 nodes and to 2.8e-4 (Carreau) and 8e-6 (Ellis) with 8; not adopted.
+The worst cases are the knee to the second plateau of μ_inf at Wi|u| = 1e4.
 Carreau's inversion itself is good to rounding: φ, φ′, φ″ and the shear rate
 within a few units of rounding times the conditioning d ln γ̇/d ln y over 26
 decades of Wi y (`yuzen_tests`, "Carreau's inversion against a long-double

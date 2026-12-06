@@ -417,13 +417,18 @@ private:
 		static void Key(const double *in, int n, std::uint64_t *k) { std::memcpy(k, in, sizeof(double) * n); }
 		bool Same(const double *in, int n, int need) const
 		{
-			if(level < need) return false;
+			if(level < need || MemoOff) return false;
 			std::uint64_t k[kIn];
 			Key(in, n, k);
 			return std::memcmp(k, key, sizeof(std::uint64_t) * n) == 0;
 		}
 	};
 	mutable std::vector<Memo> _fm[2], _cm;
+public:
+	//  Every integral worked out anew, the memo never consulted: for the
+	//  unit test that the memo changes no bit (test_jacobian.cpp)
+	static inline bool MemoOff = false;
+private:
 	//  A cell's side sink over Mag(0) h^3/mu, s, its derivatives by u, and
 	//  the state it is of
 	struct CellC

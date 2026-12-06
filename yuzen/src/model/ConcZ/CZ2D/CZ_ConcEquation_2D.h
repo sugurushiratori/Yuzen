@@ -106,8 +106,10 @@ public:
 	 * geometric conservation law; see CZ_ConcEquation_2D.cpp).
 	 * @param qx, qy  the flux of the film through x face ix (between ix-1
 	 *                and ix) and y face jy, indexed IL(ix, jy)
-	 * @param side    the sideways outflow of 1-D of each column
-	 * @param pp      the velocity profile PP at the x faces it goes with
+	 * @param side    the sideways outflow of each column (1-D, or a
+	 *                frozen arm)
+	 * @param pp      the velocity profile PP of each cell it goes with,
+	 *                indexed as the cells
 	 * @param src     what each column gains through its free surface
 	 *                (manufactured source less evaporation and sideways
 	 *                outflow), indexed IL(ix, jy)

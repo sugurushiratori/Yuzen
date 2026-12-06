@@ -238,8 +238,7 @@ void CZ_ConcEquation_2D::BuildVolumeFluxes()
 		double wsum = 0.0;
 		if(side != 0.0 && _ppSide && !_ppSide->empty())
 			for(int kz = 2; kz < _Nz-2; kz++)
-				wsum += 0.5*((*_ppSide)[_G3->At<Xface>(ix, jy, kz).Index()]
-				           + (*_ppSide)[_G3->At<Xface>(ix+1, jy, kz).Index()]) * dzeta;
+				wsum += (*_ppSide)[_G3->At<Cell>(ix, jy, kz).Index()] * dzeta;
 		double w = 0.0;
 		_W[IL(ix, jy, 2)] = 0.0;
 		for(int kz = 2; kz < _Nz-2; kz++)
@@ -250,8 +249,7 @@ void CZ_ConcEquation_2D::BuildVolumeFluxes()
 			{
 				double o = 1.0;
 				if(wsum > 0.0)
-					o = 0.5*((*_ppSide)[_G3->At<Xface>(ix, jy, kz).Index()]
-					       + (*_ppSide)[_G3->At<Xface>(ix+1, jy, kz).Index()]) / wsum;
+					o = (*_ppSide)[_G3->At<Cell>(ix, jy, kz).Index()] / wsum;
 				div += side * o;
 			}
 			w -= dzeta * div;

@@ -34,6 +34,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -1253,6 +1254,127 @@ TEST_CASE("Rheology: the Jacobian of every term with a generalized Newtonian vis
 			CAPTURE((int)e);
 			CHECK(RheoError<WM1D_Traits, Field_WM1D, BoundaryCondition1D>(false, e, IB::KK, 1e-6) < kTol);
 			CHECK(RheoError<WM2D_Traits, Field_WM2D, BoundaryCondition2D>(true, e, IB::KK, 1e-6) < kTol);
+		}
+	}
+}
+
+
+//--------------------------------------------------------------------------
+//  The memo of the rheology kernel (a face or a cell whose inputs are those
+//  of its last integrals, bit for bit, takes them again) changes no bit: A
+//  and the Jacobian over a sequence of fields -- the same field again, a
+//  field changed in part of the cells, a field changed everywhere -- with
+//  the memo and with every integral worked out anew. (A memo that compared
+//  only part of its inputs fails it.)
+//--------------------------------------------------------------------------
+namespace {
+template<class Traits, class FieldT, class BCT>
+std::vector<double> RheoMemoSequence(bool twoD)
+{
+	typedef typename Traits::Physics::Tr Gr;
+	typedef typename Gr::Site Site;
+	Input inp = MakeInput(tAll);
+	NonDimensionalNumbers nd;
+	nd.Build(inp, inp.Initial.SurfaceShape.TotalHeight);
+	Input::I_Grid g = MakeGrid(twoD, twoD ? 18 : 28, 14, nd.ExtentScale());
+	FieldT field;
+	field.Build(g, FlatSubstrate(), nd.ExtentScale());
+	const BoundaryCondition::tBoundaryCondition e = BoundaryCondition::Symmetry;
+	BCT *bc = nullptr;
+	if constexpr (std::is_same<BCT, BoundaryCondition2D>::value)
+		bc = new BCT(field.GetGridPtr()->nx(), field.GetGridPtr()->ny(), e, e, e, e);
+	else
+		bc = new BCT(field.GetGridPtr()->nx(), e, e);
+	Shapes sh = {g.Xmax, twoD ? g.Ymax : 1.0, 0.15, LimitedScheme(IB::KK)};
+	RheologyKernel<Gr> rh;
+	typename Traits::LaplacePressure lp; typename Traits::VerticalGravity vg; typename Traits::ParallelGravity pg;
+	typename Traits::Centrifugal cf; typename Traits::SolutoCapillarity sc; typename Traits::DisjoiningPressure dp;
+	rh.Build(inp.Physics, field.GetGridPtr(), &nd, bc);
+	lp.Build(inp.Physics, field.GetGridPtr(), &nd, bc); vg.Build(inp.Physics, field.GetGridPtr(), &nd, bc);
+	pg.Build(inp.Physics, field.GetGridPtr(), &nd, bc); cf.Build(inp.Physics, field.GetGridPtr(), &nd, bc);
+	sc.Build(inp.Physics, field.GetGridPtr(), &nd, bc); dp.Build(inp.Physics, field.GetGridPtr(), &nd, bc);
+	pg.SetConvectionScheme(IB::KK); cf.SetConvectionScheme(IB::KK); sc.SetConvectionScheme(IB::KK);
+	std::vector<PhysicsTermBase<Gr>*> all = {&rh, &lp, &vg, &pg, &sc, &cf, &dp};
+	for(auto *t : all) t->SetRheology(rh.Table());
+	std::vector<PhysicsTermBase<Gr>*> gt = {&lp, &vg, &pg, &cf, &dp};
+	rh.SetTerms(gt, &sc, &cf);
+	REQUIRE(rh.Enabled());
+	auto *G = field.GetGridPtr();
+	int n = 0;
+	for(Site s = G->template First<Site>(); s != G->template Last<Site>(); ++s)
+		n = std::max(n, Gr::Index(G, s) + 1);
+	std::vector<char> inside(n, 0);
+	//  The fields: 0 the base, 1 the same, 2 changed in the first quarter of
+	//  the cells, 3 changed in the second half instead, 4 the base again:
+	//  each time some faces and cells see the inputs of their last
+	//  integrals again and some do not
+	auto setField = [&](int k)
+	{
+		for(Site s = G->template First<Site>(); s != G->template Last<Site>(); ++s)
+		{
+			double x, y;
+			Gr::SiteXY(G, s, x, y);
+			const int i = Gr::Index(G, s);
+			inside[i] = (G->CheckGhost(s) == Gr::Grid::Inside);
+			double d = 0;
+			if(k == 2 && 4*i < n) d = 1e-3 * std::sin(0.37 * i);
+			if(k == 3 && 2*i > n) d = 2e-3 * std::cos(0.23 * i);
+			field.HH(s) = sh.H(x, y) * (1.0 + d);
+			field.SS(s) = sh.S(x, y);
+			field.CC(s) = sh.C(x, y);
+		}
+	};
+	std::vector<double> out;
+	CRS_Matrix A, J;
+	for(int k : {0, 1, 2, 3, 4})
+	{
+		setField(k);
+		A.Build(n);
+		for(int i = 0; i < n; ++i) { A(i, i) = 0.0; if(!inside[i]) A.SetAsBC(i); }
+		for(auto *t : all) if(t->Enabled()) t->SetMatrixA(A, field);
+		J.Build(n);
+		for(int i = 0; i < n; ++i) { J(i, i) = 0.0; if(!inside[i]) J.SetAsBC(i); }
+		for(auto *t : all) if(t->Enabled()) t->SetMatrixA(J, field);
+		for(auto *t : all) if(t->Enabled()) t->SetJacobiMatrix(J, field);
+		for(const CRS_Matrix *m : {&A, &J})
+		{
+			const double *v = m->ValuesData();
+			out.insert(out.end(), v, v + m->NonZero());
+		}
+	}
+	delete bc;
+	return out;
+}
+}
+
+TEST_CASE("Rheology: the memo of the integrals changes no bit")
+{
+	struct M { const char *m; double a, b, c; };
+	const M models[] = {{"Ellis", 2.0e3, 2.6, 0}, {"Carreau", 3.0e-3, 0.4, 0.01}};
+	for(const M &md : models)
+	for(int fz = 0; fz < 2; ++fz)
+	{
+		RheoScope rs(md.m, md.a, md.b, md.c);
+		ArmScope arm(fz ? 0.4e-3 : 0.0);
+		CAPTURE(md.m); CAPTURE(fz);
+		for(int twoD = 0; twoD < 2; ++twoD)
+		{
+			CAPTURE(twoD);
+			auto run = [&](bool off)
+			{
+				RheologyKernel<WM1D_Traits::Physics::Tr>::MemoOff = off;
+				RheologyKernel<WM2D_Traits::Physics::Tr>::MemoOff = off;
+				std::vector<double> v = twoD
+					? RheoMemoSequence<WM2D_Traits, Field_WM2D, BoundaryCondition2D>(true)
+					: RheoMemoSequence<WM1D_Traits, Field_WM1D, BoundaryCondition1D>(false);
+				RheologyKernel<WM1D_Traits::Physics::Tr>::MemoOff = false;
+				RheologyKernel<WM2D_Traits::Physics::Tr>::MemoOff = false;
+				return v;
+			};
+			const std::vector<double> on = run(false), off = run(true);
+			REQUIRE(on.size() == off.size());
+			REQUIRE(!on.empty());
+			CHECK(std::memcmp(on.data(), off.data(), sizeof(double) * on.size()) == 0);
 		}
 	}
 }

@@ -311,8 +311,14 @@ private:
 	//  (Aitken-relaxed; see AfterTimeStepTrial)
 	static const int    kMaxCouplingPasses = 8;
 	static constexpr double kCouplingTol = 0.1;
-	//  The velocity profile at the x faces, for the sideways outflow of 1-D
-	std::vector<double> _ppSide;
+	//  The velocity profile at the x faces (and in 2-D the y faces), for
+	//  the sideways outflow of 1-D and the spin-off of a frozen arm, and
+	//  that of each cell, the mean of its faces' (all four in 2-D, so that
+	//  the spin-off does not depend on the direction of the arm):
+	//  _ppCol, indexed as the cells, is what the column loses its liquid
+	//  and its solute with (the vertical velocity, ColumnSinks and the
+	//  concentration equation)
+	std::vector<double> _ppSide, _ppSideY, _ppCol;
 
 	//  The flux of each face of the stage solved last (StoreFaceFluxParts):
 	//  the coefficient of the capillary term, applied to h, and the rest.

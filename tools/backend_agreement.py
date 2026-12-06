@@ -16,7 +16,10 @@ solute would show far more.
 
 The cases cover the well-mixed model in one and two dimensions with every
 term but the disjoining pressure (allphys_*), and the CZ model in one and
-two dimensions. Needs a build with AMGCL (-DYUZEN_WITH_AMGCL=ON); ctest
+two dimensions; and the terms of 1.1 (VARIANTS): allphys_2d_reg with a
+Carreau viscosity and the full curvature, with an Ellis viscosity and the
+arm frozen, with the Coriolis factors under a schedule of the rate that
+reverses it, and the shipped spin_patch_1d (frozen arm, schedule, 1-D). Needs a build with AMGCL (-DYUZEN_WITH_AMGCL=ON); ctest
 registers it as backend_agreement only then.
 
 Then a breakdown of AMGCL's BiCGStab, which AMGCL reports by throwing
@@ -51,7 +54,32 @@ PLAN = [("leveling_1d_reg", None),
         ("allphys_2d_reg", None),
         ("concz_2d", "5e-4")]
 
+#  The terms of 1.1, on top of a shipped case: (name, case, EndTime, keys
+#  set as (table, key, TOML value)). With a viscosity law the Jacobian
+#  reaches 21 points in 2-D; the full curvature; the arm frozen; the
+#  Coriolis factors under a rotation schedule (the shipped spin_patch_1d
+#  has the frozen arm and a schedule in 1-D).
+VARIANTS = [("carreau_full_2d", "allphys_2d_reg", None,
+             [("Fluid.Rheology", "Model", '"Carreau"'), ("Fluid.Rheology", "TimeConstant", "1.0"),
+              ("Fluid.Rheology", "PowerIndex", "0.5"),
+              ("Physics.LaplacePressure", "Curvature", '"full"')]),
+            ("ellis_arm_2d", "allphys_2d_reg", None,
+             [("Fluid.Rheology", "Model", '"Ellis"'), ("Fluid.Rheology", "HalfStress", "0.1"),
+              ("Fluid.Rheology", "Alpha", "2.5"), ("Physics.Centrifugal", "RotationRate", "15.0"),
+              ("Physics.Centrifugal", "Arm", "0.01"), ("Physics.Centrifugal", "ArmDirection", "0.5")]),
+            ("coriolis_sched_2d", "allphys_2d_reg", None,
+             [("Fluid.Viscosity", "Exponent", "0.0"),
+              ("Physics.Centrifugal", "RotationRate", "0.0"), ("Physics.Centrifugal", "Coriolis", "true"),
+              ("Physics.Centrifugal.Schedule", "Times", "[0.0, 0.1, 0.3]"),
+              ("Physics.Centrifugal.Schedule", "Rates", "[2.0, -3.0, 1.0]")]),
+            ("spin_patch_1d", "spin_patch_1d", "1.0", [])]
+
 TOL = 1e-7              # physical columns, relative to the column's scale
+#  The velocities of spin_patch_1d: on 2-um lines at a pitch of 100 um the
+#  velocity is the third derivative of h + s over cells of 0.5 um, and the
+#  two backends' answers, which agree to 1e-13 in h, give velocities 2e-7
+#  apart, alternating from face to face
+VEL_TOL = {"spin_patch_1d": 1e-6}
 FAULT_TOL = 1e-5        # the same, a run with breakdowns against one without
 #  (case, YUZEN_FAULT_AMGCL): the breakdowns made to happen
 FAULTS = [("allphys_2d_reg", "30:2"),
@@ -63,6 +91,26 @@ ABS_BALANCE = 1e-11     # VolErr, ResinVolErr: absolute, both runs
 BALANCE = {"VolErr", "ResinVolErr"}
 #  How the solve went, not what it found: reported, not judged
 DIAG = {"NK_iter", "NK_resid", "BCG_iter", "BCG_resid"}
+
+
+def with_keys(text, keys):
+    """The case with each (table, key, value) set: replaced where the table
+    has the key, added under its header where it has not, the table added
+    at the end where there is none."""
+    for table, key, value in keys:
+        head = "[%s]" % table
+        m = re.search(r"^%s\s*\n" % re.escape(head), text, flags=re.M)
+        if not m:
+            text = text.rstrip("\n") + "\n\n%s\n%s = %s\n" % (head, key, value)
+            continue
+        nxt = re.search(r"^\[", text[m.end():], flags=re.M)
+        body_end = m.end() + (nxt.start() if nxt else len(text) - m.end())
+        body = text[m.end():body_end]
+        body, n = re.subn(r"^%s\s*=[^\n]*$" % re.escape(key), "%s = %s" % (key, value), body, count=1, flags=re.M)
+        if n == 0:
+            body = "%s = %s\n" % (key, value) + body
+        text = text[:m.end()] + body + text[body_end:]
+    return text
 
 
 def with_backend(text, backend, end_time):
@@ -192,10 +240,10 @@ def main():
     args.exe = os.path.abspath(args.exe)
     bad = 0
     clean = {}      # case -> the amgcl run, for the breakdown checks
-    for case, end in PLAN:
+    for case, base, end, keys in [(c, c, e, []) for c, e in PLAN] + VARIANTS:
         if args.only and case not in args.only:
             continue
-        src = open(os.path.join(CASES, case + ".toml"), encoding="utf-8").read()
+        src = with_keys(open(os.path.join(CASES, base + ".toml"), encoding="utf-8").read(), keys)
         res = {}
         try:
             for be in ("eigen", "amgcl"):
@@ -227,7 +275,8 @@ def main():
                     continue
                 if rel > worst:
                     worst, worst_col = rel, "%s %s" % (label, col)
-                if rel > TOL:
+                tol = VEL_TOL.get(case, TOL) if col.startswith("U") else TOL
+                if rel > tol:
                     problems.append("%s %s differs by %.2e of its scale" % (label, col, rel))
         if problems:
             print("FAIL %-16s %s" % (case, "; ".join(problems)))

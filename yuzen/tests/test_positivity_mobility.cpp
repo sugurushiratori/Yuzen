@@ -448,3 +448,94 @@ TEST_CASE("Rheology: the factor integrals against references, limits and derivat
 		CHECK(std::fabs(I1 - 0.5) < 1e-12); CHECK(std::fabs(I2 - 1.0/3.0) < 1e-12);
 	}
 }
+
+
+//--------------------------------------------------------------------------
+//  Carreau's inversion (Rheology::CarreauN, behind FluidityQ and its
+//  derivatives, and Solve): phi = 1/m at the shear rate of m(gd) gd = y,
+//  and phi', phi'' by q = y^2, against a reference in long double (the root
+//  bisected in ln gd to the last bit, the derivatives from the implicit
+//  function in closed form) -- over 26 decades of Wi y (to a few units of rounding, times the
+//  conditioning d ln gd / d ln y), across the table
+//  of starting values and beyond it (where the bracketed inversion takes
+//  over), with and without mu_inf, for n from 0.15 to 0.95.
+//--------------------------------------------------------------------------
+namespace {
+struct CarreauRef { long double gd, phi, d1, d2, kap; };
+CarreauRef CarreauReference(double Wi, double n, double beta, long double y)
+{
+	const long double e = 0.5L*(n - 1.0L);
+	auto m = [&](long double gd)
+	{ const long double w = Wi*gd; return beta + (1.0L - beta)*std::pow(1.0L + w*w, e); };
+	long double lo = std::log(y) - 1.0L, hi = (std::fabs(std::log(y)) + 10.0L)/n + 10.0L;	// m <= 1: gd >= y; m gd rises with gd
+	for(int it = 0; it < 400; ++it)
+	{
+		const long double t = 0.5L*(lo + hi), gd = std::exp(t);
+		if(m(gd)*gd > y) hi = t; else lo = t;
+	}
+	CarreauRef r;
+	r.gd = std::exp(0.5L*(lo + hi));
+	const long double w2 = (Wi*r.gd)*(Wi*r.gd), mm = m(r.gd);
+	const long double k = (1.0L - beta)*std::pow(1.0L + w2, e)*(n - 1.0L)*w2/((1.0L + w2)*mm);
+	const long double kp = k*(2.0L*(e*w2 + 1.0L)/(1.0L + w2) - k);
+	const long double R1 = -k/(1.0L + k), R2 = -kp/std::pow(1.0L + k, 3);
+	const long double q = y*y;
+	r.phi = 1.0L/mm;
+	r.d1 = r.phi*R1/(2.0L*q);
+	r.d2 = r.phi*(R1*R1 + R2 - 2.0L*R1)/(4.0L*q*q);
+	r.kap = 1.0L/(1.0L + k);		// d ln gd / d ln y: how a rounding of y or q is magnified
+	return r;
+}
+}
+
+TEST_CASE("Rheology: Carreau's inversion against a long-double reference")
+{
+	using yuzen::Rheology;
+	using yuzen::Dual;
+	typedef Dual<double, 1> D1;
+	typedef Dual<D1, 1> D2;
+	const double Wi = 0.7;
+	double worst[4] = {0, 0, 0, 0};		// phi, phi' q/phi, phi'' q^2/phi, gd
+	int count = 0;
+	for(double n : {0.15, 0.4, 0.7, 0.95})
+	for(double beta : {0.0, 0.01, 0.2})
+	{
+		Rheology ca;
+		ca.SetCarreau(Wi, n, beta);
+		for(int j = 0; j <= 260; ++j)
+		{
+			//  Wi y from 1e-8 to 1e18, 10 points a decade (the table ends
+			//  at Wi y = 2^58, about 2.9e17), off the nodes of the table
+			const double y = std::pow(10.0, -8.0 + 0.1*j + 0.0137) / Wi;
+			const double q = y*y;
+			CAPTURE(n); CAPTURE(beta); CAPTURE(y);
+			const CarreauRef r = CarreauReference(Wi, n, beta, y);
+			const double phi = ca.FluidityQ(q, 1.0);
+			const D1 a = ca.FluidityQ(D1::Var(q, 0), 1.0);
+			D2 qq;
+			qq.v = D1::Var(q, 0);
+			qq.d[0] = D1(1.0);
+			const D2 b = ca.FluidityQ(qq, 1.0);
+			const double gd = ca.Solve(y), gf = ca.SolveFrom(y);
+			const double e0 = std::fabs((long double)phi - r.phi) / r.phi;
+			const double e1 = std::fabs((long double)a.d[0] - r.d1) * q / r.phi;
+			const double e2 = std::fabs((long double)b.d[0].d[0] - r.d2) * q*q / r.phi;
+			const double e3 = std::max(std::fabs((long double)gd - r.gd), std::fabs((long double)gf - r.gd)) / r.gd;
+			CHECK(phi == a.v);			// one inversion, the same value at every order
+			CHECK(phi == b.v.v);
+			//  relative to the conditioning: q = y^2 itself is rounded, and a
+			//  relative error of q moves gd by kap/2 times as much (kap = 1/n
+			//  far above the knee without mu_inf)
+			const double kap = (double)r.kap;
+			CHECK(e0 < 1e-14 * kap);
+			CHECK(e1 < 1e-13 * kap);
+			CHECK(e2 < 1e-12 * kap);
+			CHECK(e3 < 1.5e-14 * kap);
+			worst[0] = std::max(worst[0], e0); worst[1] = std::max(worst[1], e1);
+			worst[2] = std::max(worst[2], e2); worst[3] = std::max(worst[3], e3);
+			++count;
+		}
+	}
+	MESSAGE("Carreau inversion, " << count << " points: phi " << worst[0] << ", phi' " << worst[1]
+	        << ", phi'' " << worst[2] << ", gd " << worst[3]);
+}

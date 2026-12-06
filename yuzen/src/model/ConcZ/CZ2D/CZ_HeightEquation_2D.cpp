@@ -81,7 +81,7 @@ void CZ_HeightEquation_2D::Build(Input &inp, C_Fluid *prop, C_TimeSteps *ts, CZ_
 		_colSrc.assign(n2, 0.0); _sideSink.assign(n2, 0.0); _evapSink.assign(n2, 0.0);
 	}
 	//  The concentration equation takes its volume fluxes from these
-	concEq->LinkFilmFluxes(&_qX, &_qY, &_sideSink, &_ppSide, &_colSrc);
+	concEq->LinkFilmFluxes(&_qX, &_qY, &_sideSink, &_ppCol, &_colSrc);
 	_mms.Build(inp, *nonDim, _Ny != 1, true);
 
 	_fdm.Build(C_Interpolation_base4::Central_2nd);
@@ -971,7 +971,13 @@ void CZ_HeightEquation_2D::SetMatrixA()
 			//  With the arm frozen the column loses 2 Sp D, in 1-D and 2-D.
 			if(SideOut())
 			{
-				side = SideFactor()*(0.5*(OpenFaceMobility(ix, jy, FaceX) + OpenFaceMobility(ix+1, jy, FaceX))*_NonDim->Sp());
+				//  (in 2-D the mean of all four faces: the column's own
+				//  mobility, whatever the direction of the arm)
+				const double mob = has_y
+					? 0.25*(OpenFaceMobility(ix, jy, FaceX) + OpenFaceMobility(ix+1, jy, FaceX)
+					      + OpenFaceMobility(ix, jy, FaceY) + OpenFaceMobility(ix, jy+1, FaceY))
+					: 0.5*(OpenFaceMobility(ix, jy, FaceX) + OpenFaceMobility(ix+1, jy, FaceX));
+				side = SideFactor()*(mob*_NonDim->Sp());
 				dhdt -= side;
 			}
 		}
@@ -1338,18 +1344,16 @@ double CZ_HeightEquation_2D::ColumnSinks(double cellMeasure, const Field_CZ &f, 
 		//  The weights of the layers as CZ_ConcEquation_2D::BuildVolumeFluxes
 		//  takes them (the velocity profile of the column; uniform without it)
 		double wsum = 0.0;
-		const bool pp = !_ppSide.empty();
+		const bool pp = !_ppCol.empty();
 		if(pp)
 			for(int kz = 2; kz < _Nz-2; kz++)
-				wsum += 0.5*(_ppSide[_G3->At<Xface>(ix, jy, kz).Index()]
-				           + _ppSide[_G3->At<Xface>(ix+1, jy, kz).Index()]) * dzeta;
+				wsum += _ppCol[_G3->At<Cell>(ix, jy, kz).Index()] * dzeta;
 		double cm = 0.0;
 		for(int kz = 2; kz < _Nz-2; kz++)
 		{
 			double o = 1.0;
 			if(pp && wsum > 0.0)
-				o = 0.5*(_ppSide[_G3->At<Xface>(ix, jy, kz).Index()]
-				       + _ppSide[_G3->At<Xface>(ix+1, jy, kz).Index()]) / wsum;
+				o = _ppCol[_G3->At<Cell>(ix, jy, kz).Index()] / wsum;
 			const Cell cl = _G3->At<Cell>(ix, jy, kz);
 			cm += o * 0.5*(cStart(cl) + f.CC(cl)) * dzeta;
 		}
@@ -1422,7 +1426,12 @@ void CZ_HeightEquation_2D::CalVelocity()
 	//  every x face, for the sideways divergence Sp PP of the vertical
 	//  velocity below.
 	const bool sideOut = SideOut();
-	if(sideOut && _ppSide.size() != (size_t)(_G3->imax() + 1)) _ppSide.assign(_G3->imax() + 1, 0.0);
+	if(sideOut && _ppSide.size() != (size_t)(_G3->imax() + 1))
+	{
+		_ppSide.assign(_G3->imax() + 1, 0.0);
+		_ppCol.assign(_G3->imax() + 1, 0.0);
+		if(_Ny != 1) _ppSideY.assign(_G3->imax() + 1, 0.0);
+	}
 
 	//Cal Ux
 
@@ -1702,10 +1711,33 @@ void CZ_HeightEquation_2D::CalVelocity()
 				if( _sw_HorizontalGravity) vv += kPgY*QQ;
 				if( _sw_Centrifugal)       vv += kSpY*QQ;
 				if( kEuY != 0.0)           vv += kEuY*QQ;
+				if(sideOut) _ppSideY[iYf2] = QQ;
 
 				_field->Uy(Yface(iYf2)) = vv;
 				iYf2 += strideZ;
 			}
+		}
+	}
+
+	//  The velocity profile of each cell, the mean of its faces'
+	if(sideOut)
+	{
+		const int jlo = (_Ny != 1) ? 2 : 0, jhi = (_Ny != 1) ? _Ny-2 : 1;
+#if defined(_OPENMP) || defined(OMP)
+#pragma omp parallel for
+#endif
+		for(int ixc = 2; ixc < _Nx-2; ixc++)
+		for(int jyc = jlo; jyc < jhi; jyc++)
+		for(int kzc = 0; kzc < _Nz; kzc++)
+		{
+			double p = 0.5*(_ppSide[_G3->At<Xface>(ixc, jyc, kzc).Index()]
+			              + _ppSide[_G3->At<Xface>(ixc+1, jyc, kzc).Index()]);
+			if(_Ny != 1)
+				p = 0.25*((_ppSide[_G3->At<Xface>(ixc, jyc, kzc).Index()]
+				         + _ppSide[_G3->At<Xface>(ixc+1, jyc, kzc).Index()])
+				        + (_ppSideY[_G3->At<Yface>(ixc, jyc, kzc).Index()]
+				         + _ppSideY[_G3->At<Yface>(ixc, jyc+1, kzc).Index()]));
+			_ppCol[_G3->At<Cell>(ixc, jyc, kzc).Index()] = p;
 		}
 	}
 
@@ -1884,9 +1916,8 @@ void CZ_HeightEquation_2D::CalVelocity()
 			{
 				//  The sideways outflow of 1-D, dv/dy = Sp PP (see the height
 				//  equation), and the spin-off of a frozen arm, 2 Sp PP, at
-				//  the cell from its two faces
-				dudx += SideFactor()*(_NonDim->Sp() * 0.5*(_ppSide[_G3->At<Xface>(ix, jy, kz).Index()]
-				                                         + _ppSide[_G3->At<Xface>(ix+1, jy, kz).Index()]));
+				//  the cell from its faces (_ppCol)
+				dudx += SideFactor()*(_NonDim->Sp() * _ppCol[_G3->At<Cell>(ix, jy, kz).Index()]);
 			}
 			wT = wB - dz*dudx;
 			wB = wT;

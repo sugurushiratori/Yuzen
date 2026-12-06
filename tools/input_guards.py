@@ -262,6 +262,15 @@ def plan():
          "Program normally terminated"),
         ("curvature_full_ellis_1d", curv(lv, "full") + rheo('Model = "Ellis"\nHalfStress = 50.0\nAlpha = 2.5'), True,
          "Program normally terminated"),
+        #  Everything that combines, at once: Carreau, the full curvature,
+        #  the arm frozen along a direction, a schedule (with it the Euler
+        #  force), periodic edges (the frozen arm allows them), in 2-D
+        ("all_combined_2d",
+         sched(curv(arm(spin(zero_rate(bc(bc(bc(bc(few_steps(case("leveling_2d_reg")), "Xmin", "Periodic"),
+                                                "Xmax", "Periodic"), "Ymin", "Periodic"), "Ymax", "Periodic"))),
+                        "Arm = 0.03\nArmDirection = 0.5"), "full"), "[0.0, 0.01]", "[0.0, 50.0]")
+         + rheo('Model = "Carreau"\nTimeConstant = 1e-3\nPowerIndex = 0.5'), True,
+         "Program normally terminated"),
         ("curvature_linear", curv(lv, "linear"), True,
          "Program normally terminated"),
         ("curvature_cz", curv(cz, "full"), False,

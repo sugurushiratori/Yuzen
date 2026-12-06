@@ -376,6 +376,49 @@ def generate(seed, quick=False):
                 bc[e] = "Symmetry"
                 I.set("Boundary.%sBC" % e, Type="Symmetry")
 
+    # --- the terms of 1.1, from a generator of their own, so that every draw
+    #  above is what it was for every seed: a generalized Newtonian
+    #  viscosity, the full curvature, and with the centrifugal term a frozen
+    #  arm, a schedule of the rate and the Coriolis factors, as far as the
+    #  solver combines them (CheckParameters: Coriolis with neither a
+    #  viscosity law nor mu(c); neither with ConcZ, nor the full curvature).
+    r2 = random.Random(seed * 104729 + 3)
+    v11 = seed not in REGRESSION_SEEDS_10       # (those keep the input they were found with)
+    ell = lx / 4.0
+    tau = max(sig * H0 * H0 / ell ** 3, rho * G * H0 * H0 / ell)   # a wall stress the film may see
+    rheo = v11 and (not cz) and r2.random() < 0.25
+    cor = v11 and (not cz) and cf and not rheo and r2.random() < 0.3
+    if rheo:
+        if r2.random() < 0.5:
+            I.set("Fluid.Rheology", Model="Ellis", HalfStress=tau * logu(r2, -1.5, 1.0),
+                  Alpha=r2.uniform(1.5, 3.5))
+            m["rheo"] = "Ellis"
+        else:
+            I.set("Fluid.Rheology", Model="Carreau", TimeConstant=mu / tau * logu(r2, -1.0, 2.0),
+                  PowerIndex=r2.uniform(0.3, 0.9),
+                  InfiniteViscosity=(mu * logu(r2, -3.0, -1.0)) if r2.random() < 0.3 else 0.0)
+            m["rheo"] = "Carreau"
+    if v11 and (not cz) and r2.random() < 0.2:
+        I.set("Physics.LaplacePressure", Curvature="full")
+        m["curvature"] = "full"
+    if cf and v11:
+        cfb = I.t["Physics.Centrifugal"]
+        if r2.random() < 0.3:
+            cfb["Arm"] = logu(r2, -3.0, -1.5)
+            if twoD:
+                cfb["ArmDirection"] = r2.uniform(-math.pi, math.pi)
+            m["arm"] = True
+        if r2.random() < 0.3:
+            w0 = cfb["RotationRate"]
+            m["schedule"] = True
+            I.set("Physics.Centrifugal.Schedule", Times=[0.0, 0.3, 1.0],    # scaled below, with dt
+                  Rates=[w0 * r2.choice([1.0, -1.0]) * r2.uniform(0.5, 2.0) for _ in range(3)])
+            cfb["RotationRate"] = 0.0
+        if cor:
+            cfb["Coriolis"] = True
+            I.t["Fluid.Viscosity"]["Exponent"] = 0.0
+            m["coriolis"] = True
+
     # --- the numerics
     L0 = math.sqrt(sig / (rho * G))
     T0 = mu * L0 ** 4 / (sig * H0 ** 3)
@@ -387,6 +430,10 @@ def generate(seed, quick=False):
     #  too large only diverges at the first step.
     dt = T0 * dxn ** 4 * (logu(rng, 0.5, 3.0) if adaptive else logu(rng, -1.0, 1.5))
     m.update(dt=dt, steps=steps, adaptive=adaptive, T0=T0, U0=L0 / T0)
+    if m.get("schedule"):
+        #  the rate changes over the run (and is held after its last time)
+        span = dt * steps
+        I.t["Physics.Centrifugal.Schedule"]["Times"] = [0.0, 0.3 * span, span]
     conc = rng.choice(SCHEMES)
     m["conc_scheme"] = conc
     if cz:
@@ -418,6 +465,22 @@ def generate(seed, quick=False):
 XY_PAIRS = {"Center", "Width", "SlopeWidth", "Wavelength", "Phase", "Acceleration", "RotationAxis", "ArmCenter"}
 
 
+def reflect(J, angle):
+    """What a reflection does besides the coordinates: the frozen arm's
+    direction (ArmDirection) goes to angle(it), and the sense of rotation
+    reverses -- the rate and the rates of a schedule change sign, which only
+    the Coriolis and the Euler forces see."""
+    cf = J.get("Physics.Centrifugal")
+    if not cf:
+        return
+    if "ArmDirection" in cf:
+        cf["ArmDirection"] = angle(cf["ArmDirection"])
+    cf["RotationRate"] = -cf.get("RotationRate", 0.0)
+    sc = J.get("Physics.Centrifugal.Schedule")
+    if sc:
+        sc["Rates"] = [-w for w in sc["Rates"]]
+
+
 def transposed(I):
     """x and y exchanged in everything."""
     J = json.loads(json.dumps(I.t))
@@ -436,6 +499,7 @@ def transposed(I):
                     b[k] = [v[1], v[0]]
                 if k == "Location":
                     b[k] = swap[v]
+    reflect(J, lambda th: 0.5 * math.pi - th)
     K = Input()
     K.t = J
     return K
@@ -455,6 +519,7 @@ def mirrored_x(I):
                     bd[k] = [-v[0], v[1]]
                 if k == "Location" and v in ("Xmin", "Xmax"):
                     bd[k] = "Xmax" if v == "Xmin" else "Xmin"
+    reflect(J, lambda th: math.pi - th)
     K = Input()
     K.t = J
     return K
@@ -661,10 +726,11 @@ def check_run(d, m, rc, log):
         if m["model"] == "CZ":
             s0, s1, drift = cz_balance(files[0], files[-1], m)
             m["cz_solute"], m["cz_drift"] = abs(s1 / s0 - 1), drift
-            #  The solute flung sideways in 1-D left the field files: then
-            #  the balance of History.dat, which counts it (computed to
-            #  every digit, written to seven)
-            if m["centrifugal"] and not m["twoD"]:
+            #  The solute flung sideways in 1-D, or taken by the spin-off
+            #  sink of a frozen arm, left the field files: then the balance
+            #  of History.dat, which counts it (computed to every digit,
+            #  written to seven)
+            if m["centrifugal"] and (not m["twoD"] or m.get("arm")):
                 m["cz_solute"] = serr
             #  Also once the field has reached c = 1: c is kept at or below 1
             #  without taking solute away (CZ_HeightEquation_2D::
@@ -903,9 +969,18 @@ QUICK_SEEDS = list(range(1, 21))
 #  quarter of it, 1e-10 (CZ_ConcEquation_2D::SolveStage). 1282: a drying
 #  film with Periodic edges, whose seam takes the ghosts of the change to be
 #  the copies (the same place).
-REGRESSION_SEEDS = [1002, 1065, 1122, 1171, 2283, 2038, 2299, 2104, 1015, 1118, 1206, 1035,
-                    1054, 2105, 1282]
-REGRESSION_CHECKS = {1035: ("restart",), 1206: ("restart",)}
+REGRESSION_SEEDS_10 = [1002, 1065, 1122, 1171, 2283, 2038, 2299, 2104, 1015, 1118, 1206, 1035,
+                       1054, 2105, 1282]
+#  Seeds of the terms of 1.1. 1115: ConcZ in 2-D with the arm frozen
+#  against its transpose -- the spin-off of a column taken with the
+#  mobility of its x faces alone made it depend on the direction of the
+#  arm (2e-3 of the change; the mean of all four faces since). 1177: a
+#  fixed step cut to land on a breakpoint of the schedule, the run stopped
+#  there and continued: the continuation took the steps already taken as
+#  the step about to be taken, and differed from the straight run.
+REGRESSION_SEEDS = REGRESSION_SEEDS_10 + [1115, 1177]
+REGRESSION_CHECKS = {1035: ("restart",), 1206: ("restart",), 1115: ("transpose", "threads"),
+                     1177: ("restart",)}
 #  Seeds of the small generator kept with a check of their own. 2258: a CZ
 #  run continued from a state file, whose concentration solver had dropped
 #  its cheaper preconditioner a few solves before the stop; the restart has

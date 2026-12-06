@@ -695,6 +695,7 @@ private:
 			}
 		}
 	}
+public:
 	//  m(gd) gd = y for gd, by CarreauN's inversion (gd = sqrt(W)/Wi).
 	//  The result depends on y alone.
 	double Solve(double y) const
@@ -767,6 +768,7 @@ private:
 		}
 		return gd;
 	}
+private:
 	//  The shear rate as a function of the number type: the converged value,
 	//  then as many Newton steps in S as S has orders of derivatives (one
 	//  step from the converged value gives the first derivatives exactly by

@@ -186,13 +186,19 @@ void C_RestartState::TakeClock(C_TimeSteps &ts, const std::vector<std::string> &
                                const std::string &fieldItem, int fieldCount) const
 {
 	const double now = Get("time");
+	//  The step about to be taken: the run's own with the step control on,
+	//  the input's with a fixed step (which may have been changed for the
+	//  continuation).
 	const double dtNow = restoreDt ? Get("dt", 0) : ts.DT().now;
-	//  The step the last step was solved with; a file that does not hold
-	//  it takes the step about to be taken in its place.
+	//  The steps already taken are the run's either way: the last step may
+	//  have been shortened to land on a breakpoint of the rotation schedule
+	//  or on a listed output time, and what follows it differences over the
+	//  real distance. A file that does not hold the step the last step was
+	//  solved with takes the step about to be taken in its place.
 	ts.Restore(now, (std::uint64_t)Get("step"),
 	           dtNow,
-	           restoreDt ? Get("dt", 1) : ts.DT().now,
-	           restoreDt ? Get("dt", 2, dtNow) : ts.DT().now);
+	           Get("dt", 1, dtNow),
+	           Get("dt", 2, dtNow));
 	for(size_t k = 0; k < items.size(); k++)
 	{
 		C_OutputIntervals &it = ts.OutputItem(items[k]);

@@ -399,6 +399,16 @@ CHAIN = {
         "Grid": {"Nx": 60}, "Physics.Centrifugal": {"RotationRate": "0.0"}},
         "0.03", "0.01", "0.002", [97, 89],
         append="\n\n[Physics.Centrifugal.Schedule]\nTimes = [0.0, 0.013, 0.02]\nRates = [10.0, 300.0, 120.0]\n"),
+    #  the same with a fixed step: the steps are cut to land on 0.013 and
+    #  0.02, and each part ends at a cut step, so that the next part starts
+    #  from a step shorter than the one it takes (the steps already taken
+    #  come from the state file whatever the step control: the step after
+    #  a cut differences over the real distance; tools/proptest.py seed 1177)
+    "wm1d_sched_fixed": chain_case("allphys_1d_reg", {
+        "Grid": {"Nx": 60}, "Physics.Centrifugal": {"RotationRate": "0.0"},
+        "Numerics.TimeStepControl": {"Enable": "false"}, "Numerics": {"InitialDt": "1.5e-3"}},
+        "0.03", "0.0045", "0.0015", [9, 5],
+        append="\n\n[Physics.Centrifugal.Schedule]\nTimes = [0.0, 0.013, 0.02]\nRates = [10.0, 300.0, 120.0]\n"),
     "wm2d_sched": chain_case("allphys_2d_reg", {
         "Grid": {"Nx": 16, "Ny": 16},
         "Physics.Centrifugal": {"RotationRate": "0.0", "Arm": "0.03", "ArmDirection": "2.0"}},

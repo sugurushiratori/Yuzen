@@ -109,8 +109,8 @@ Calling the executable directly prints the counts.
 
 \begin{plain}
 $ ./build/bin/yuzen_tests
-[doctest] test cases:    136 |    136 passed | 0 failed | 0 skipped
-[doctest] assertions: 185105 | 185105 passed | 0 failed |
+[doctest] test cases:    140 |    140 passed | 0 failed | 0 skipped
+[doctest] assertions: 210313 | 210313 passed | 0 failed |
 \end{plain}
 
 \Cref{tab:testfiles} breaks that down by file.
@@ -127,22 +127,22 @@ $ ./build/bin/yuzen_tests
 \file{test\_restart.cpp}            & 12 & 193 & The correspondence between lines of the ASCII restart file and grid points; the marker search of the binary reader; the restart state file; damaged restart files refused \\
 \file{test\_config.cpp}             & 11 & 76 & Interpretation of the input file, in TOML and in the \file{.inp} format, the report of unknown entries, and the strict conversions \\
 \file{test\_vector.cpp}             & 5 & 34 & Basic operations and bit reproducibility of the reductions \\
-\file{test\_positivity\_mobility.cpp}& 12 & 901 & That the face mobility is the positivity-preserving form of Diez \& Kondic; with Navier slip, against a reference without cancellation, continuous at its series, its derivative; zero against a \val{"Pinning"} ghost; the integrals of a generalized Newtonian viscosity against references and limits, their derivatives \\
+\file{test\_positivity\_mobility.cpp}& 13 & 25,957 & That the face mobility is the positivity-preserving form of Diez \& Kondic; with Navier slip, against a reference without cancellation, continuous at its series, its derivative; zero against a \val{"Pinning"} ghost; the integrals of a generalized Newtonian viscosity against references and limits, their derivatives; Carreau's inversion against a long-double reference over 26 decades \\
 \file{test\_crs\_matrix.cpp}        & 4 & 28 & Element access in CRS and \code{MatVec} \\
 \file{test\_timesteps.cpp}          & 14 & 181 & Time advance and output intervals; the output schedule after a restart; the clock advances by the step solved; steps land on the times of a rotation schedule \\
 \file{test\_newton\_convergence.cpp}& 9 & 23 & How the outer iteration exits, and when a stagnation fails the step \\
 \file{test\_source.cpp}            & 2 & 15 & The nozzle arm's angle against the integral of its rotation rate \\
 \file{test\_opt.cpp}               & 2 & 29 & The \env{YUZEN\_OPT} and \env{YUZEN\_GRAIN} switches parsed \\
 \file{test\_thread\_cap.cpp}        & 5 & 65 & The limit on the thread count \\
-\file{test\_jacobian.cpp}          & 15 & 2,571 & Each term's Jacobian against a finite difference of the term, 1-D and 2-D, with every convection scheme, with and without slip, with the arm frozen, with the Coriolis factors in both senses of rotation (in 2-D the fluxes across the gradient too), every term together with a generalized Newtonian viscosity; no flux through a wall; the capillary and gravity $A\cdot h$ face by face; each term's face fluxes against its $A\cdot h$ \\ \midrule
-Total                               & 136 & 185,105 & \\
+\file{test\_jacobian.cpp}          & 18 & 2,723 & Each term's Jacobian against a finite difference of the term, 1-D and 2-D, with every convection scheme, with and without slip, with the arm frozen, with the Coriolis factors in both senses of rotation (in 2-D the fluxes across the gradient too), every term together with a generalized Newtonian viscosity, the full curvature, and its capillary velocity against the linear one on gentle slopes; the memo of the rheology integrals changing no bit; no flux through a wall; the capillary and gravity $A\cdot h$ face by face; each term's face fluxes against its $A\cdot h$ \\ \midrule
+Total                               & 140 & 210,313 & \\
 \end{yzntable}
 
 Read the assertion column with care. \textbf{It reflects the number of times a
 loop inside a case reaches a check}, not the number of distinct properties
 being asserted. \file{test\_finite\_differences.cpp} dominates the total
 because it checks every convection scheme at every face of many random
-profiles; that makes it 94 \% of the assertions and nothing like 94 \% of the
+profiles; that makes it 82 \% of the assertions and nothing like 82 \% of the
 coverage.
 
 \section{Grid and finite differences}
@@ -297,11 +297,17 @@ property of the solver rather than of the answer.
 \label{sec:verification:backendsci}
 
 On a build with AMGCL, \code{ctest} runs \file{tools/backend\_agreement.py}
-(\code{backend\_agreement}): five cases, each with \val{"eigen"} and with
+(\code{backend\_agreement}): nine cases --- five shipped ones and four with
+the terms of 1.1 --- each with \val{"eigen"} and with
 \val{"amgcl"} for both equations, on one thread. Every physical column of the
 last field file and of \file{History.dat} must agree to $10^{-7}$ of the
 largest value of the column, and \code{VolErr} and \code{ResinVolErr}, which
-are rounding, must stay below $10^{-11}$ in both runs.
+are rounding, must stay below $10^{-11}$ in both runs. In
+\file{spin\_patch\_1d} the velocities may differ by $10^{-6}$: on lines
+\SI{2}{\micro\metre} high at a pitch of \SI{100}{\micro\metre} the velocity is
+the third derivative of $h + s$ over cells of \SI{0.5}{\micro\metre}, and the
+two backends' films, $8\times10^{-14}$ apart, give velocities that alternate
+by $2\times10^{-7}$ from face to face.
 \Cref{tab:backendci} gives the largest differences.
 
 \begin{yzntable}{\code{backend\_agreement}: largest difference over column scale\label{tab:backendci}}{@{}L{0.30\textwidth} L{0.30\textwidth} L{0.28\textwidth}@{}}
@@ -311,6 +317,10 @@ are rounding, must stay below $10^{-11}$ in both runs.
 \file{concz\_1d\_reg}    & \val{"CZ"}, 1-D  & 2.0e-11 (\code{Uz}) \\
 \file{allphys\_2d\_reg}  & well-mixed, 2-D & 2.3e-13 (\code{Ux}) \\
 \file{concz\_2d} (to \SI{0.5}{\milli\second}) & \val{"CZ"}, 2-D & 3.7e-12 (\code{Uz}) \\
+\file{allphys\_2d\_reg} with Carreau and the full curvature & well-mixed, 2-D & 7.6e-13 (\code{Uy}) \\
+\file{allphys\_2d\_reg} with Ellis and the arm frozen & well-mixed, 2-D & 6.7e-13 (\code{Ux}) \\
+\file{allphys\_2d\_reg} with Coriolis and a schedule that reverses the rotation & well-mixed, 2-D & 3.6e-13 (\code{Ux}) \\
+\file{spin\_patch\_1d} (to \SI{1}{\second}) & well-mixed, 1-D & 2.2e-7 (\code{Ux}); $h$ 8.2e-14 \\
 \end{yzntable}
 
 The differences are of the order of the linear solvers' tolerances, as in
@@ -870,8 +880,8 @@ manufactured film at the end, relative to $a$; the order in $\Delta x$ is
 measured at a time step too small to matter, the order in $\Delta t$ on a fine
 grid against a run at a quarter of the smaller step. It requires both orders
 to be at least 1.8. \code{ctest} runs it as \code{mms} with \code{-{}-quick}:
-every 1-D case of \cref{tab:mms} and, in 2-D, \code{wm\_carreau\_arm\_sched\_2d}
-and \code{cz\_conc\_2d}, in about four minutes on one thread; the whole table
+every 1-D case of \cref{tab:mms} and, in 2-D, \code{wm\_carreau\_arm\_sched\_2d},
+\code{wm\_cor\_2d} and \code{cz\_conc\_2d}, in about six minutes on one thread; the whole table
 (\file{tools/mms.py} without \code{-{}-quick}) takes twenty-three.
 
 The four rows of \cref{tab:mms} marked ``all'' switch on every term of the
@@ -2346,8 +2356,26 @@ The checks of \code{proptest} were tightened with these: on a closed domain
 the solute of \val{"CZ"} must be kept to $10^{-13}$, measured from the field
 files, and a uniform \val{"CZ"} concentration must stay uniform to
 $10^{-12}$.
-\code{ctest} runs 20 small seeds and the fifteen of a regression list (the seeds that found faults, and 1282, a periodic film that dries) as
-\code{proptest} (1035 and 1206 with the restart chain), in a few seconds; \code{--seed N --count M} runs more, and
+
+The generator also draws the terms of 1.1, from a generator of its own, so
+that every earlier seed draws what it drew (the fifteen seeds of the
+regression list below are left without them): a viscosity law (Ellis or
+Carreau, its parameters about the wall stress the film may see), the full
+curvature, and with the centrifugal term a frozen arm, a schedule of the rate
+and the Coriolis factors, as far as the solver combines them. A reflection
+reverses the sense of rotation and turns \key{ArmDirection}. Of seeds 1000
+to 1999, the 361 that draw one of these terms were run with every property:
+one and two threads, the restart chain, and the transpose or the mirror in
+2-D. They found two faults, both corrected. In \val{"CZ"} with the arm frozen,
+the spin-off of a column was taken in 2-D with the mobility and the velocity
+profile of its $x$ faces alone, so that the run depended on the direction of
+the arm ($2\times10^{-3}$ of the change apart from its transpose); it is the
+mean of all four faces since. And a run with a fixed step, continued from a
+state file, took the steps already taken as the step about to be taken: after
+a step cut to land on a breakpoint of the schedule, or on a listed output time
+(the case of 1.0.2), the continuation differed from the straight run.
+\code{ctest} runs 20 small seeds and the seventeen of a regression list (the seeds that found faults, and 1282, a periodic film that dries) as
+\code{proptest} (1035, 1206 and 1177 with the restart chain, 1115 with the transpose and two threads), in a few seconds; \code{--seed N --count M} runs more, and
 \code{--only SEED --keep} reproduces one.
 
 \file{tools/input\_guards.py} also restarts each model from a field file
@@ -2553,7 +2581,13 @@ steps, to measure the memory a step needs. The peak resident memory was:
     \SI{1.6}{\giga\byte}.
 \end{itemize}
 That is about \SI{3.7}{\kilo\byte} per cell in 2-D, \SI{2.0}{\kilo\byte} in
-1-D and \SI{2.1}{\kilo\byte} per cell of $N_x N_y N_z$ in \val{"CZ"}. These
+1-D and \SI{2.1}{\kilo\byte} per cell of $N_x N_y N_z$ in \val{"CZ"}. With
+the terms of 1.1, \file{allphys\_2d\_reg} at $512^{2}$ cells (five steps, one
+thread, \val{"eigen"}) took \SI{0.81}{\giga\byte} as shipped,
+\SI{1.37}{\giga\byte} with Carreau, \SI{1.44}{\giga\byte} with Ellis and the
+full curvature and \SI{1.02}{\giga\byte} with the Coriolis factors: 1.7, 1.8
+and 1.3 times as much, for the factors of every face and the wider Jacobian
+(21 points against 13), and four times what $256^{2}$ takes. These
 runs measure memory and nothing else: whether the linear solver converges as
 well on such grids, and how the rounding accumulates over a long run on them,
 is not measured (\cref{ch:notverified}).

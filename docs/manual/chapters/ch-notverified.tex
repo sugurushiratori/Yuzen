@@ -76,6 +76,37 @@ step toward a verification is known, it is named.
     (\cref{sec:verification:spreading} is without it) and a contact line in
     2-D. With slip the face mobility vanishes only at first order on a dry
     side (\cref{sec:disc:positivity-slip}).
+  \item \textbf{The viscosity laws of 1.1 are verified against solutions of
+    the same model, not against experiment or the literature.} Ellis and
+    Carreau converge at second order in the manufactured solutions with every
+    term, their Jacobian matches finite differences, and the spin-off of a
+    uniform film converges to the characteristics of the same equation
+    (\cref{sec:verification:mms,sec:verification:independent}); the gravity
+    current is compared with the power-law similarity solution, a limit of
+    Carreau rather than Carreau itself. The figures of Jenekhe and Schuldt or
+    of Lawrence and Zhou for spin coating have not been reproduced. The
+    quadrature of the factors is good to $10^{-5}$ in the usual range and to
+    $10^{-3}$ at worst, with $\mu_\infty$ at a shear rate $10^4/\lambda$
+    (\cref{sec:terms:rheology}). \val{"CZ"} is not combined with them.
+  \item \textbf{The Coriolis factors are verified by the manufactured solution
+    and the steady radial film only.} The inertia of the film is otherwise
+    left out, so the regime the factors are for --- a film about an Ekman
+    depth thick, at a small Rossby number --- is covered, and the jet and the
+    waves of a film fed at the centre are not. No comparison with
+    measurements is part of the release.
+  \item \textbf{The full curvature against the equilibrium drop is checked
+    with \code{-{}-long} only.} A drop at \SI{60}{\degree} and \SI{80}{\degree}
+    converges at second order to the axisymmetric equilibrium of the same
+    model (\cref{sec:verification:independent}), but the runs take minutes to
+    tens of minutes and are not in \code{ctest}; spreading
+    (\cref{sec:verification:spreading}) is measured with the linear curvature
+    only. Where the slopes are of order one the lubrication approximation
+    itself is stretched, whatever the curvature.
+  \item \textbf{The frozen arm is a local model.} Its body force and spin-off
+    sink are verified (closed-form thinning, manufactured solutions, \val{"CZ"}
+    against \val{"WM"}), but the error of freezing the arm --- of a patch of
+    finite size against the same patch on a film about the axis --- has not
+    been measured.
 \end{itemize}
 
 \section{Numerics}
@@ -331,6 +362,35 @@ The check then added, a \val{"CZ"} column next to a wall restarted below
 $c = 0$ against its transpose (\code{cz2d\_deficit\_transpose} in
 \code{equivalence}), catches both, which brings the sample to 19 of 20. It
 found no fault.
+
+A fifth sample was drawn from the code of 1.1: the lines changed since 1.0.2,
+the generated terms of the manufactured solution left out (\code{mms\_source\_current}
+checks those whole). It took 30 (seed 5) of the 3\,908 possible changes and
+ran the solver checks of \code{ctest} on each, \code{backend\_agreement} aside.
+
+\begin{itemize}
+  \item Six do not compile. Of the other 24, \code{ctest} caught 18; one, an
+    \code{+=} made \code{=} on a weight that is zero until then, cannot
+    change a result. So 18 of 23 (\SI{78}{\percent}) were caught, and 19 with
+    the sanitizer, which reports a loop over the derivatives of a dual run one
+    past the end.
+  \item Of the other four, one changes the derivative of the moving split
+    point of the rheology quadrature only at the level of the quadrature's
+    own error, and three were behavior no test reached: the capillary
+    velocity written with the full curvature (a difference of $K$ across a
+    face multiplied by $\Delta x$ instead of divided), the Coriolis turn of the
+    in-plane gravity in 2-D, which the full table of \code{mms} catches but
+    its \code{ctest} slice did not run, and Carreau's fluidity through a dual
+    of depth two, which no part of the solver takes (and which lost its
+    accuracy for $n = 0.15$ at the highest rates).
+\end{itemize}
+
+The checks then added --- the full-curvature velocity against the linear one
+on gentle slopes (second order in the slope), \code{wm\_cor\_2d} in the
+\code{ctest} slice of \code{mms}, and the depth-two path, now taken through
+$\phi(q)$ and its derivatives, against the long-double reference --- catch
+all three, which brings the sample to 21 of 23 (22 with the sanitizer). They
+found no fault in what the solver computes.
 
 \section{Performance and scale}
 \label{sec:notverified:scale}

@@ -97,8 +97,8 @@ ctest --test-dir build
 
 \begin{plain}
 $ ./build/bin/yuzen_tests
-[doctest] test cases:    136 |    136 passed | 0 failed | 0 skipped
-[doctest] assertions: 185105 | 185105 passed | 0 failed |
+[doctest] test cases:    140 |    140 passed | 0 failed | 0 skipped
+[doctest] assertions: 210313 | 210313 passed | 0 failed |
 \end{plain}
 
 ファイルごとの内訳を\Cref{tab:testfiles}に示す。
@@ -115,22 +115,22 @@ $ ./build/bin/yuzen_tests
 \file{test\_restart.cpp}            & 12 & 193 & ASCIIリスタートファイルの行と格子点の対応。バイナリ読み込みでのマーカー探索。リスタート状態ファイル。破損したリスタートファイルの拒否 \\
 \file{test\_config.cpp}             & 11 & 76 & TOML形式と\file{.inp}形式の入力ファイルの解釈、未知の項目の報告、厳格な型変換 \\
 \file{test\_vector.cpp}             & 5 & 34 & 基本演算と、縮約のビット単位の再現性 \\
-\file{test\_positivity\_mobility.cpp}& 12 & 901 & セル界面移動度がDiez \& Kondicの正値性保存形であること。Navierすべりがある場合の、桁落ちのない参照値との比較。級数部での連続性と導関数。\val{"Pinning"}ゴーストでゼロになること。一般化ニュートン粘度の積分の参照値・極限との比較と、その導関数 \\
+\file{test\_positivity\_mobility.cpp}& 13 & 25,957 & セル界面移動度がDiez \& Kondicの正値性保存形であること。Navierすべりがある場合の、桁落ちのない参照値との比較。級数部での連続性と導関数。\val{"Pinning"}ゴーストでゼロになること。一般化ニュートン粘度の積分の参照値・極限との比較と、その導関数。26桁にわたるCarreauの逆算とlong doubleの参照値の比較 \\
 \file{test\_crs\_matrix.cpp}        & 4 & 28 & CRS形式での要素アクセスと\code{MatVec} \\
 \file{test\_timesteps.cpp}          & 14 & 181 & 時刻の進行と出力間隔。リスタート後の出力スケジュール。時計が求解した刻み幅だけ進むこと。回転のスケジュールの時刻にステップが着地すること \\
 \file{test\_newton\_convergence.cpp}& 9 & 23 & 外側反復の終了条件と、停滞でステップが失敗する条件 \\
 \file{test\_source.cpp}            & 2 & 15 & ノズルアームの角度と回転速度の積分の比較 \\
 \file{test\_opt.cpp}               & 2 & 29 & \env{YUZEN\_OPT}と\env{YUZEN\_GRAIN}スイッチの解釈 \\
 \file{test\_thread\_cap.cpp}        & 5 & 65 & スレッド数の上限 \\
-\file{test\_jacobian.cpp}          & 15 & 2,571 & 各項のヤコビアンと有限差分の比較（1次元と 2次元、全対流スキーム、すべりの有無、固定アーム、両方の回転向きでのコリオリ因子。2次元では勾配と直交する流束も。一般化ニュートン粘度で全項を同時に）。壁を通る流束がないこと。毛管項と重力項のセル界面ごとの$A\cdot h$。各項のセル界面流束と$A\cdot h$の比較 \\ \midrule
-合計                               & 136 & 185,105 & \\
+\file{test\_jacobian.cpp}          & 18 & 2,723 & 各項のヤコビアンと有限差分の比較（1次元と 2次元、全対流スキーム、すべりの有無、固定アーム、両方の回転向きでのコリオリ因子。2次元では勾配と直交する流束も。一般化ニュートン粘度で全項を同時に、完全な曲率）。緩い傾きでの完全な曲率の毛管速度と線形曲率の速度の比較。レオロジー積分のメモがどのビットも変えないこと。壁を通る流束がないこと。毛管項と重力項のセル界面ごとの$A\cdot h$。各項のセル界面流束と$A\cdot h$の比較 \\ \midrule
+合計                               & 140 & 210,313 & \\
 \end{yzntable}
 
 アサーションの列の読み方には注意が要る。\textbf{この列はケース内のループがチェックに
 到達した回数を表し}、主張する性質の個数を表すものではない。
 \file{test\_finite\_differences.cpp}が合計の大部分を占めるのは、多数のランダムな
 分布のすべてのセル界面で、すべての対流スキームをチェックするためである。その結果、
-アサーション数では 94 \%を占めるが、カバーする範囲が 94 \%に及ぶわけではまったくない。
+アサーション数では 82 \%を占めるが、カバーする範囲が 82 \%に及ぶわけではまったくない。
 
 \section{格子と差分}
 \label{sec:verification:grid}
@@ -263,7 +263,7 @@ ILUを用いた\val{"eigen"}バックエンド & 同じ問題を二回 &
 \subsection{コミットごとの確認}
 \label{sec:verification:backendsci}
 
-AMGCL を含むビルドでは、\code{ctest}が\file{tools/backend\_agreement.py}（\code{backend\_agreement}）を実行する。五つのケースを、両方の式について\val{"eigen"}と\val{"amgcl"}で1スレッドで計算する。最後の場ファイルと\file{History.dat}の物理量の各列は、その列の最大値の$10^{-7}$以内で一致しなければならない。丸め誤差である\code{VolErr}と\code{ResinVolErr}は、両方の実行で$10^{-11}$未満でなければならない。最大の差を\Cref{tab:backendci}に示す。
+AMGCL を含むビルドでは、\code{ctest}が\file{tools/backend\_agreement.py}（\code{backend\_agreement}）を実行する。九つのケース（同梱の五つと、1.1の項を加えた四つ）を、両方の式について\val{"eigen"}と\val{"amgcl"}で1スレッドで計算する。最後の場ファイルと\file{History.dat}の物理量の各列は、その列の最大値の$10^{-7}$以内で一致しなければならない。丸め誤差である\code{VolErr}と\code{ResinVolErr}は、両方の実行で$10^{-11}$未満でなければならない。\file{spin\_patch\_1d}では速度の差を$10^{-6}$まで認める。ピッチ\SI{100}{\micro\metre}、高さ\SI{2}{\micro\metre}のラインの上では、速度は\SI{0.5}{\micro\metre}のセルでとった$h + s$の三階微分であり、二つのバックエンドの膜の差$8\times10^{-14}$から、面ごとに符号が交互に変わる$2\times10^{-7}$の速度差が生じるためである。最大の差を\Cref{tab:backendci}に示す。
 
 \begin{yzntable}{\code{backend\_agreement}：列のスケールに対する最大の差\label{tab:backendci}}{@{}L{0.30\textwidth} L{0.30\textwidth} L{0.28\textwidth}@{}}
 \textsf{\bfseries ケース} & \textsf{\bfseries モデル} & \textsf{\bfseries 最大の差} \\ \midrule
@@ -272,6 +272,10 @@ AMGCL を含むビルドでは、\code{ctest}が\file{tools/backend\_agreement.p
 \file{concz\_1d\_reg}    & \val{"CZ"}、1次元  & 2.0e-11（\code{Uz}） \\
 \file{allphys\_2d\_reg}  & 鉛直一様、2次元 & 2.3e-13（\code{Ux}） \\
 \file{concz\_2d}（\SI{0.5}{\milli\second}まで） & \val{"CZ"}、2次元 & 3.7e-12（\code{Uz}） \\
+\file{allphys\_2d\_reg}にCarreauと完全な曲率 & 鉛直一様、2次元 & 7.6e-13（\code{Uy}） \\
+\file{allphys\_2d\_reg}にEllisと固定アーム & 鉛直一様、2次元 & 6.7e-13（\code{Ux}） \\
+\file{allphys\_2d\_reg}にCoriolisと回転を反転させるスケジュール & 鉛直一様、2次元 & 3.6e-13（\code{Ux}） \\
+\file{spin\_patch\_1d}（\SI{1}{\second}まで） & 鉛直一様、1次元 & 2.2e-7（\code{Ux}）、$h$は8.2e-14 \\
 \end{yzntable}
 
 差は\cref{tab:backendagreement}と同じく線形ソルバーの許容誤差の大きさである。$10^{-7}$という上限は、計算機が変わっても余裕があり、異なる系を解いたバックエンドは捉えられる。
@@ -763,8 +767,8 @@ Korenリミッターが働くためである。ニュートン流体の重力流
 ほど小さい刻みで測る。$\Delta t$についての次数は細かい格子で、小さい方の刻みの
 四分の一で実行した結果を基準として測る。両方の次数が 1.8以上であることを要求する。
 \code{ctest}では\code{mms}として\code{-{}-quick}付きで実行する。対象は\cref{tab:mms}の 1次元の
-すべてのケースと、2次元の\code{wm\_carreau\_arm\_sched\_2d}と\code{cz\_conc\_2d}で、1スレッドで
-約 4分かかる。表全体（\code{-{}-quick}を付けない\file{tools/mms.py}）には 23分かかる。
+すべてのケースと、2次元の\code{wm\_carreau\_arm\_sched\_2d}、\code{wm\_cor\_2d}、\code{cz\_conc\_2d}で、1スレッドで
+約 6分かかる。表全体（\code{-{}-quick}を付けない\file{tools/mms.py}）には 23分かかる。
 
 \cref{tab:mms}で「all」と記した四行では、モデルのすべての項を同時にオンにする。各項が
 $h_t$（または$c_t$）に与える変化がほぼ同程度になるよう調整し、どの項も他の項に
@@ -2009,9 +2013,24 @@ AddressSanitizerのもとでさらに 100シードを実行したところ、次
 \code{proptest}のチェックは、これらに合わせて厳しくした。閉じた領域では、場ファイル
 から測った\val{"CZ"}の溶質が$10^{-13}$まで保存され、一様な
 \val{"CZ"}の濃度が$10^{-12}$まで一様に保たれる必要がある。
-\code{ctest}では、20個の小さなシードと、回帰リストの十五個（誤りを見つけたシードと、
-乾燥する周期的な膜の 1282）を\code{proptest}として数秒で実行する（1035と 1206はリスタートの
-連鎖付き）。\code{--seed N --count M}でさらに多くのシードを実行でき、
+
+生成器は 1.1の項も引く。これには別の乱数生成器を使い、以前のシードはどれも以前と
+同じものを引くようにしている（下の回帰リストの十五個のシードには付けない）。引くのは、
+粘度則（EllisまたはCarreau。パラメータは膜が受けうる壁面応力に合わせる）、完全な曲率、
+遠心力項があるときの固定アーム、回転数のスケジュール、Coriolis係数で、ソルバーが
+組み合わせを認める範囲に限る。鏡映では回転の向きを逆にし、\key{ArmDirection}も回す。
+シード 1000〜1999のうちこれらの項のどれかを引く 361個を、すべての性質（1スレッドと
+2スレッド、リスタートの連鎖、2次元では転置または鏡映）について実行した。見つかった
+誤りは二つで、どちらも修正した。一つは、アームを固定した\val{"CZ"}で、2次元の列の
+スピンオフを$x$面だけの移動度と速度分布で求めていたため、計算がアームの向きに依存して
+いたことである（転置との差は変化量の$2\times10^{-3}$）。現在は四つの面すべての平均を
+使う。もう一つは、固定刻みの計算を状態ファイルから続行すると、既に進んだ刻みを
+これから進む刻みとして扱っていたことである。スケジュールの区切りの時刻、または列挙した
+出力時刻（1.0.2にもあった場合）に合わせて短くした刻みの後で、続行した計算が
+止めずに実行した計算と一致しなかった。
+\code{ctest}では、20個の小さなシードと、回帰リストの十七個（誤りを見つけたシードと、
+乾燥する周期的な膜の 1282）を\code{proptest}として数秒で実行する（1035、1206、1177は
+リスタートの連鎖付き、1115は転置と 2スレッド付き）。\code{--seed N --count M}でさらに多くのシードを実行でき、
 \code{--only SEED --keep}で一つのシードを再現できる。
 
 \file{tools/input\_guards.py}では、一つの列の濃度を 1.25または$-0.25$
@@ -2196,8 +2215,12 @@ AddressSanitizerにより、\file{History.dat}が終わりのないデバイス�
     \SI{1.6}{\giga\byte}。
 \end{itemize}
 セルあたりに換算すると、2次元で約\SI{3.7}{\kilo\byte}、1次元で\SI{2.0}{\kilo\byte}、
-\val{"CZ"}で$N_x N_y N_z$のセルあたり\SI{2.1}{\kilo\byte}である。これらの計算で
-測ったのはメモリだけである。このような格子で線形ソルバーが同じように収束するか、
+\val{"CZ"}で$N_x N_y N_z$のセルあたり\SI{2.1}{\kilo\byte}である。1.1の項では、
+$512^{2}$セルの\file{allphys\_2d\_reg}（5ステップ、1スレッド、\val{"eigen"}）が、
+同梱のままで\SI{0.81}{\giga\byte}、Carreauで\SI{1.37}{\giga\byte}、Ellisと完全な曲率で
+\SI{1.44}{\giga\byte}、Coriolis係数で\SI{1.02}{\giga\byte}を要した。それぞれ 1.7倍、
+1.8倍、1.3倍で、各面の係数と広いヤコビアン（13点に対し 21点）による。$256^{2}$の
+4倍である。これらの計算で測ったのはメモリだけである。このような格子で線形ソルバーが同じように収束するか、
 長時間計算で丸め誤差がどう蓄積するかは測っていない
 （\cref{ch:notverified}）。
 

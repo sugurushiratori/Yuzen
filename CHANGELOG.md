@@ -27,7 +27,8 @@ bit-identical output (the shipped cases compared file by file).
   `ResinVolErr` balance. `Arm = 0`, the default, is the arm from
   `RotationAxis` as before; a negative `Arm` and an `ArmDirection` in 1-D or
   without `Arm` are refused. The CZ model takes it too: each column loses
-  the spin-off with its own velocity profile (verified against the same
+  the spin-off with its own velocity profile, in 2-D that of its four faces
+  together (verified against the same
   thinning, under a schedule, by the balance, against the well-mixed model
   at second order in dx, by manufactured solutions `cz_arm_1d`, `cz_arm_2d`
   and restart chains); as CZ takes the body forces explicitly and centered,
@@ -136,6 +137,14 @@ bit-identical output (the shipped cases compared file by file).
   solution it tends to (4e-3); with `--long`, sessile drops at 60 and 80
   degrees under the full curvature against the axisymmetric equilibrium of
   the same model (1e-3 and 2.5e-3 at 64 cells, second order).
+- **More checks of the terms of 1.1.** `tools/proptest.py` draws them
+  (a viscosity law, the full curvature, a frozen arm, a schedule, the
+  Coriolis factors) and checks thread counts, restart chains and the
+  transpose and mirror of each input with them; `backend_agreement` runs
+  four cases with them; unit tests check Carreau's inversion against a
+  long-double reference over 26 decades and that the memo of the rheology
+  integrals changes no bit; `tools/rheology_quadrature.py` measures the
+  quadrature of the factors (within 1e-5 in the usual range, 1e-3 at worst).
 
 ### Changed
 
@@ -159,9 +168,23 @@ bit-identical output (the shipped cases compared file by file).
   which cost 3 to 5 times the run on a 1-D strip), so that `-j` runs them
   side by side; `proptest`, `backend_agreement` and the three
   `yuzen_tests` entries keep testing the thread count. `mms` runs
-  `tools/mms.py --quick`, every 1-D case and two of the 2-D ones (four
+  `tools/mms.py --quick`, every 1-D case and three of the 2-D ones (six
   minutes against twenty-three for the whole set, which `tools/mms.py`
   alone still runs).
+
+### Fixed
+
+- **A run with a fixed step continued from its state file is the run
+  straight through again after a shortened step.** The state file holds
+  the steps already taken, but with `TimeStepControl.Enable = false` the
+  continuation took them, too, as the input's step. After a step cut short
+  to land on a listed output time (`ExactTimes`) or on a breakpoint of the
+  rotation schedule, the next step started from another guess, and the
+  run no longer matched the straight one to the bit (found by a random
+  input of `tools/proptest.py`). The steps taken now come from the state file
+  whatever the step control; the step about to be taken is still the
+  input's with a fixed step. A continuation without such a cut is the same
+  to the bit as in 1.0.2.
 
 ## [1.0.2]
 

@@ -296,7 +296,10 @@ Central4では\SI{7.7}{\percent}を移す。クーラン数1以下の\val{"Koren
 \key{RestartTime}に書いたもの（時刻は\file{.pvd}の値で足り、六桁でも足りる）であれば、
 計算は中断がなかったかのように続く。場ファイル、\file{History.dat}、
 \file{CalcInfo.dat}、プローブの行、時間刻みがすべて中断しない場合と同じになる（\code{restart\_chain}、
-\cref{sec:verification:bcio}）。リスタート時刻の状態は書き出し直さないので、\key{FileIndex}は
+\cref{sec:verification:bcio}）。固定刻み（\key{Numerics.TimeStepControl.Enable = false}）では、
+これから進む刻みは入力の\key{InitialDt}であり、続行のときに変えることができる。既に進んだ刻み
+（列挙した出力時刻や回転スケジュールの区切りに合わせて短くした刻みを含みうる）は、どちらの場合も
+状態ファイルから取る。リスタート時刻の状態は書き出し直さないので、\key{FileIndex}は
 そのファイル番号に1を加えた値にするのが適切である。リスタートで同じディレクトリに書き出す場合
 （\key{Overwrite = true}）、\file{History.dat}、\file{CalcInfo.dat}、プローブ、\file{.pvd}は
 既存のファイルに続けて書く。リスタート時刻より後の行は削除し、書き込み中に強制終了された

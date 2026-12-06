@@ -358,6 +358,11 @@ same model at \key{RestartTime} (the time stamp in the \file{.pvd} is
 enough, and so are six digits of it), the run continues exactly as if it had not been interrupted: the
 same field files, \file{History.dat}, \file{CalcInfo.dat} and probe rows, and
 the same time steps (\code{restart\_chain}, \cref{sec:verification:bcio}).
+With a fixed step (\key{Numerics.TimeStepControl.Enable = false}) the step
+about to be taken is the input's \key{InitialDt}, so that it can be changed
+for the continuation; the steps already taken --- one of them perhaps cut
+short to land on a listed output time or a breakpoint of the rotation
+schedule --- come from the state file either way.
 The state at the restart time is not written again, so \key{FileIndex}
 should be the file number plus one. \file{History.dat}, \file{CalcInfo.dat},
 the probes and the \file{.pvd} continue in the existing files when the

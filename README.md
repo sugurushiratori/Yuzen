@@ -316,7 +316,7 @@ also lists what has *not* been verified.
   equilibrium droplet to **0.02 %**.
 * §4 — results are bit-identical regardless of OpenMP thread count; the test
   suite asserts this and `ctest` re-runs the whole suite under 1 and 4 threads.
-* `yuzen/tests/` — 128 cases, 183,297 assertions, run by `ctest`. These are not
+* `yuzen/tests/` — 140 cases, 210,313 assertions, run by `ctest`. These are not
   smoke tests: they assert against analytic solutions, conservation laws and
   convergence orders, and every term's Jacobian against a finite difference.
 * `ctest` also runs the solver itself: the same problem posed twice — *x* and

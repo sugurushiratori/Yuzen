@@ -203,6 +203,10 @@ public:
 		if(_kind == Ellis) return 1.0 + Pow(_E * s, _alpha - 1.0);
 		if(_kind == Carreau)
 		{
+			//  A dual of depth 2: through phi(q) and its derivatives by q
+			//  (FluidityQ, one inversion), q = s^2; a dual of depth 1 or a
+			//  plain number, CarreauG
+			if constexpr ((int)Order<S>::value == 2) return FluidityQ(s * s, mu0hat);
 			const S y = s / mu0hat;		// the Newtonian shear rate
 			return CarreauG(y);
 		}

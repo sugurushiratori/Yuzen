@@ -67,21 +67,21 @@ all but the three test-binary entries need Python), and a nineteenth,
 | `features` | probes, the stop conditions, the adaptive step and its clock, edited restart files (§12) |
 | `proptest` | random valid inputs end cleanly, keep the film positive and the volume and solute, and are invariant where they must be (§13) |
 | `doc_keys` | runs no solver: every key the parser reads, with its type, default, range and accepted values, against the key tables of the manual and of [`numerics.md`](numerics.md), the manual's TOML listings and every file in `cases/`, each also read by `yuzen --check-input` |
-| `backend_agreement` | only on a build with AMGCL: five cases (well-mixed and `CZ`, 1-D and 2-D) run with `"eigen"` and with `"amgcl"` agree to 1e-7 of each column's scale |
+| `backend_agreement` | only on a build with AMGCL: nine cases (well-mixed and `CZ`, 1-D and 2-D; Carreau with the full curvature, Ellis with the arm frozen, Coriolis under a schedule, `spin_patch_1d`) run with `"eigen"` and with `"amgcl"` agree to 1e-7 of each column's scale (the velocities of `spin_patch_1d` to 1e-6) |
 | `mms_source_current` | only where SymPy is installed: the generated manufactured source is what the generator makes of the current equations |
 
 Calling the test binary directly prints the counts.
 
 ```
 $ ./build/bin/yuzen_tests
-[doctest] test cases:    128 |    128 passed | 0 failed | 0 skipped
-[doctest] assertions: 183297 | 183297 passed | 0 failed |
+[doctest] test cases:    140 |    140 passed | 0 failed | 0 skipped
+[doctest] assertions: 210313 | 210313 passed | 0 failed |
 ```
 
 | File | Cases | Assertions | What it covers |
 |---|---:|---:|---|
 | `test_grid.cpp` | 9 | 6,252 | Grid indices, moves and coordinates; where fields sit |
-| `test_linear_solver.cpp` | 6 | 1,663 | The analytic solution of the 1-D Poisson problem, 2nd-order convergence, bit reproducibility |
+| `test_linear_solver.cpp` | 7 | 1,666 | The analytic solution of the 1-D Poisson problem, 2nd-order convergence, bit reproducibility; the fallback after a breakdown of AMGCL |
 | `test_finite_differences.cpp` | 11 | 171,651 | Interpolation coefficients and gradients against analytic values; every convection scheme: exactness, bounds, symmetry, frozen weights |
 | `test_boundary_condition.cpp` | 11 | 1,025 | Matrix consistency over every combination of boundary conditions; the ghost values they give, inlets on every edge, mirrors and transposes; the boundary rows satisfied exactly after a solve |
 | `test_mixed_velocity.cpp` | 3 | 216 | That the mixed velocity is the plain sum of the individual terms |
@@ -89,20 +89,20 @@ $ ./build/bin/yuzen_tests
 | `test_restart.cpp` | 12 | 193 | The correspondence between lines of the ASCII restart file and grid points; the marker search of the binary reader; the restart state file; damaged restart files refused |
 | `test_config.cpp` | 11 | 76 | Interpretation of the input file, in TOML and in the block-structured `.inp` format, the report of unknown entries, and the strict conversions |
 | `test_vector.cpp` | 5 | 34 | Basic operations and bit reproducibility of the reductions |
-| `test_positivity_mobility.cpp` | 11 | 858 | That the face mobility is the positivity-preserving form of Diez & Kondic; with Navier slip, against a reference without cancellation, continuous at its series, its derivative; zero against a `Pinning` ghost |
+| `test_positivity_mobility.cpp` | 13 | 25,957 | That the face mobility is the positivity-preserving form of Diez & Kondic; with Navier slip, against a reference without cancellation, continuous at its series, its derivative; zero against a `Pinning` ghost; the integrals of a generalized Newtonian viscosity against references, limits and derivatives; Carreau's inversion against a long-double reference over 26 decades |
 | `test_crs_matrix.cpp` | 4 | 28 | Element access in CRS and `MatVec` |
-| `test_timesteps.cpp` | 13 | 169 | Time advance and output intervals; the output schedule after a restart; the clock advances by the step solved |
+| `test_timesteps.cpp` | 14 | 181 | Time advance and output intervals; the output schedule after a restart; the clock advances by the step solved; steps land on the times of a rotation schedule |
 | `test_newton_convergence.cpp` | 9 | 23 | How the outer iteration exits, and when a stagnation fails the step |
 | `test_source.cpp` | 2 | 15 | The nozzle arm's angle against the integral of its rotation rate |
 | `test_opt.cpp` | 2 | 29 | The `YUZEN_OPT` and `YUZEN_GRAIN` switches parsed |
 | `test_thread_cap.cpp` | 5 | 65 | The limit on the thread count |
-| `test_jacobian.cpp` | 10 | 821 | Each term's Jacobian against a finite difference of the term, 1-D and 2-D, with every convection scheme, with and without slip; no flux through a wall; the capillary and gravity `A h` face by face; each term's face fluxes against its `A h` |
-| Total | 128 | 183,297 | |
+| `test_jacobian.cpp` | 18 | 2,723 | Each term's Jacobian against a finite difference of the term, 1-D and 2-D, with every convection scheme, with and without slip, with the arm frozen, with the Coriolis factors, every term with a generalized Newtonian viscosity, the full curvature and its capillary velocity on gentle slopes; the memo of the rheology integrals changing no bit; no flux through a wall; the capillary and gravity `A h` face by face; each term's face fluxes against its `A h` |
+| Total | 140 | 210,313 | |
 
 The assertion count reflects the number of loop passes inside a case, not the
-number of properties: `test_finite_differences.cpp` is 94 % of the assertions
+number of properties: `test_finite_differences.cpp` is 82 % of the assertions
 because it checks every convection scheme at every face of many random
-profiles, and nothing like 94 % of the coverage.
+profiles, and nothing like 82 % of the coverage.
 
 ---
 
@@ -797,6 +797,30 @@ Koren limiter acts on the change of the profile's curvature. Huppert's front,
 $`h \sim (x_f-x)^{1/3}`$, is vertical, and the order over the finer pair falls
 to 1.5; the power-law front, $`(1-\xi^{1.5})^{0.4}`$, is less steep.
 
+### 9.2 The quadrature of the rheology factors
+
+`tools/rheology_quadrature.py` (numpy, scipy and a C++ compiler; not in `ctest`)
+compiles a small program around `Rheology.h` and compares f_G and f_T, by 12
+Gauss-Legendre nodes on each side of the stress minimum, with 400 nodes graded
+toward it, over u = (1, 0) and T = 0, (0.3, 0), (−0.5, 0) (the stress through
+zero at mid-depth), (−0.5, 1e-3) and (−0.5, 0.1) in 2-D. The largest relative
+error:
+
+| Law | Range | Largest error | Where |
+|---|---|---|---|
+| Ellis α = 1.5 / 2 / 2.6 / 3.5 | E\|u\| 0.1–1000 | 7.4e-5 / 4.9e-6 / 5.2e-7 / 1.3e-8 | at the kink, E\|u\| = 1000 |
+| Carreau n = 0.2 / 0.4 / 0.7, β = 0 | Wi\|u\| 0.1–1e4 | 4.8e-6 / 6.0e-6 / 1.1e-4 | T through zero |
+| Carreau n = 0.2 / 0.4 / 0.7, β = 0.01 | Wi\|u\| 0.1–1e4 | 1.1e-3 / 7.2e-4 / 1.5e-4 | Wi\|u\| = 1e4, T through zero |
+
+Up to Wi|u| = 100 Carreau is within 1e-5 (7e-5 with β); the worst cases are
+the knee to the second plateau of μ_inf, narrow at the highest rates. Nodes
+graded toward the minimum (x = end ± L ξ²) would bring the worst to 1.1e-4 with
+12 nodes and to 2.8e-4 (Carreau) and 8e-6 (Ellis) with 8; not adopted.
+Carreau's inversion itself is good to rounding: φ, φ′, φ″ and the shear rate
+within a few units of rounding times the conditioning d ln γ̇/d ln y over 26
+decades of Wi y (`yuzen_tests`, "Carreau's inversion against a long-double
+reference": φ 5e-14, φ″ 3e-13 at worst).
+
 ---
 
 ## 10. Manufactured solutions
@@ -805,8 +829,9 @@ With `Numerics.ManufacturedSolution` the solver adds the source that makes
 $`h = h_0 + a\cos(k_x x - \Omega t)\cos(k_y y)`$ an exact solution, with
 $`a = 0.3\,h_0`$ (the mobility varies sixfold over a wavelength);
 `tools/mms.py` requires order ≥ 1.8 in Δx and in Δt; `ctest` (`mms`) runs it
-with `--quick`, every 1-D case and `wm_carreau_arm_sched_2d` and `cz_conc_2d`
-in 2-D (four minutes on one thread against twenty-three for the whole table). The
+with `--quick`, every 1-D case and `wm_carreau_arm_sched_2d`, `wm_cor_2d` and
+`cz_conc_2d` in 2-D (six minutes on one thread against twenty-three for the
+whole table). The
 sources are derived with SymPy by `tools/mms_generate.py` from the equations as
 the manual states them (`mms_source_current` checks that the generated file is
 current); the evaporation is written out by hand.
@@ -1025,7 +1050,7 @@ on, 1e-13 for `CZ`) on closed domains and, well-mixed, through `FreshInlet` and
 `Outlet` edges as well, a uniform concentration without
 evaporation kept uniform (1e-10; 1e-12 for `CZ`), and, for some,
 transpose, mirror, thread and restart-chain invariance. About 990
-configurations were run; `ctest` runs 20 small seeds and fifteen regression
+configurations were run; `ctest` runs 20 small seeds and the regression
 seeds. Found and corrected, among others: the well-mixed body forces and
 Marangoni stress put liquid through `Symmetry` and `Pinning` walls (`VolErr`
 2.5e-4; 1e-14 after the correction), and so did the `CZ` body forces; `ResinVolErr` did not
@@ -1057,6 +1082,24 @@ of the field after each step (`ResinVolErr` up to 1.1e-2, seed 1033); corrected:
 the step's own face fluxes are counted, 4e-15 over seeds 1000–1099, and proptest
 checks the balances of open domains as of closed ones.
 
+The generator draws the terms of 1.1 too, from a generator of its own so that
+every earlier seed draws what it did (the fifteen regression seeds are left
+without them): a viscosity law (Ellis or Carreau, about the wall stress the
+film may see), the full curvature, and with the centrifugal term a frozen arm,
+a schedule and the Coriolis factors, as far as the solver combines them; a
+reflection reverses the rotation and turns `ArmDirection`. The 361 of seeds
+1000–1999 that draw one of them were run with every property (one and two
+threads, the restart chain, the transpose or the mirror in 2-D). Found and
+corrected: in `CZ` with the arm frozen the spin-off of a 2-D column was taken
+with the mobility and velocity profile of its x faces alone, so the run
+depended on the direction of the arm (2e-3 of the change apart from its
+transpose; the mean of the four faces since, seed 1115); and **a run with a
+fixed step continued from a state file took the steps already taken as the one
+about to be taken**, so that after a step cut to land on a breakpoint of the
+schedule or on a listed output time (as in 1.0.2) the continuation differed
+from the straight run (seed 1177; the restart chain `wm1d_sched_fixed`). Both
+seeds are in the regression list of `ctest`, which now runs seventeen.
+
 **Compilers.** The shipped cases and `ctest` were run with GCC 13 and Clang 18 at
 `-O0`, `-O2` and `-O3`, with and without `-fno-strict-aliasing`, with
 uninitialized locals patterned, with `MALLOC_PERTURB_` and with
@@ -1066,6 +1109,14 @@ using `size_t` without `<cstddef>`, corrected. Fused multiply-add and Eigen's ve
 about 1e-12 of its maximum (up to 1e-8 on the contact-line cases over
 thousands of steps). `-ffast-math` fails three unit tests, and
 `-funsafe-math-optimizations` should not be used.
+
+**Large grids with the terms of 1.1.** `allphys_2d_reg` at 256² and 512²
+cells, five adaptive steps on one thread with `eigen`, peak resident memory:
+0.21 / 0.81 GB as shipped, 0.35 / 1.37 GB with Carreau, 0.37 / 1.44 GB with
+Ellis and the full curvature, 0.26 / 1.02 GB with the Coriolis factors (1.7,
+1.8 and 1.3 times the Newtonian memory, linear in the cells). Every run ended
+normally; their times are not comparable, the adaptive step taking each law's
+own course.
 
 **Sanitizers and coverage.** ASan and UBSan (also in CI on every push), Valgrind
 memcheck, TSan with Archer, floating-point traps (`feenableexcept`),
@@ -1137,6 +1188,15 @@ made to the sources one at a time and `ctest` run on each.
   then added, a `CZ` column below c = 0 next to a wall against its transpose,
   brought it to 19 of 20; the one left changes only a debug print. No fault
   found.
+* **Sample 5** (the code of 1.1, the lines changed since 1.0.2 without the
+  generated manufactured terms: 30 of 3,908 possible changes): 18 of 23
+  effective changes caught (78 %; 83 % with the sanitizer). The checks then
+  added — the full-curvature velocity against the linear one on gentle
+  slopes, `wm_cor_2d` in the `ctest` slice of `mms`, Carreau's fluidity
+  through a dual of depth two (now taken through φ(q)) against the long-double
+  reference — brought it to 21 (22) of 23; the one left changes a derivative
+  of the moving split point at the level of the quadrature error. No fault in
+  what the solver computes.
 
 ---
 

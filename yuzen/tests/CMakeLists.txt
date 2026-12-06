@@ -202,7 +202,7 @@ endif()
 # model at once (and, in the well-mixed model, a concentration that varies),
 # and ConcZ with a concentration that varies in the plane, mu(c), sigma(c),
 # D(c) and Marangoni, its velocity profile checked as well. ctest runs the
-# slice --quick: every 1-D case and two of the 2-D ones (the whole set takes
+# slice --quick: every 1-D case and three of the 2-D ones (the whole set takes
 # twenty minutes on one thread; tools/mms.py without --quick runs it).
 if(Python3_FOUND)
   add_test(NAME mms

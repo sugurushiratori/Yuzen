@@ -1390,6 +1390,97 @@ TEST_CASE("Rheology: the memo of the integrals changes no bit")
 //  That the slopes matter: the capillary flux differs from the linear one
 //  by much more than the tolerance.
 //--------------------------------------------------------------------------
+//  The capillary velocity the term writes (CalVelocity: the output and
+//  the probes) with the full curvature: on gentle slopes it is the
+//  velocity of the linear curvature to O(slope^2). (A difference of K
+//  across a face scaled by dn instead of 1/dn went unnoticed by every
+//  other check: mutation testing, 1.1.)
+namespace {
+template<class Traits, class FieldT, class BCT>
+std::vector<double> CapillaryVelocity(bool twoD)
+{
+	typedef typename Traits::Physics::Tr Gr;
+	Input inp = MakeInput(tLaplace);
+	NonDimensionalNumbers nd;
+	nd.Build(inp, inp.Initial.SurfaceShape.TotalHeight);
+	Input::I_Grid g = MakeGrid(twoD, twoD ? 18 : 28, 14, nd.ExtentScale());
+	FieldT field;
+	field.Build(g, FlatSubstrate(), nd.ExtentScale());
+	const BoundaryCondition::tBoundaryCondition e = BoundaryCondition::Symmetry;
+	BCT *bc = nullptr;
+	if constexpr (std::is_same<BCT, BoundaryCondition2D>::value)
+		bc = new BCT(field.GetGridPtr()->nx(), field.GetGridPtr()->ny(), e, e, e, e);
+	else
+		bc = new BCT(field.GetGridPtr()->nx(), e, e);
+	Shapes sh = {g.Xmax, twoD ? g.Ymax : 1.0, 0.15, false};
+	auto *G = field.GetGridPtr();
+	typedef typename Gr::Site Site;
+	for(Site s = G->template First<Site>(); s != G->template Last<Site>(); ++s)
+	{
+		double x, y;
+		Gr::SiteXY(G, s, x, y);
+		field.HH(s) = sh.H(x, y); field.SS(s) = sh.S(x, y); field.CC(s) = sh.C(x, y);
+	}
+	typename Traits::LaplacePressure lp;
+	lp.Build(inp.Physics, G, &nd, bc);
+	lp.CalVelocity(field);
+	std::vector<double> u;
+	if constexpr (std::is_same<BCT, BoundaryCondition2D>::value)
+	{
+		for(Yedge ye = G->template First<Yedge>(); ye != G->template Last<Yedge>(); ++ye)
+			u.push_back(field.UU().U_LaplacePressure().x(ye));
+		for(Xedge xe = G->template First<Xedge>(); xe != G->template Last<Xedge>(); ++xe)
+			u.push_back(field.UU().U_LaplacePressure().y(xe));
+	}
+	else
+		for(Node n = G->template First<Node>(); n != G->template Last<Node>(); ++n)
+			u.push_back(field.UU().U_LaplacePressure().x(n));
+	delete bc;
+	return u;
+}
+double FullAgainstLinear(bool twoD)
+{
+	std::vector<double> lin, full;
+	for(int f = 0; f < 2; ++f)
+	{
+		gFullCurv = (f == 1);
+		std::vector<double> &u = f ? full : lin;
+		u = twoD ? CapillaryVelocity<WM2D_Traits, Field_WM2D, BoundaryCondition2D>(true)
+		         : CapillaryVelocity<WM1D_Traits, Field_WM1D, BoundaryCondition1D>(false);
+	}
+	gFullCurv = false;
+	double d = 0, s = 0;
+	for(size_t i = 0; i < lin.size(); ++i)
+	{
+		d = std::max(d, std::fabs(full[i] - lin[i]));
+		s = std::max(s, std::fabs(lin[i]));
+	}
+	REQUIRE(s > 0);
+	return d / s;
+}
+}
+
+TEST_CASE("Full curvature: the capillary velocity on gentle slopes is the linear one")
+{
+	//  the domain stretched by 2 and by 4: slopes halved, the difference
+	//  quartered (4.3e-3, 1.1e-3, 2.7e-4 in 1-D; 3.8e-3, 9.6e-4, 2.4e-4 in
+	//  2-D)
+	for(int twoD = 0; twoD < 2; ++twoD)
+	{
+		CAPTURE(twoD);
+		gShrink = 0.5;
+		const double a = FullAgainstLinear(twoD == 1);
+		gShrink = 0.25;
+		const double b = FullAgainstLinear(twoD == 1);
+		gShrink = 1.0;
+		CHECK(b < 5e-4);
+		const double p = std::log(a / b) / std::log(2.0);
+		CHECK(p > 1.9);
+		CHECK(p < 2.1);
+	}
+}
+
+
 TEST_CASE("Full curvature: Jacobian, conservative form, face fluxes, with Coriolis and with rheology")
 {
 	FullCurvScope fc(20.0);

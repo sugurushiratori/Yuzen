@@ -531,6 +531,16 @@ TEST_CASE("Rheology: Carreau's inversion against a long-double reference")
 			CHECK(e1 < 1e-13 * kap);
 			CHECK(e2 < 1e-12 * kap);
 			CHECK(e3 < 1.5e-14 * kap);
+			//  Fluidity of the stress itself through a dual of depth 2: the
+			//  generic path (ShearRate, Newton steps in the dual), g(s) =
+			//  phi(s^2), g' = 2 s phi', g'' = 2 phi' + 4 s^2 phi''
+			D2 ss;
+			ss.v = D1::Var(y, 0);
+			ss.d[0] = D1(1.0);
+			const D2 gs = ca.Fluidity(ss, 1.0);
+			const long double g1 = 2.0L*y*r.d1, g2 = 2.0L*r.d1 + 4.0L*(long double)y*y*r.d2;
+			CHECK(std::fabs((long double)gs.d[0].v - g1) * y / r.phi < 1e-12 * kap);
+			CHECK(std::fabs((long double)gs.d[0].d[0] - g2) * y*y / r.phi < 1e-11 * kap);
 			worst[0] = std::max(worst[0], e0); worst[1] = std::max(worst[1], e1);
 			worst[2] = std::max(worst[2], e2); worst[3] = std::max(worst[3], e3);
 			++count;

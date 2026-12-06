@@ -712,11 +712,14 @@ def dt_each(runs, ref):
 #  half a minute to two minutes, and all of them twenty minutes on one thread.
 #  The slice keeps every 1-D case and, in 2-D, one well-mixed case with every
 #  term, a generalized Newtonian viscosity, the frozen arm and a schedule
-#  (with it the Euler force), and one ConcZ case with a concentration that
-#  varies in the plane. cz_strat_1d_koren, which differs from cz_strat_1d
+#  (with it the Euler force), the well-mixed case with the Coriolis factors
+#  (in 2-D every flux across the forcing turns, and the in-plane gravity
+#  with it: a sign of e_z x g taken from the wrong component went unnoticed
+#  by the rest of ctest, mutation testing, 1.1), and one ConcZ case with a
+#  concentration that varies in the plane. cz_strat_1d_koren, which differs from cz_strat_1d
 #  only in the scheme of the concentration and takes as long as all the
 #  other 1-D cases together, is left to the full run.
-QUICK_2D = ("wm_carreau_arm_sched_2d", "cz_conc_2d")
+QUICK_2D = ("wm_carreau_arm_sched_2d", "wm_cor_2d", "cz_conc_2d")
 QUICK_SKIP = ("cz_strat_1d_koren",)
 
 
@@ -726,7 +729,7 @@ def main():
     ap.add_argument("--workdir", required=True)
     ap.add_argument("--only", action="append")
     ap.add_argument("--quick", action="store_true",
-                    help="the ctest slice: every 1-D case, and in 2-D " + " and ".join(QUICK_2D))
+                    help="the ctest slice: every 1-D case, and in 2-D " + ", ".join(QUICK_2D))
     ap.add_argument("--lo", type=float, default=1.8, help="lowest order accepted")
     ap.add_argument("--scheme", help="Numerics.Convection: this scheme for the concentration"
                     " and (well-mixed) the film height, e.g. Koren")

@@ -12,7 +12,7 @@ What it measures:
             Backend left at "auto": the CPU time of the run (user + system of
             the child process, from wait4), the wall-clock time, the number
             of steps (JobInfo.txt), how it ended (EndTime / Steady state /
-            failed) and the number of warnings (lines of Warnings.txt). This
+            Dry out / failed) and the number of warnings (lines of Warnings.txt). This
             is tab:cases-runtimes of the manual (appendix "The example cases").
   backends  With --backends: leveling_1d_reg and leveling_2d_reg with
             Backend = "eigen" and "amgcl" at each thread count of --threads,
@@ -173,6 +173,8 @@ def run_one(exe, case, rundir, threads, cores, backend=None, keep=False, timeout
         end = "EndTime"
     elif "Steady state" in log:
         end = "Steady state"
+    elif "Dry out" in log:
+        end = "Dry out"
     else:
         end = "failed (exit %d)" % rc
     job = os.path.join(rundir, os.path.basename(case))

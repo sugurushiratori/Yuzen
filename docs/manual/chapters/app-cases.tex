@@ -167,10 +167,11 @@ of the equilibrium droplet is within \SI{1}{\percent} of the requested one.
 \label{sec:cases:warnings}
 
 All 31 cases terminate normally. \Cref{tab:cases-runtimes} is a complete run,
-single-threaded, with \key{Backend} left at its \val{"auto"} default, on one
-core of an otherwise idle node with two Intel Xeon CPU Max 9480 (56 cores
-each, up to \SI{3.5}{\giga\hertz}) --- treat the times as relative, not
-absolute. Each is the shortest of three runs. On
+single-threaded, with \key{Backend} left at its \val{"auto"} default, on a
+virtual machine with two cores of an Intel Xeon processor at
+\SI{2.30}{\giga\hertz}, two runs side by side, each pinned to a core of its
+own --- treat the times as relative, not absolute. Each is the shortest of
+three runs. On
 a build without AMGCL, which is what these were run on, \val{"auto"} resolves
 to \val{"eigen"}. The times are the CPU time of each run, user plus system;
 on one thread that is the wall-clock time of the run on an otherwise idle
@@ -179,37 +180,37 @@ machine. \file{tools/case\_runtimes.py} measures the table
 
 \begin{yzntable}{All 31 cases, run single-threaded\label{tab:cases-runtimes}}{@{}L{0.21\textwidth} d L{0.30\textwidth} d@{}}
 \textsf{\bfseries Case} & \textsf{\bfseries Time [s]} & \textsf{\bfseries Termination} & \textsf{\bfseries Warnings}\\ \midrule
-\file{smoke\_1d}             &   0.27 & EndTime &    0 \\
-\file{leveling\_1d\_reg}     &   0.55 & EndTime &    0 \\
-\file{periodic\_1d\_reg}     &   0.57 & EndTime &    0 \\
+\file{smoke\_1d}             &   0.17 & EndTime &    0 \\
+\file{leveling\_1d\_reg}     &   0.36 & EndTime &    0 \\
+\file{periodic\_1d\_reg}     &   0.37 & EndTime &    0 \\
 \file{spin\_patch\_1d}       &    4.8 & Dry out &    2 \\
-\file{leveling\_1d\_logout}  &   0.12 & EndTime &    0 \\
-\file{tutorial\_1d}          &   0.70 & EndTime &    0 \\
-\file{allphys\_1d\_reg}      &    1.0 & EndTime &    0 \\
-\file{allphys\_1d\_neg\_reg} &    1.0 & EndTime &    0 \\
-\file{concz\_1d\_reg}        &    1.0 & EndTime &    0 \\
-\file{nozzle\_1d\_offset}    &   0.91 & EndTime &    0 \\
-\file{nozzle\_1d\_fixed}     &   0.92 & EndTime &    0 \\
-\file{nozzle\_1d\_rotating}  &    3.4 & EndTime &    2 \\
-\file{allphys\_2d\_reg}      &   17.6 & EndTime &    0 \\
-\file{leveling\_2d\_reg}     &   19.9 & EndTime &    0 \\
-\file{leveling\_2d\bk\_tight\_reg} &   20.0 & EndTime &    0 \\
-\file{leveling\_2d\_fine\_reg} &   16.3 & EndTime &    0 \\
-\file{concz\_2d}             &   42.8 & EndTime &    0 \\
-\file{stress\_all}           &   0.10 & EndTime &    0 \\
-\file{stress\_dt}            &   0.08 & EndTime &    0 \\
-\file{stress\_coupling}      &    1.1 & EndTime &    0 \\
-\file{stress\_evap}          &    1.3 & EndTime &    0 \\
-\file{stress\_wetting}       &   12.2 & EndTime &    1 \\
-\file{wet\_coupled}          &     40.1 & EndTime &    0 \\
-\file{wet\_static\_5}        &     30.7 & Steady state &    0 \\
-\file{wet\_static\_15}       &     12.6 & Steady state &    0 \\
-\file{wet\_static}           &     15.2 & Steady state &    0 \\
-\file{eq/eq\_run}            &   0.12 & Steady state &    0 \\
-\file{eq/spread\_n500}       &    7.2 & EndTime &    0 \\
-\file{eq/eq\_n1000}          &    4.8 & Steady state &    0 \\
-\file{eq/eq\_n2000}          &    8.0 & Steady state &    0 \\
-\file{eq/eq\_n4000}          &   17.5 & Steady state &    0 \\
+\file{leveling\_1d\_logout}  &   0.04 & EndTime &    0 \\
+\file{tutorial\_1d}          &   0.46 & EndTime &    0 \\
+\file{allphys\_1d\_reg}      &   0.74 & EndTime &    0 \\
+\file{allphys\_1d\_neg\_reg} &   0.73 & EndTime &    0 \\
+\file{concz\_1d\_reg}        &   0.68 & EndTime &    0 \\
+\file{nozzle\_1d\_offset}    &   0.65 & EndTime &    0 \\
+\file{nozzle\_1d\_fixed}     &   0.65 & EndTime &    0 \\
+\file{nozzle\_1d\_rotating}  &    2.5 & EndTime &    2 \\
+\file{allphys\_2d\_reg}      &   10.7 & EndTime &    0 \\
+\file{leveling\_2d\_reg}     &    8.2 & EndTime &    0 \\
+\file{leveling\_2d\bk\_tight\_reg} &    8.2 & EndTime &    0 \\
+\file{leveling\_2d\_fine\_reg} &   11.1 & EndTime &    0 \\
+\file{concz\_2d}             &   37.4 & EndTime &    0 \\
+\file{stress\_all}           &   0.06 & EndTime &    0 \\
+\file{stress\_dt}            &   0.05 & EndTime &    0 \\
+\file{stress\_coupling}      &   0.76 & EndTime &    0 \\
+\file{stress\_evap}          &    1.0 & EndTime &    0 \\
+\file{stress\_wetting}       &    8.0 & EndTime &    1 \\
+\file{wet\_coupled}          &   27.8 & EndTime &    0 \\
+\file{wet\_static\_5}        &   21.6 & Steady state &    0 \\
+\file{wet\_static\_15}       &    9.0 & Steady state &    0 \\
+\file{wet\_static}           &   10.8 & Steady state &    0 \\
+\file{eq/eq\_run}            &   0.08 & Steady state &    0 \\
+\file{eq/spread\_n500}       &    4.2 & EndTime &    0 \\
+\file{eq/eq\_n1000}          &    3.4 & Steady state &    0 \\
+\file{eq/eq\_n2000}          &    5.9 & Steady state &    0 \\
+\file{eq/eq\_n4000}          &   12.6 & Steady state &    0 \\
 \end{yzntable}
 
 Note that \file{stress\_all} and \file{stress\_dt} finish in about a tenth of a

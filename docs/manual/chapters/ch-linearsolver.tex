@@ -156,8 +156,8 @@ one node with two Intel Xeon CPU Max 9480 (56 cores each, 8 NUMA nodes), with
 GCC 11 and LLVM's \file{libomp} (the default build, \cref{sec:parallel:runtime}),
 from a \code{Release} build configured with \code{-DYUZEN\_WITH\_AMGCL=ON},
 the threads bound to cores 0 to $T-1$ (\env{OMP\_PROC\_BIND=close}) and the
-shortest of three runs shown --- the same machine as the case run times of
-\cref{tab:cases-runtimes}. \textbf{The absolute values depend on the machine,
+shortest of three runs shown (the case run times of
+\cref{tab:cases-runtimes} were measured on another machine). \textbf{The absolute values depend on the machine,
 so what to read is the ratio between the columns, not the seconds
 themselves.} \file{tools/case\_runtimes.py --backends-only} measures the table
 (\cref{sec:env:tools}).

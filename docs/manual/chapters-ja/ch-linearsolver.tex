@@ -63,7 +63,7 @@ BiCGStab}）。そこまでに得た解がすでに許容誤差を満たして�
 \section{バックエンドの選び方}
 \label{sec:linsolve:choosing}
 
-測定した実時間を\Cref{tab:linsolve-timing}に示す。測定条件は次のとおりである。計算機はIntel Xeon CPU Max 9480を2基（それぞれ56コア、8 NUMAノード）搭載した1ノードで、\cref{tab:cases-runtimes}のケース実行時間と同じである。コンパイラーはGCC 11、OpenMPランタイムはLLVMの\file{libomp}（既定のビルド、\cref{sec:parallel:runtime}）を用い、\code{-DYUZEN\_WITH\_AMGCL=ON}で構成した\code{Release}ビルドで計算した。スレッドはコア0から$T-1$に固定し（\env{OMP\_PROC\_BIND=close}）、3回の実行のうち最短の時間を示す。\textbf{絶対値は計算機によって変わる。読み取るべきは秒数ではなく、列どうしの比である。}この表は\file{tools/case\_runtimes.py --backends-only}で測定できる（\cref{sec:env:tools}）。
+測定した実時間を\Cref{tab:linsolve-timing}に示す。測定条件は次のとおりである。計算機はIntel Xeon CPU Max 9480を2基（それぞれ56コア、8 NUMAノード）搭載した1ノードである（\cref{tab:cases-runtimes}のケース実行時間は別の計算機で測った）。コンパイラーはGCC 11、OpenMPランタイムはLLVMの\file{libomp}（既定のビルド、\cref{sec:parallel:runtime}）を用い、\code{-DYUZEN\_WITH\_AMGCL=ON}で構成した\code{Release}ビルドで計算した。スレッドはコア0から$T-1$に固定し（\env{OMP\_PROC\_BIND=close}）、3回の実行のうち最短の時間を示す。\textbf{絶対値は計算機によって変わる。読み取るべきは秒数ではなく、列どうしの比である。}この表は\file{tools/case\_runtimes.py --backends-only}で測定できる（\cref{sec:env:tools}）。
 
 \begin{yzntable}{測定した実時間（Xeon Max 9480の1ノード、1ソケットのコア数まで。\cref{sec:parallel:cap}）。\label{tab:linsolve-timing}}{@{}L{0.24\textwidth} l d d@{}}
 \textsf{\bfseries ケース} & \textsf{\bfseries スレッド数} &

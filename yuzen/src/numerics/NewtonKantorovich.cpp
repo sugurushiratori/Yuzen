@@ -193,6 +193,18 @@ bool C_NewtonKantorovich::NKLoop(int &iter, double &resid_eq)
 		{
 			for(int i = 0; i < _phi_old.size(); ++i)
 				_phi_guess[i] = _phi_old[i] + r * (_phi_old[i] - _phi_old2[i]);
+			//  The ghosts of the extrapolated film are put back on the
+			//  boundary rows. The extrapolation moves a boundary row by r
+			//  times what it moved over the last step, and no correction
+			//  takes that back: what rounding left in the rows of a
+			//  FreshInlet over one step came back amplified by every
+			//  lengthening of the step after it, so that the third
+			//  difference across the inlet face grew from 1e-5 to 1 in units
+			//  of h/dx^3 over a run, and the capillary flux it carried
+			//  through the face, which the condition sets to zero, grew to
+			//  the size of the gravity flux there.
+			if(_reimposeBCOnGuess && _bcValuesA.size() == _phi_guess.size())
+				_crsA.SatisfyBCRows(_bcValuesA, _phi_guess);
 			_extrapMove = move;
 		}
 	}

@@ -176,6 +176,28 @@ bit-identical output (the shipped cases compared file by file).
 
 ### Fixed
 
+- **A `FreshInlet` lets in the film it holds at its face; the flux through
+  it no longer grows with the time.** The Newton iteration starts from the
+  film extrapolated from the last two steps (opt `extrap`, on by default),
+  whose ghost cells kept the boundary rows of an open edge only to
+  rounding, and no correction takes back what they miss by: every
+  lengthening of the step carried it on. The third difference across the
+  inlet face grew with the time, and with it a capillary flux through the
+  face that the condition sets to zero. On a film running down a wall into
+  a precursor (Weidner and Schwartz 1994), with the step lengthened over
+  four decades, the volume let in had grown by half by the time the front
+  had run four capillary lengths, and the film behind the capillary ridge
+  thickened (or, on another grid, drained) from the inlet. The ghosts of
+  the extrapolated film are now put back on the boundary rows, on runs
+  with a `FreshInlet`, an `Outlet` or a `Pinning` edge; a film running
+  down a wall from its travelling wave keeps it (ridge height to 1e-4,
+  speed to 2e-4), and a film fed through the inlet stays at the inlet's
+  thickness to 1e-12 (`tools/analytic.py inlet_steps`; it was 2e-6 there).
+  Runs with `Symmetry` and `Periodic` edges only are unchanged to the bit
+  (their ghosts are copies, which the extrapolation keeps exactly). The
+  open-edge checks shipped so far did not run long enough under a
+  lengthening step to see it.
+
 - **A run with a fixed step continued from its state file is the run
   straight through again after a shortened step.** The state file holds
   the steps already taken, but with `TimeStepControl.Enable = false` the

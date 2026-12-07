@@ -1401,6 +1401,42 @@ def check_solute_balance(workdir, exe, variant="UTOPIA", nx=100, dt=2.5e-4, T=0.
     return (v, 0.0 if variant == "none" else r), None
 
 
+def check_inlet_steps(workdir, exe, nx=200, T=1.2):
+    """The film of check_inlet_outlet with a wave on it instead of the bump
+    (0.25 um on 5 um, 0.25 mm long, a crest at the inlet), under the time
+    step control from a first step of 0.1 us, without the concentration.
+    The waves are carried out; the film behind them is the film the inlet
+    lets in. Returns the largest spread of the upstream half of the film,
+    max |h - h_1| / h_inlet over its cells, h_1 the first, over the outputs
+    after the start. (The Newton iteration started from the film
+    extrapolated from the last two steps, opt extrap, whose ghosts held the
+    boundary rows only to rounding, and every lengthening of the step
+    carried on what they missed by: the third difference across the inlet
+    face, and with it a capillary flux through the face, grew with the
+    time. Here the spread grew to 2e-6 by 1.5 s; on a film running down a
+    wall, with the step lengthened over four decades, the volume let in
+    doubled. The ghosts of the extrapolated film are put back on the
+    boundary rows: 1e-12.)"""
+    s = inlet_outlet_case(nx, 2.5e-4, T)
+    s = drop_section(s, "Initial.SurfaceShape.EllipseBump")
+    s = add_section(s, "Initial.SurfaceShape.PeriodicWave", {
+        "Order": "1", "CreateType": '"stack"', "Base": "0.5", "Amplitude": "0.025",
+        "Phase": arr(0.0, 0.0), "Wavelength": arr(0.25e-3, 1.0)}, "Initial.SurfaceShape")
+    s = edit_toml(s, {}, {"Physics.ConcField": {"Model": '"None"'},
+                          "Numerics": {"InitialDt": "1e-7", "EndTime": repr(T), "MaxSteps": "100000000"},
+                          "Numerics.TimeStepControl": {"Enable": "true", "Criterion": "1e-4",
+                                                       "MaxDtFactor": "1e10", "MinDt": "1e-15"}})
+    d = os.path.join(workdir, "inlet_steps_n%d" % nx)
+    rc, log = run(exe, d, "a", s, 900)
+    if rc != 0:
+        return None, "run failed: " + log[-400:]
+    spread = 0.0
+    for t, (f, nx_, ny, nz) in fields(os.path.join(d, "a"), T / 4)[1:]:
+        hh = f["HH"][1:-1]
+        spread = max(spread, max(abs(h - hh[0]) for h in hh[:nx // 2]) / f["HH"][0])
+    return spread, None
+
+
 def check_inlet_outlet(workdir, exe, nx=100, dt=2.5e-4, T=0.6):
     """A film on an incline, fed through a "FreshInlet" at x = 0 and drained
     through an "Outlet" at x = 1 mm, carries a bump of 1.5 um out of the
@@ -3123,6 +3159,8 @@ def plan():
          lambda: max(check_inlet_outlet(W, X, nx=100)[0][:2]), 0.0, 1e-12),
         ("inlet_outlet_left", "the same: film uniform again, c untouched, after the bump left",
          lambda: max(check_inlet_outlet(W, X, nx=100)[0][2:]), 0.0, 1e-3),
+        ("inlet_steps", "FreshInlet under step control: the film behind the waves is the inlet's",
+         lambda: check_inlet_steps(W, X)[0], 0.0, 1e-9),
         ("solute_balance", "... drying: max |VolErr|, |ResinVolErr| (UTOPIA, Koren, adaptive dt, no c)",
          lambda: open_balance([dict(variant=v) for v in ("UTOPIA", "Koren", "adaptive", "none")]),
          0.0, 1e-12),

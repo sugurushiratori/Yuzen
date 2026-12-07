@@ -668,6 +668,15 @@ void WellMixed_HeightEquationBase<T>::Build(Input &inp, C_Fluid *prop, C_TimeSte
 	_openEdges = false;
 	for(int d = 0; d < T::nDir; ++d)
 		_openEdges = _openEdges || BoundaryCondition::IsOpen(_boundary->TypeOfSide(d));
+	//  The boundary rows of an open or a pinned edge tie the ghosts to the
+	//  film by a four-point relation, with a value of its own at an inlet;
+	//  the start of the iteration is put back on them (C_NewtonKantorovich).
+	//  A Symmetry or Periodic ghost is a copy, which the extrapolation keeps
+	//  to the bit.
+	_reimposeBCOnGuess = false;
+	for(int d = 0; d < T::nDir; ++d)
+		_reimposeBCOnGuess = _reimposeBCOnGuess || BoundaryCondition::IsOpen(_boundary->TypeOfSide(d))
+		                     || _boundary->TypeOfSide(d) == BoundaryCondition::Pinning;
 
 	//Build the equation solver.
 	//This function calls SetMatrix internally, so it must come after every
@@ -721,6 +730,7 @@ void WellMixed_HeightEquationBase<T>::SetMatrixA()
 	{
 		//Set the boundary-condition part of the matrix (once, at initialization)
 		_boundary->Apply(_crsA, _Rhs, BoundaryCondition::Height, *_field);
+		if(_reimposeBCOnGuess) _bcValuesA = _Rhs;	// only its boundary rows are read
 		_bcAppliedToA = true;
 	}
 

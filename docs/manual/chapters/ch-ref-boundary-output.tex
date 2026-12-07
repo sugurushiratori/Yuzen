@@ -86,21 +86,22 @@ type that \key{Initial.SurfaceShape.EdgeBump} requires at its own
 \key{Location}.
 
 \paragraph{\val{"FreshInlet"}} An inflow boundary for liquid of constant
-composition: the concentration at the edge is held at its initial value, the
-thickness at the edge face is taken from the current film, and
-$\partial^3 h/\partial n^3 = 0$. Use it at the upstream end of a coating. The
-composition of what flows in is prescribed; how much flows in is decided by
-the film.
+composition and thickness: the concentration at the edge and the thickness at
+the edge face are held at their initial values, and
+$\partial^3 h/\partial n^3 = 0$. Use it at the upstream end of a coating. How
+much flows in follows from that thickness and the forces at the face: the
+capillary pressure carries nothing across it, and a body force carries the
+flux of the inlet's thickness.
 
 \begin{note}[\val{"FreshInlet"} has no keys, so the inlet state comes from \key{Initial}]
   There is no key anywhere in the file for the inlet thickness or the inlet
-  concentration. The prescribed values are the average of the two innermost
-  points at that edge --- taken from the \emph{current} field for the height
-  equation, and from the field snapshot saved when the boundary condition was
-  built (\code{\_field\_ini}) for the concentration equation. The inlet
-  therefore follows from your \key{Initial} block, and the concentration side
-  in particular is frozen at its initial value for the whole run. To change
-  what flows in, change the initial profile near that edge.
+  concentration. The prescribed values are the means of the two points either
+  side of the edge face in the field the run starts from: the film height
+  equation takes them when it first assembles its matrix, the concentration
+  equation from the field saved when the boundary condition was built
+  (\code{\_field\_ini}). The inlet therefore follows from your \key{Initial}
+  block, and both are frozen at their initial values for the whole run. To
+  change what flows in, change the initial profile near that edge.
 \end{note}
 
 \paragraph{\val{"Outlet"}} Free outflow: $\partial^2 h/\partial n^2 = 0$ and

@@ -95,7 +95,11 @@ def find_job(d):
 
 
 def main():
-    a, b = sys.argv[1], sys.argv[2]
+    args = [x for x in sys.argv[1:] if x != "--job" and (sys.argv.index(x) == 0 or sys.argv[sys.argv.index(x) - 1] != "--job")]
+    if "-h" in sys.argv or "--help" in sys.argv or len(args) < 2:
+        print("usage: compare.py <runA> <runB> [--job <JobName>]")
+        return 0 if ("-h" in sys.argv or "--help" in sys.argv) else 2
+    a, b = args[0], args[1]
     job = None
     if "--job" in sys.argv:
         job = sys.argv[sys.argv.index("--job") + 1]

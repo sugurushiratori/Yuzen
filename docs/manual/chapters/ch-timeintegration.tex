@@ -116,8 +116,12 @@ until the non-linearity itself is solved, rather than lagging it
 
 The iteration starts from the film extrapolated linearly from the last two
 steps, $\varphi^n + (\Delta t/\Delta t_{\mathrm{old}})(\varphi^n -
-\varphi^{n-1})$, unless that would leave a cell that has liquid without any;
-an attempt from it that fails is made once more from $\varphi^n$, at the same
+\varphi^{n-1})$, unless that would leave a cell that has liquid without any.
+On a run with an open or a pinned edge its ghost cells are then put back on
+the boundary rows: a correction keeps whatever the boundary rows hold, and
+the rounding the extrapolation left in them would otherwise be carried on
+with every lengthening of the step (\code{inlet\_steps},
+\cref{sec:verification:analytic}). An attempt from it that fails is made once more from $\varphi^n$, at the same
 step, before the step is cut or the run stopped (a source that turns on, a
 nozzle, is not in the last two steps). The linear solve of each pass is
 solved only as far as the progress of the iteration needs

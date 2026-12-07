@@ -10,8 +10,12 @@ written for someone deciding whether to download it.
 
 ## [Unreleased]
 
-Toward 1.1. Every input that 1.0.2 accepts runs unchanged, with
-bit-identical output (the shipped cases compared file by file).
+Toward 1.1. Every input that 1.0.2 accepts runs unchanged. The output of
+the shipped cases is bit-identical (compared file by file). Runs with a
+`FreshInlet`, an `Outlet` or a `Pinning` edge differ, by the correction of
+the inlet under Fixed. So do a fixed-step run continued from its state file
+after a shortened step (Fixed), and a run on which AMGCL's BiCGStab broke
+down (Changed).
 
 ### Added
 

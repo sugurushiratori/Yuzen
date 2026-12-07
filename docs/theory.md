@@ -808,9 +808,11 @@ enter the matrix in [`numerics.md`](numerics.md) §1.3.
 * **`FreshInlet`** — inflow. There is no key for the inlet state: the
   concentration at the boundary is held at the mean of the two points either
   side of the face in the field the boundary condition was built from, that is,
-  at its initial value for the whole run; the film height takes the same mean
-  from the current field, recomputed at every assembly, so the composition of
-  what arrives is fixed and its thickness follows the solution. It represents
+  at its initial value for the whole run; the film height at the face is held
+  likewise at the mean of the field the run starts from (taken when the matrix
+  is first assembled), with $`\partial^3 h/\partial n^3 = 0`$, so both the
+  composition and the thickness of what arrives are fixed, and the capillary
+  pressure carries nothing through the face. It represents
   liquid of constant composition arriving at the upstream end of a coating
   operation.
 * **`Outlet`** — free outflow. The high-order derivatives are set to zero so that

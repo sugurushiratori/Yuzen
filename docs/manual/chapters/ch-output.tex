@@ -85,7 +85,8 @@ taken again and the steps failed because they did not settle
 limited convection scheme, in a well-mixed run with a concentration the
 solute moved from above $c = 1$ and the solute cut there, in either model
 the solute moved into cells below $c = 0$ and the solute made up there
-(\cref{sec:ref-numerics:convection}), and the sum of the steps solved
+(\cref{sec:ref-numerics:convection}), with the Coriolis force the largest
+$h/\delta$ of the run (\cref{sec:terms:coriolis}), and the sum of the steps solved
 against the times the loop started and ended at) and ending info (elapsed
 time, date, time, and the termination type). The termination type is
 \code{normal} for a run that ended on one of the stops of
@@ -215,7 +216,9 @@ convection scheme run past a Courant number of one adds two lines, grep for
 \code{Courant number} (\cref{sec:ref-numerics:convection}); so does a
 well-mixed film that holds more solute than liquid and has some cut at
 $c = 1$, grep for \code{cut at c = 1}, and a film with less than no solute
-that has some made up at $c = 0$, grep for \code{made up at c = 0}. None of
+that has some made up at $c = 0$, grep for \code{made up at c = 0}. With the
+Coriolis force, a film that becomes thicker than the Ekman depth adds one,
+grep for \code{Ekman depth} (\cref{sec:terms:coriolis}). None of
 them stops the run. The stagnation notice is written once, for the first
 step cut for it; \file{JobInfo.txt} counts them all.
 

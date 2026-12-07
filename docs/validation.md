@@ -726,7 +726,7 @@ wavelength (0.25 mm) long. Selected results (the manual lists every check):
 | `inlet_outlet`, `solute_balance`, `_2d` | a bump carried out through an `Outlet`; the film drying (UTOPIA, Koren, adaptive step, no concentration); 2-D, uniform in y and open on all four sides: max \|`VolErr`\|, \|`ResinVolErr`\| | ≤ 1e-12 (1e-15 to 1.1e-14) |
 | `inlet_steps` | waves 0.25 mm long carried out through an `Outlet`, under the time-step control from a first step of 0.1 µs: the spread of the upstream half of the film, max \|h − h₁\| / h_inlet (2e-6 before the correction in CHANGELOG 1.1.0) | ≤ 1e-9 (1.3e-12) |
 | `nozzle_balance`, `nozzle_solute` | nozzles 1-D and 2-D, and `nozzle_1d_rotating` thickened a hundredfold | ≤ 1e-12 (1.3e-13) |
-| `nozzle_supplied` | the same with the liquid supplied at `Conc` (`ConcType = "supplied"`): `ResinVolErr` counts $`\int c_S S`$, and `VolErr`; on the thick film steps whose Newton correction stagnated are cut | ≤ 1e-12 (2e-13) |
+| `nozzle_supplied` | the same with the liquid supplied at `Conc` (`ConcType = "supplied"`): `ResinVolErr` counts $`\int c_S S`$, and `VolErr`; on the thick film steps whose Newton correction stagnated are cut | ≤ 1e-12 (2.9e-13) |
 | `nozzle_mixing` | liquid at `Conc` on a film that does not flow, whole domain and a small nozzle, 1-D and 2-D: $`c = (h_0 c_0 + S t\, c_S)/(h_0 + S t)`$; `"local"` keeps $`c_0`$ | ≤ 1e-12 (4.2e-15, rounding) |
 | `nozzle_arm`, `nozzle_area` | where a rotating nozzle puts the liquid; what a 2-D nozzle supplies on long thin cells | 2e-4 of the arm; 3.6e-3 |
 
@@ -1446,7 +1446,9 @@ evidence and you should supply your own.
   on an AMGCL build; its agreement and thread differences (§4.3) come from one
   case run by hand, and it is not bit-reproducible by construction.
 * **`FreshInlet` and `Outlet` are checked against each other** (mirrors,
-  transposes, 1-D against 2-D, balances), not against a known inflow.
+  transposes, 1-D against 2-D, balances), and against one known inflow only:
+  the film fed through an inlet under the step control (`inlet_steps`) and the
+  travelling wave of a film down a wall (§9.3).
 
 **Performance and scale.**
 

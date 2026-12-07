@@ -421,11 +421,11 @@ dimensionless numbers that does not cancel, all show up far above rounding.
 \code{wm2d\_nozzle\_mirror\_x} & the mirror, with the same nozzle & $2\times10^{-10}$ \\
 \code{wm\_1d\_vs\_2d} & 2-D, uniform and periodic in $y$ & 0 \\
 \code{wm\_1d\_vs\_2d\_koren} & the same with the Koren scheme for the concentration, whose limiter is settled at the answer of each step and whose explicit half is formed from the state the step starts from & 0 \\
-\code{wm\_io\_1d\_vs\_2d} & the same with a \val{"FreshInlet"} and an \val{"Outlet"} in $x$, the film's rim across the inlet & $4\times10^{-10}$ \\
-\code{wm\_io\_1d\_vs\_2d\_sym} & and with $y$ symmetric, so the inlet and outlet corners are walls & $9\times10^{-10}$ \\
-\code{wm\_io\_1d\_vs\_2d\_ymin} & the inlet run flowing along $+y$ from an inlet on Ymin, $x$ periodic & $9\times10^{-10}$ \\
-\code{wm\_io\_1d\_vs\_2d\_ymax\_sym} & along $-y$ from an inlet on Ymax, $x$ symmetric & $3\times10^{-10}$ \\
-\code{wm1d\_io\_mirror} & the 1-D inlet run mirrored, inlet at Xmax & $5\times10^{-10}$ \\
+\code{wm\_io\_1d\_vs\_2d} & the same with a \val{"FreshInlet"} and an \val{"Outlet"} in $x$, the film's rim across the inlet & $5.0\times10^{-10}$ \\
+\code{wm\_io\_1d\_vs\_2d\_sym} & and with $y$ symmetric, so the inlet and outlet corners are walls & $3.7\times10^{-10}$ \\
+\code{wm\_io\_1d\_vs\_2d\_ymin} & the inlet run flowing along $+y$ from an inlet on Ymin, $x$ periodic & $3.7\times10^{-10}$ \\
+\code{wm\_io\_1d\_vs\_2d\_ymax\_sym} & along $-y$ from an inlet on Ymax, $x$ symmetric & $5.0\times10^{-10}$ \\
+\code{wm1d\_io\_mirror} & the 1-D inlet run mirrored, inlet at Xmax & $7.4\times10^{-10}$ \\
 \code{wm1d\_shift} & a periodic film moved 13 cells round the domain & $1\times10^{-9}$ \\
 \code{wm2d\_shift} & the same in 2-D, 5 cells in $x$ and 7 in $y$ & $5\times10^{-10}$ \\
 \code{wm1d\_scales} & \key{TotalHeight} $\times 2.5$ and $L_0 = \SI{0.7}{\milli\metre}$ & $6\times10^{-9}$ \\
@@ -585,7 +585,7 @@ $1.5\hstar$, in the linear range (the unstable one grows 1.85 times).
 \code{conc\_undershoot}, \code{\_cz} & a front from $c = 0.7$ to 0.005 carried by the flow (UTOPIA, KK, Central4; UTOPIA in 2-D; \val{"CZ"} with UTOPIA): the undershoot below $c = 0$ filled from the cells around, $c \ge 0$, $|\code{ResinVolErr}|$ & $\le 10^{-12}$ ($1\times10^{-14}$) \\
 \code{wall\_balance\_cz}, \code{\_solute} & a \val{"CZ"} closed box with every term toward the walls: volume and solute, with and without evaporation & $\le 10^{-12}$ \\
 \code{leveling\_adaptive}, \code{\_cz} & leveling with an adaptive step: the decay at the reported times, and the clock against the sum of the steps solved & $5\times10^{-4}$ ($2.9\times10^{-4}$ at \key{Criterion} $=10^{-5}$); $10^{-12}$ \\
-\code{inlet\_outlet} & a bump carried out through an \val{"Outlet"}, the film fed through a \val{"FreshInlet"}, 100 cells: $\max|\code{VolErr}|$, $|\code{ResinVolErr}|$ & $\le 10^{-12}$ ($1.3\times10^{-15}$) \\
+\code{inlet\_outlet} & a bump carried out through an \val{"Outlet"}, the film fed through a \val{"FreshInlet"}, 100 cells: $\max|\code{VolErr}|$, $|\code{ResinVolErr}|$ & $\le 10^{-12}$ ($2.2\times10^{-15}$) \\
 \code{inlet\_outlet\_left} & the same: the film uniform again after the bump left & $3\times10^{-5}$ \\
 \code{inlet\_steps} & the same film with a wave \SI{0.25}{\milli\metre} long instead of the bump, under the step control from a first step of \SI{0.1}{\micro\second}, 200 cells: the spread of the upstream half, $\max|h - h_1|/h_\mathrm{inlet}$, after the waves left. Before the correction of 1.1.0 the extrapolated start of each step let the inlet face's boundary rows drift, and the capillary flux through the face grew with time ($2\times10^{-6}$ here) & $\le 10^{-9}$ ($1.3\times10^{-12}$) \\
 \code{solute\_balance} & the same film drying, UTOPIA, Koren, an adaptive step, and without the concentration: $\max|\code{VolErr}|$, $|\code{ResinVolErr}|$ & $\le 10^{-12}$ ($2.2\times10^{-15}$) \\
@@ -598,9 +598,9 @@ $1.5\hstar$, in the linear range (the unstable one grows 1.85 times).
 \code{wall\_balance}, \code{wall\_balance\_2d} & a closed box, gravity and rotation toward the walls, four convection schemes, every edge and corner: $|\code{VolErr}|$ & $\le 10^{-12}$ (about $10^{-14}$) \\
 \code{wall\_balance\_pinned}, \code{\_pinned\_2d} & the same with \val{"Pinning"} edges & $\le 10^{-12}$ \\
 \code{wall\_balance\_slip} & the four boxes above with Navier slip of \SI{3}{\micro\metre} & $\le 10^{-12}$ ($1.1\times10^{-14}$) \\
-\code{nozzle\_balance} & a nozzle with an adaptive step, 1-D and 2-D, and \file{nozzle\_1d\_rotating} with its arm turning, the film thickened a hundredfold: \code{VolErr} counts what it supplies & $\le 10^{-12}$ ($1\times10^{-13}$) \\
-\code{nozzle\_solute} & the same: \code{ResinVolErr} counts the solute that comes with it & $\le 10^{-12}$ ($1.3\times10^{-13}$) \\
-\code{nozzle\_supplied} & the same with the liquid supplied at \key{Conc} (\key{ConcType = "supplied"}): \code{ResinVolErr} counts $\int c_S S$, and \code{VolErr}; on the thick film steps whose Newton correction stagnated are cut & $\le 10^{-12}$ ($2\times10^{-13}$) \\
+\code{nozzle\_balance} & a nozzle with an adaptive step, 1-D and 2-D, and \file{nozzle\_1d\_rotating} with its arm turning, the film thickened a hundredfold: \code{VolErr} counts what it supplies & $\le 10^{-12}$ ($1.3\times10^{-13}$) \\
+\code{nozzle\_solute} & the same: \code{ResinVolErr} counts the solute that comes with it & $\le 10^{-12}$ ($9.6\times10^{-14}$) \\
+\code{nozzle\_supplied} & the same with the liquid supplied at \key{Conc} (\key{ConcType = "supplied"}): \code{ResinVolErr} counts $\int c_S S$, and \code{VolErr}; on the thick film steps whose Newton correction stagnated are cut & $\le 10^{-12}$ ($2.9\times10^{-13}$) \\
 \code{nozzle\_mixing} & liquid at \key{Conc} on a film that does not flow, over the whole domain and under a small nozzle, 1-D and 2-D: $c$ against \cref{eq:source-mixing}; with \val{"local"}, $c = c_0$ & $\le 10^{-12}$ ($4.2\times10^{-15}$) \\
 \code{nozzle\_arm} & where a rotating nozzle puts the liquid: steady turn and stop & $2\times10^{-4}$ of the arm \\
 \code{nozzle\_area} & a fixed 2-D nozzle on near-square cells and on cells 11 and 20 times longer one way than the other: what it supplies against \key{InletRate} $\pi R^2 t$ & $3.6\times10^{-3}$ (its area from $20\times20$ points a cell) \\

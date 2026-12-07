@@ -77,17 +77,21 @@ step toward a verification is known, it is named.
     2-D. With slip the face mobility vanishes only at first order on a dry
     side (\cref{sec:disc:positivity-slip}).
   \item \textbf{The viscosity laws of 1.1 are verified against solutions of
-    the same model, not against experiment or the literature.} Ellis and
+    the same model and against published solutions, not against experiment.} Ellis and
     Carreau converge at second order in the manufactured solutions with every
     term, their Jacobian matches finite differences, and the spin-off of a
     uniform film converges to the characteristics of the same equation
     (\cref{sec:verification:mms,sec:verification:independent}); the gravity
     current is compared with the power-law similarity solution, a limit of
-    Carreau rather than Carreau itself. The figures of Jenekhe and Schuldt or
-    of Lawrence and Zhou for spin coating have not been reproduced. The
-    quadrature of the factors is good to $10^{-5}$ and to $1.1\times10^{-4}$
-    at worst, with $\mu_\infty$ at a shear rate $10^4/\lambda$
-    (\cref{sec:terms:rheology}). \val{"CZ"} is not combined with them.
+    Carreau rather than Carreau itself. The spin-off of Jenekhe and Schuldt and
+    of Acrivos, Shah and Petersen and the Ellis film of Weidner and Schwartz
+    are compared with references of their own, each checked against the paper
+    (\cref{sec:verification:literature}); the spin coating of Lawrence and
+    Zhou has not been reproduced. The quadrature of the factors is good to
+    $2\times10^{-6}$ for Ellis, to $10^{-5}$ for Carreau and to
+    $1.1\times10^{-4}$ at worst, with $\mu_\infty$ at a shear rate
+    $10^4/\lambda$ (\cref{sec:terms:rheology}). \val{"CZ"} is not combined
+    with them.
   \item \textbf{The Coriolis factors are verified by the manufactured solution
     and the steady radial film only.} The inertia of the film is otherwise
     left out, so the regime the factors are for --- a film about an Ekman
@@ -195,13 +199,15 @@ step toward a verification is known, it is named.
     \val{"amgcl"} can never join it: it is not bit-reproducible by
     construction.
   \item \textbf{\val{"FreshInlet"} and \val{"Outlet"} are checked against
-    each other, not against a known inflow.} The values an inlet imposes and
+    each other and against one travelling wave.} The values an inlet imposes and
     its behavior on every edge are checked against a mirrored or transposed
     run and against 1-D (\cref{sec:verification:bcio,tab:equivalence}), and
     the volume and solute balances through them, to rounding, against the
-    face fluxes the steps put through them (\cref{sec:verification:analytic});
-    there is no comparison with a
-    problem whose inflow profile is known analytically. The inlet holds the
+    face fluxes the steps put through them (\cref{sec:verification:analytic}).
+    A film fed through an inlet stays at the inlet's thickness under the step
+    control (\code{inlet\_steps}), and an Ellis film run down a wall from its
+    travelling wave keeps it (\cref{sec:verification:literature}); there is
+    no other problem whose inflow is known analytically. The inlet holds the
     mean of the two points either side of its face of the initial field,
     which differs from its cubic interpolation by $O(\Delta x^2)$ where the
     initial profile is not linear. \val{"CZ"} refuses \val{"FreshInlet"}.

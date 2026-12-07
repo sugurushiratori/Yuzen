@@ -354,11 +354,11 @@ $6\times10^{-15}$、二つの実行の差は$6\times10^{-16}$）の差が出る�
 \code{wm2d\_nozzle\_mirror\_x} & 同じノズルを含む鏡映 & $2\times10^{-10}$ \\
 \code{wm\_1d\_vs\_2d} & 2次元、$y$方向に一様かつ周期 & 0 \\
 \code{wm\_1d\_vs\_2d\_koren} & 同上、濃度にKorenスキームを使用。リミッターは各ステップの解で確定させ、陽的な半分はステップ開始時の状態から作る & 0 \\
-\code{wm\_io\_1d\_vs\_2d} & 同上、$x$方向に\val{"FreshInlet"}と\val{"Outlet"}、膜の縁が流入口をまたぐ & $4\times10^{-10}$ \\
-\code{wm\_io\_1d\_vs\_2d\_sym} & さらに$y$を対称とし、流入口と流出口の角を壁とする & $9\times10^{-10}$ \\
-\code{wm\_io\_1d\_vs\_2d\_ymin} & 流入のある実行を、Yminの流入口から$+y$方向へ流す。$x$は周期 & $9\times10^{-10}$ \\
-\code{wm\_io\_1d\_vs\_2d\_ymax\_sym} & Ymaxの流入口から$-y$方向へ流す。$x$は対称 & $3\times10^{-10}$ \\
-\code{wm1d\_io\_mirror} & 1次元の流入のある実行を鏡映し、流入口をXmaxに置く & $5\times10^{-10}$ \\
+\code{wm\_io\_1d\_vs\_2d} & 同上、$x$方向に\val{"FreshInlet"}と\val{"Outlet"}、膜の縁が流入口をまたぐ & $5.0\times10^{-10}$ \\
+\code{wm\_io\_1d\_vs\_2d\_sym} & さらに$y$を対称とし、流入口と流出口の角を壁とする & $3.7\times10^{-10}$ \\
+\code{wm\_io\_1d\_vs\_2d\_ymin} & 流入のある実行を、Yminの流入口から$+y$方向へ流す。$x$は周期 & $3.7\times10^{-10}$ \\
+\code{wm\_io\_1d\_vs\_2d\_ymax\_sym} & Ymaxの流入口から$-y$方向へ流す。$x$は対称 & $5.0\times10^{-10}$ \\
+\code{wm1d\_io\_mirror} & 1次元の流入のある実行を鏡映し、流入口をXmaxに置く & $7.4\times10^{-10}$ \\
 \code{wm1d\_shift} & 周期的な膜を領域内で 13セルずらす & $1\times10^{-9}$ \\
 \code{wm2d\_shift} & 同上を 2次元で、$x$に 5セル、$y$に 7セル & $5\times10^{-10}$ \\
 \code{wm1d\_scales} & \key{TotalHeight} $\times 2.5$、$L_0 = \SI{0.7}{\milli\metre}$ & $6\times10^{-9}$ \\
@@ -510,7 +510,7 @@ $\omega = -\tfrac13 H_0^3k^2\bigl(k^2 + \Bo - \Dpn\,\Pihat'(H_0)\bigr)$と書け
 \code{conc\_undershoot}、\code{\_cz} & 流れで運ばれる$c = 0.7$から 0.005への前線（UTOPIA、KK、Central4。2次元でUTOPIA。\val{"CZ"}でUTOPIA）。$c = 0$を下回った分は周囲のセルから補う。$c \ge 0$と$|\code{ResinVolErr}|$ & $\le 10^{-12}$（$1\times10^{-14}$） \\
 \code{wall\_balance\_cz}、\code{\_solute} & すべての項が壁に向かう\val{"CZ"}の閉じた箱。体積と溶質、蒸発の有無 & $\le 10^{-12}$ \\
 \code{leveling\_adaptive}、\code{\_cz} & 適応刻みでのレベリング。報告された時刻での減衰と、時計と求解した刻みの和との比較 & $5\times10^{-4}$（\key{Criterion} $=10^{-5}$で$2.9\times10^{-4}$）。$10^{-12}$ \\
-\code{inlet\_outlet} & \val{"Outlet"}から運び出される隆起と、\val{"FreshInlet"}から供給される膜。100セル。$\max|\code{VolErr}|$、$|\code{ResinVolErr}|$ & $\le 10^{-12}$（$1.3\times10^{-15}$） \\
+\code{inlet\_outlet} & \val{"Outlet"}から運び出される隆起と、\val{"FreshInlet"}から供給される膜。100セル。$\max|\code{VolErr}|$、$|\code{ResinVolErr}|$ & $\le 10^{-12}$（$2.2\times10^{-15}$） \\
 \code{inlet\_outlet\_left} & 同上。隆起が去った後に膜が再び一様になること & $3\times10^{-5}$ \\
 \code{inlet\_steps} & 同じ膜で、隆起の代わりに波長\SI{0.25}{\milli\metre}の波を置き、最初の時間刻み\SI{0.1}{\micro\second}から時間刻み制御で解く。200セル。波が去った後の上流側半分のばらつき$\max|h - h_1|/h_\mathrm{inlet}$。1.1.0で修正する前は、各ステップの外挿した初期値によって流入面の境界行がずれていき、流入面を通る毛管流束が時間とともに増えていた（ここでは$2\times10^{-6}$） & $\le 10^{-9}$（$1.3\times10^{-12}$） \\
 \code{solute\_balance} & 同じ膜を乾燥させる。UTOPIA、Koren、適応刻み、濃度なし。$\max|\code{VolErr}|$、$|\code{ResinVolErr}|$ & $\le 10^{-12}$（$2.2\times10^{-15}$） \\
@@ -523,9 +523,9 @@ $\omega = -\tfrac13 H_0^3k^2\bigl(k^2 + \Bo - \Dpn\,\Pihat'(H_0)\bigr)$と書け
 \code{wall\_balance}、\code{wall\_balance\_2d} & 閉じた箱。壁に向かう重力と回転、四つの対流スキーム、すべての辺と角。$|\code{VolErr}|$ & $\le 10^{-12}$（約$10^{-14}$） \\
 \code{wall\_balance\_pinned}、\code{\_pinned\_2d} & 同上を\val{"Pinning"}の辺で & $\le 10^{-12}$ \\
 \code{wall\_balance\_slip} & 上の四つの箱に\SI{3}{\micro\metre}のNavierすべりを加えたもの & $\le 10^{-12}$（$1.1\times10^{-14}$） \\
-\code{nozzle\_balance} & 適応刻みのノズル（1次元と 2次元）と、アームが回転する\file{nozzle\_1d\_rotating}。膜厚は百倍になる。\code{VolErr}に供給量を含める & $\le 10^{-12}$（$1\times10^{-13}$） \\
-\code{nozzle\_solute} & 同上。\code{ResinVolErr}に、供給とともに入る溶質を含める & $\le 10^{-12}$（$1.3\times10^{-13}$） \\
-\code{nozzle\_supplied} & 同上を、\key{Conc}の濃度の液を供給して（\key{ConcType = "supplied"}）。\code{ResinVolErr}に$\int c_S S$を含め、\code{VolErr}も確認。厚い膜ではニュートン修正量が停滞したステップを切り詰める & $\le 10^{-12}$（$2\times10^{-13}$） \\
+\code{nozzle\_balance} & 適応刻みのノズル（1次元と 2次元）と、アームが回転する\file{nozzle\_1d\_rotating}。膜厚は百倍になる。\code{VolErr}に供給量を含める & $\le 10^{-12}$（$1.3\times10^{-13}$） \\
+\code{nozzle\_solute} & 同上。\code{ResinVolErr}に、供給とともに入る溶質を含める & $\le 10^{-12}$（$9.6\times10^{-14}$） \\
+\code{nozzle\_supplied} & 同上を、\key{Conc}の濃度の液を供給して（\key{ConcType = "supplied"}）。\code{ResinVolErr}に$\int c_S S$を含め、\code{VolErr}も確認。厚い膜ではニュートン修正量が停滞したステップを切り詰める & $\le 10^{-12}$（$2.9\times10^{-13}$） \\
 \code{nozzle\_mixing} & 流れのない膜に\key{Conc}の液を、領域全体と小さなノズルの下に供給（1次元と 2次元）。$c$と\cref{eq:source-mixing}の比較。\val{"local"}では$c = c_0$ & $\le 10^{-12}$（$4.2\times10^{-15}$） \\
 \code{nozzle\_arm} & 回転するノズルが液を置く位置。定常回転と停止 & アーム長の$2\times10^{-4}$ \\
 \code{nozzle\_area} & ほぼ正方形のセルと、一方向に他方向の 11倍および 20倍長いセルの上に固定した 2次元ノズル。供給量と\key{InletRate} $\pi R^2 t$の比較 & $3.6\times10^{-3}$（面積はセルあたり$20\times20$点で評価） \\

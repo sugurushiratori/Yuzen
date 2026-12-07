@@ -730,7 +730,6 @@ void WellMixed_HeightEquationBase<T>::SetMatrixA()
 	{
 		//Set the boundary-condition part of the matrix (once, at initialization)
 		_boundary->Apply(_crsA, _Rhs, BoundaryCondition::Height, *_field);
-		if(_reimposeBCOnGuess) _bcValuesA = _Rhs;	// only its boundary rows are read
 		_bcAppliedToA = true;
 	}
 

@@ -203,8 +203,25 @@ bool C_NewtonKantorovich::NKLoop(int &iter, double &resid_eq)
 			//  of h/dx^3 over a run, and the capillary flux it carried
 			//  through the face, which the condition sets to zero, grew to
 			//  the size of the gravity flux there.
-			if(_reimposeBCOnGuess && _bcValuesA.size() == _phi_guess.size())
+			//  The values the rows are put back on are those the film of the
+			//  step before holds, A_bc phi^n. The right-hand sides A was
+			//  assembled with are the plain means of the two points either side
+			//  of an inlet face, which the ghosts filled at the start meet only
+			//  to O(dx^2): an inlet put back on them was held 6e-5 of the film
+			//  off its own thickness.
+			if(_reimposeBCOnGuess)
+			{
+				if(_bcValuesA.size() != _phi_old.size()) _bcValuesA.resize(_phi_old.size());
+				for(int i = 0; i < _crsA.RowSize(); ++i)
+				{
+					if(!_crsA.IsBC(i)) continue;
+					double v = 0;
+					for(int jj = 0; jj < _crsA.NonZero(i); ++jj)
+						v += _crsA.Element(i, jj) * _phi_old[_crsA.Jcol(i, jj)];
+					_bcValuesA[i] = v;
+				}
 				_crsA.SatisfyBCRows(_bcValuesA, _phi_guess);
+			}
 			_extrapMove = move;
 		}
 	}

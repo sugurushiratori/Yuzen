@@ -166,7 +166,7 @@ down (Changed).
   - an Ellis film down a vertical wall (Weidner and Schwartz 1994).
     Their contact-line front is reproduced by shooting. Yuzen runs from
     the travelling wave of its own precursor model and keeps it: ridge
-    height to 1e-4, speed to 2e-4.
+    height to 2e-4, speed to 1.2e-4.
 
   Each reference is checked against the paper. The tool prints numbers
   only and does not reproduce the papers' figures.
@@ -211,11 +211,13 @@ down (Changed).
   four decades, the volume let in had grown by half by the time the front
   had run four capillary lengths, and the film behind the capillary ridge
   thickened (or, on another grid, drained) from the inlet. The ghosts of
-  the extrapolated film are now put back on the boundary rows, on runs
-  with a `FreshInlet`, an `Outlet` or a `Pinning` edge; a film running
-  down a wall from its travelling wave keeps it (ridge height to 1e-4,
-  speed to 2e-4), and a film fed through the inlet stays at the inlet's
-  thickness to 1e-12 (`tools/analytic.py inlet_steps`; it was 2e-6 there).
+  the extrapolated film are now put back on the boundary rows, at the
+  values the film of the step before holds there, on runs with a
+  `FreshInlet`, an `Outlet` or a `Pinning` edge; a film running
+  down a wall from its travelling wave keeps it (ridge height to 2e-4,
+  speed to 1.2e-4), and a film fed through the inlet stays at the inlet's
+  thickness to 1e-11, with the extrapolated start or without it
+  (`tools/analytic.py inlet_steps`; it was 2e-6 there).
   Runs with `Symmetry` and `Periodic` edges only are unchanged to the bit
   (their ghosts are copies, which the extrapolation keeps exactly). The
   open-edge checks shipped so far did not run long enough under a

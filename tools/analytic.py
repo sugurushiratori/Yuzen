@@ -1406,17 +1406,22 @@ def check_inlet_steps(workdir, exe, nx=200, T=1.2):
     (0.25 um on 5 um, 0.25 mm long, a crest at the inlet), under the time
     step control from a first step of 0.1 us, without the concentration.
     The waves are carried out; the film behind them is the film the inlet
-    lets in. Returns the largest spread of the upstream half of the film,
-    max |h - h_1| / h_inlet over its cells, h_1 the first, over the outputs
-    after the start. (The Newton iteration started from the film
-    extrapolated from the last two steps, opt extrap, whose ghosts held the
-    boundary rows only to rounding, and every lengthening of the step
-    carried on what they missed by: the third difference across the inlet
-    face, and with it a capillary flux through the face, grew with the
-    time. Here the spread grew to 2e-6 by 1.5 s; on a film running down a
-    wall, with the step lengthened over four decades, the volume let in
-    doubled. The ghosts of the extrapolated film are put back on the
-    boundary rows: 1e-12.)"""
+    lets in. Run twice: as by default, and with the Newton iteration started
+    from the film of the step before (YUZEN_OPT=-extrap). Returns the larger
+    of the spread of the upstream half of the film, max |h - h_1| / h_1 over
+    its cells, h_1 the first, over the outputs after the start, and the
+    largest difference of the two runs' films at the end, over the film.
+    (The iteration started from the film extrapolated from the last two
+    steps, whose ghosts held the boundary rows only to rounding, and every
+    lengthening of the step carried on what they missed by: the third
+    difference across the inlet face, and with it a capillary flux through
+    the face, grew with the time; the spread grew to 2e-6 by 1.5 s here, and
+    on a film running down a wall, with the step lengthened over four
+    decades, the volume let in grew by half. The ghosts of the extrapolated
+    film are put back on the boundary rows: at the right-hand sides A was
+    assembled with, the inlet was held 6.4e-5 off its own thickness, and the
+    two runs differed by that; at the values the film of the step before
+    holds, 1e-11.)"""
     s = inlet_outlet_case(nx, 2.5e-4, T)
     s = drop_section(s, "Initial.SurfaceShape.EllipseBump")
     s = add_section(s, "Initial.SurfaceShape.PeriodicWave", {
@@ -1426,15 +1431,28 @@ def check_inlet_steps(workdir, exe, nx=200, T=1.2):
                           "Numerics": {"InitialDt": "1e-7", "EndTime": repr(T), "MaxSteps": "100000000"},
                           "Numerics.TimeStepControl": {"Enable": "true", "Criterion": "1e-4",
                                                        "MaxDtFactor": "1e10", "MinDt": "1e-15"}})
-    d = os.path.join(workdir, "inlet_steps_n%d" % nx)
-    rc, log = run(exe, d, "a", s, 900)
-    if rc != 0:
-        return None, "run failed: " + log[-400:]
-    spread = 0.0
-    for t, (f, nx_, ny, nz) in fields(os.path.join(d, "a"), T / 4)[1:]:
-        hh = f["HH"][1:-1]
-        spread = max(spread, max(abs(h - hh[0]) for h in hh[:nx // 2]) / f["HH"][0])
-    return spread, None
+    finals, spread = [], 0.0
+    saved = os.environ.get("YUZEN_OPT")
+    for opt in (saved, "-extrap"):
+        if opt is None:
+            os.environ.pop("YUZEN_OPT", None)
+        else:
+            os.environ["YUZEN_OPT"] = opt
+        d = os.path.join(workdir, "inlet_steps_n%d%s" % (nx, "_noextrap" if opt == "-extrap" else ""))
+        rc, log = run(exe, d, "a", s, 900)
+        if saved is None:
+            os.environ.pop("YUZEN_OPT", None)
+        else:
+            os.environ["YUZEN_OPT"] = saved
+        if rc != 0:
+            return None, "run failed: " + log[-400:]
+        out = fields(os.path.join(d, "a"), T / 4)
+        for t, (f, nx_, ny, nz) in out[1:]:
+            hh = f["HH"][1:-1]
+            spread = max(spread, max(abs(h - hh[0]) for h in hh[:nx // 2]) / hh[0])
+        finals.append(out[-1][1][0]["HH"])
+    diff = max(abs(a - b) for a, b in zip(*finals)) / max(finals[0])
+    return max(spread, diff), None
 
 
 def check_inlet_outlet(workdir, exe, nx=100, dt=2.5e-4, T=0.6):
@@ -3183,7 +3201,7 @@ def plan():
          lambda: max(check_inlet_outlet(W, X, nx=100)[0][:2]), 0.0, 1e-12),
         ("inlet_outlet_left", "the same: film uniform again, c untouched, after the bump left",
          lambda: max(check_inlet_outlet(W, X, nx=100)[0][2:]), 0.0, 1e-3),
-        ("inlet_steps", "FreshInlet under step control: the film behind the waves is the inlet's",
+        ("inlet_steps", "FreshInlet under step control: the film behind the waves is the inlet's, extrap or not",
          lambda: check_inlet_steps(W, X)[0], 0.0, 1e-9),
         ("solute_balance", "... drying: max |VolErr|, |ResinVolErr| (UTOPIA, Koren, adaptive dt, no c)",
          lambda: open_balance([dict(variant=v) for v in ("UTOPIA", "Koren", "adaptive", "none")]),

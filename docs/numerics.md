@@ -404,10 +404,12 @@ itself is solved (`numerics/NewtonKantorovich.cpp`). One iteration has five stag
 
 The iteration starts from the film extrapolated from the last two steps,
 φⁿ + (dt/dt_old)(φⁿ − φⁿ⁻¹), unless that would leave a cell that has liquid without any. With an
-open or a pinned edge its ghost cells are put back on the boundary rows (`SatisfyBCRows` with the
-right-hand sides of A's boundary rows): a correction keeps whatever the boundary rows hold, and the
+open or a pinned edge its ghost cells are put back on the boundary rows, at the values φⁿ holds there
+(`SatisfyBCRows` with A_bc φⁿ): a correction keeps whatever the boundary rows hold, and the
 rounding the extrapolation left there was carried on with every lengthening of the step (1.0.x;
-`inlet_steps`). An attempt from it that fails is made once more from φⁿ at the same step, before the step is cut or the run
+`inlet_steps`). The right-hand sides A was assembled with will not do: at an inlet they are the
+plain mean of the two points either side of the face, which the ghosts filled at the start meet only
+to O(dx²), and the inlet was held 6e-5 off its own thickness. An attempt from it that fails is made once more from φⁿ at the same step, before the step is cut or the run
 stopped (a nozzle that turns on is not in the last two steps). Each pass's linear solve is solved
 only as far as the iteration needs (§7.1, Eisenstat-Walker). The two cut the Newton iterations by up
 to a third and the linear iterations by up to 38 % on the cases measured; the convergence tests

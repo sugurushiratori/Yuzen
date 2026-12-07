@@ -724,7 +724,7 @@ wavelength (0.25 mm) long. Selected results (the manual lists every check):
 | `wall_balance`, `_2d`, `_pinned`, `_cz`, `_slip` | closed boxes, every term toward the walls, four schemes, every edge and corner (`_slip`: with Navier slip of 3 µm) | ≤ 1e-12 |
 | `leveling_adaptive`, `_cz` | adaptive step: decay at the reported times; clock against the sum of the steps solved | 5e-4; 1e-12 |
 | `inlet_outlet`, `solute_balance`, `_2d` | a bump carried out through an `Outlet`; the film drying (UTOPIA, Koren, adaptive step, no concentration); 2-D, uniform in y and open on all four sides: max \|`VolErr`\|, \|`ResinVolErr`\| | ≤ 1e-12 (1e-15 to 1.1e-14) |
-| `inlet_steps` | waves 0.25 mm long carried out through an `Outlet`, under the time-step control from a first step of 0.1 µs: the spread of the upstream half of the film, max \|h − h₁\| / h_inlet (2e-6 before the correction in CHANGELOG 1.1.0) | ≤ 1e-9 (1.3e-12) |
+| `inlet_steps` | waves 0.25 mm long carried out through an `Outlet`, under the time-step control from a first step of 0.1 µs, with the Newton start extrapolated (the default) and from the step before (`YUZEN_OPT=-extrap`): the spread of the upstream half of the film, max \|h − h₁\| / h₁, and the difference of the two runs' films at the end (2e-6 and 6.4e-5 before the corrections in CHANGELOG 1.1.0) | ≤ 1e-9 (6.9e-12) |
 | `nozzle_balance`, `nozzle_solute` | nozzles 1-D and 2-D, and `nozzle_1d_rotating` thickened a hundredfold | ≤ 1e-12 (1.3e-13) |
 | `nozzle_supplied` | the same with the liquid supplied at `Conc` (`ConcType = "supplied"`): `ResinVolErr` counts $`\int c_S S`$, and `VolErr`; on the thick film steps whose Newton correction stagnated are cut | ≤ 1e-12 (2.9e-13) |
 | `nozzle_mixing` | liquid at `Conc` on a film that does not flow, whole domain and a small nozzle, 1-D and 2-D: $`c = (h_0 c_0 + S t\, c_S)/(h_0 + S t)`$; `"local"` keeps $`c_0`$ | ≤ 1e-12 (4.2e-15, rounding) |
@@ -883,12 +883,14 @@ runs it 4 capillary lengths:
 
 | Cells (Δx̂) | Ridge height | Speed / U | Shape against the wave | Last two outputs |
 |---|---|---|---|---|
-| 5250 (0.004) | 1.62097 | 1.00014 | 1.1e-4 | 2.4e-5 |
-| 10500 (0.002) | 1.62093 | 1.00014 | 1.6e-4 | 2.6e-5 |
+| 5250 (0.004) | 1.62095 | 1.00011 | 3.1e-4 | 5.1e-5 |
+| 10500 (0.002) | 1.62091 | 1.00012 | 3.2e-4 | 5.2e-5 |
 
-The two grids agree with each other more closely (4e-5) than with the wave
-(1e-4), so what is left is not the spatial error. It is the tolerance of the
-step control (1e-4), or the wave's tail cut at the inlet (3e-4). This
+The ridge of the two grids differs by 4e-5, and from the wave's by 1.3e-4
+and 1.7e-4; the shape is the wave's to the 3e-4 by which its tail is cut at
+the inlet: the inlet holds the wave's film there, 1.0003, and the film
+behind the ridge is that much thicker than the wave's 1. What is left is
+not the spatial error. This
 comparison found the fault in the `FreshInlet` corrected in 1.1.0
 (`inlet_steps`, §9): the inflow grew with time, and the film behind the
 ridge thickened from the inlet, or on another grid drained.

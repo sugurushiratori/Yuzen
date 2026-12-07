@@ -206,13 +206,13 @@ protected:
 
 	virtual int Solve(int &iter, double &resid);
 
-	//  The right-hand sides of the boundary rows of A (BoundaryCondition::
-	//  Height) and whether the start of the iteration must be put back on
-	//  them. A correction satisfies the boundary rows with a right-hand side
-	//  of zero, so the film keeps whatever its boundary rows hold; the film
+	//  Whether the start of the iteration must be put back on the boundary
+	//  rows of A, and the values it is put back on (a workspace: A_bc phi^n).
+	//  A correction satisfies the boundary rows with a right-hand side of
+	//  zero, so the film keeps whatever its boundary rows hold; the film
 	//  extrapolated from the last two steps (opt extrap) holds them only to
 	//  rounding, and the rounding of the step before is carried on with the
-	//  ratio of the steps (see NKLoop). The derived class fills these in
+	//  ratio of the steps (see NKLoop). The derived class sets the flag
 	//  where a boundary row ties more than a ghost to its mirror.
 	Vector<double> _bcValuesA;
 	bool _reimposeBCOnGuess;

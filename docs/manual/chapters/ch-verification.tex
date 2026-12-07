@@ -422,10 +422,10 @@ dimensionless numbers that does not cancel, all show up far above rounding.
 \code{wm\_1d\_vs\_2d} & 2-D, uniform and periodic in $y$ & 0 \\
 \code{wm\_1d\_vs\_2d\_koren} & the same with the Koren scheme for the concentration, whose limiter is settled at the answer of each step and whose explicit half is formed from the state the step starts from & 0 \\
 \code{wm\_io\_1d\_vs\_2d} & the same with a \val{"FreshInlet"} and an \val{"Outlet"} in $x$, the film's rim across the inlet & $5.0\times10^{-10}$ \\
-\code{wm\_io\_1d\_vs\_2d\_sym} & and with $y$ symmetric, so the inlet and outlet corners are walls & $3.7\times10^{-10}$ \\
+\code{wm\_io\_1d\_vs\_2d\_sym} & and with $y$ symmetric, so the inlet and outlet corners are walls & $5.0\times10^{-10}$ \\
 \code{wm\_io\_1d\_vs\_2d\_ymin} & the inlet run flowing along $+y$ from an inlet on Ymin, $x$ periodic & $3.7\times10^{-10}$ \\
 \code{wm\_io\_1d\_vs\_2d\_ymax\_sym} & along $-y$ from an inlet on Ymax, $x$ symmetric & $5.0\times10^{-10}$ \\
-\code{wm1d\_io\_mirror} & the 1-D inlet run mirrored, inlet at Xmax & $7.4\times10^{-10}$ \\
+\code{wm1d\_io\_mirror} & the 1-D inlet run mirrored, inlet at Xmax & $5.0\times10^{-10}$ \\
 \code{wm1d\_shift} & a periodic film moved 13 cells round the domain & $1\times10^{-9}$ \\
 \code{wm2d\_shift} & the same in 2-D, 5 cells in $x$ and 7 in $y$ & $5\times10^{-10}$ \\
 \code{wm1d\_scales} & \key{TotalHeight} $\times 2.5$ and $L_0 = \SI{0.7}{\milli\metre}$ & $6\times10^{-9}$ \\
@@ -585,9 +585,9 @@ $1.5\hstar$, in the linear range (the unstable one grows 1.85 times).
 \code{conc\_undershoot}, \code{\_cz} & a front from $c = 0.7$ to 0.005 carried by the flow (UTOPIA, KK, Central4; UTOPIA in 2-D; \val{"CZ"} with UTOPIA): the undershoot below $c = 0$ filled from the cells around, $c \ge 0$, $|\code{ResinVolErr}|$ & $\le 10^{-12}$ ($1\times10^{-14}$) \\
 \code{wall\_balance\_cz}, \code{\_solute} & a \val{"CZ"} closed box with every term toward the walls: volume and solute, with and without evaporation & $\le 10^{-12}$ \\
 \code{leveling\_adaptive}, \code{\_cz} & leveling with an adaptive step: the decay at the reported times, and the clock against the sum of the steps solved & $5\times10^{-4}$ ($2.9\times10^{-4}$ at \key{Criterion} $=10^{-5}$); $10^{-12}$ \\
-\code{inlet\_outlet} & a bump carried out through an \val{"Outlet"}, the film fed through a \val{"FreshInlet"}, 100 cells: $\max|\code{VolErr}|$, $|\code{ResinVolErr}|$ & $\le 10^{-12}$ ($2.2\times10^{-15}$) \\
+\code{inlet\_outlet} & a bump carried out through an \val{"Outlet"}, the film fed through a \val{"FreshInlet"}, 100 cells: $\max|\code{VolErr}|$, $|\code{ResinVolErr}|$ & $\le 10^{-12}$ ($1.6\times10^{-15}$) \\
 \code{inlet\_outlet\_left} & the same: the film uniform again after the bump left & $3\times10^{-5}$ \\
-\code{inlet\_steps} & the same film with a wave \SI{0.25}{\milli\metre} long instead of the bump, under the step control from a first step of \SI{0.1}{\micro\second}, 200 cells: the spread of the upstream half, $\max|h - h_1|/h_\mathrm{inlet}$, after the waves left. Before the correction of 1.1.0 the extrapolated start of each step let the inlet face's boundary rows drift, and the capillary flux through the face grew with time ($2\times10^{-6}$ here) & $\le 10^{-9}$ ($1.3\times10^{-12}$) \\
+\code{inlet\_steps} & the same film with a wave \SI{0.25}{\milli\metre} long instead of the bump, under the step control from a first step of \SI{0.1}{\micro\second}, 200 cells, with the Newton start extrapolated (the default) and from the step before (\env{YUZEN\_OPT}~$=$~\val{-extrap}): the spread of the upstream half, $\max|h - h_1|/h_1$, after the waves left, and the difference of the two runs' films at the end. Before the correction of 1.1.0 the extrapolated start of each step let the inlet face's boundary rows drift, and the capillary flux through the face grew with time ($2\times10^{-6}$ here); put back on the right-hand sides the matrix was assembled with, the inlet was held off its own thickness and the two runs differed by $6.4\times10^{-5}$ & $\le 10^{-9}$ ($6.9\times10^{-12}$) \\
 \code{solute\_balance} & the same film drying, UTOPIA, Koren, an adaptive step, and without the concentration: $\max|\code{VolErr}|$, $|\code{ResinVolErr}|$ & $\le 10^{-12}$ ($2.2\times10^{-15}$) \\
 \code{solute\_balance\_2d} & the same in 2-D, uniform in $y$ (UTOPIA, Koren) and open on all four sides with every kind of open corner & $\le 10^{-12}$ ($1.1\times10^{-14}$) \\
 \code{evap\_threshold} & one step of a flat film losing $E\Delta t = 0.3, 0.45, 0.75\,h_0$: the cap from $E\Delta t > h/2$ at either end of the step, in the film and the concentration & $10^{-7}$ \\
@@ -934,16 +934,18 @@ $\hat x = x/(\sigma h_1/\rho g)^{1/3}$.
   \item \emph{Yuzen against that wave.} Yuzen starts from the wave, with its
   \val{"FreshInlet"} 14 capillary lengths upstream and an \val{"Outlet"} 7
   downstream, and runs it for 4 capillary lengths. On 5250 cells
-  ($\Delta\hat x = 0.004$) the ridge stays 1.62097 high, it runs at 1.00014
+  ($\Delta\hat x = 0.004$) the ridge stays 1.62095 high, it runs at 1.00011
   times the speed $U$ of the wave, its shape is the wave's to
-  $1.1\times10^{-4}$, and the last two outputs agree to $2.4\times10^{-5}$. On
-  10500 cells: 1.62093, $1.00014\,U$, $1.6\times10^{-4}$ and
-  $2.6\times10^{-5}$.
+  $3.1\times10^{-4}$, and the last two outputs agree to $5.1\times10^{-5}$. On
+  10500 cells: 1.62091, $1.00012\,U$, $3.2\times10^{-4}$ and
+  $5.2\times10^{-5}$.
 \end{itemize}
-The two grids agree with each other (to $4\times10^{-5}$) more closely than
-with the wave (to $10^{-4}$), so what remains is not the error of the
-spatial discretization. It comes from the tolerance of the step control
-($10^{-4}$), or from the wave's tail, cut at the inlet ($3\times10^{-4}$).
+The ridges of the two grids differ by $4\times10^{-5}$, and from the wave's
+by $1.3\times10^{-4}$ and $1.7\times10^{-4}$. The shape is the wave's to the
+$3\times10^{-4}$ by which its tail is cut at the inlet: the inlet holds the
+wave's film there, 1.0003, and the film behind the ridge is that much
+thicker than the wave's 1. What remains is not the error of the spatial
+discretization.
 This comparison is how the fault in the \val{"FreshInlet"} corrected in
 1.1.0 was found (\code{inlet\_steps}, \cref{sec:verification:analytic}).
 Before the correction, the inflow grew with time and the film behind the

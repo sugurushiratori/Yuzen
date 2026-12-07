@@ -16,7 +16,7 @@
   \item \textbf{\val{"CZ"}にはナビエすべりを実装しておらず}、その入力は受け付けない。\val{"CZ"}は膜厚方向の速度分布を解くので、すべりを扱うにはそこに一様なすべり速度を加える必要がある。鉛直一様モデルのすべりは、毛管減衰率$\sigma(h_0^{3}/3 + \lambda h_0^{2})k^{4}/\mu$、すべての項を含む製造解、平衡液滴の静止状態、閉じた箱によって検証している（\cref{sec:verification:analytic,sec:verification:mms}）。確認していないのは、すべりを伴う濡れ広がり則（\cref{sec:verification:spreading}はすべりなし）と2次元の接触線である。すべりがあると、乾いた側のセル界面移動度は1次でしか消えない（\cref{sec:disc:positivity-slip}）。
   \item \textbf{1.1の粘度則の検証相手は同じモデルの解であり、実験や文献ではない。}EllisとCarreauは、すべての項を含む製造解で2次で収束し、ヤコビアンは有限差分と一致し、一様な膜のスピンオフは同じ方程式の特性曲線に収束する（\cref{sec:verification:mms,sec:verification:independent}）。重力流の比較相手はべき乗則の相似解で、これはCarreauそのものではなくその極限である。スピンコーティングについてのJenekhe--SchuldtやLawrence--Zhouの図は再現していない。係数の求積は$10^{-5}$、最悪でも$1.1\times10^{-4}$の精度である（$\mu_\infty$があり、せん断速度が$10^4/\lambda$のとき。\cref{sec:terms:rheology}）。\val{"CZ"}とは組み合わせない。
   \item \textbf{Coriolis係数は製造解と定常な放射状の膜でしか検証していない。}それ以外の膜の慣性は扱わないので、係数が対象とする領域、すなわちエクマン深さ程度の厚さでロスビー数が小さい膜は扱えるが、中心から供給される膜の噴流や波は扱えない。測定との比較はリリースに含まれていない。
-  \item \textbf{完全な曲率と平衡液滴の比較は\code{-{}-long}でしか行っていない。}\SI{60}{\degree}と\SI{80}{\degree}の液滴は同じモデルの軸対称平衡形状に2次で収束する（\cref{sec:verification:independent}）。ただし計算に数分から数十分かかるので\code{ctest}には含めていない。濡れ広がり（\cref{sec:verification:spreading}）は線形曲率でしか測っていない。傾きが1程度になると、曲率によらず潤滑近似そのものが限界に近づく。
+  \item \textbf{完全な曲率と平衡液滴の比較は\code{-{}-long}でしか行っていない。}\ang{60}と\ang{80}の液滴は同じモデルの軸対称平衡形状に2次で収束する（\cref{sec:verification:independent}）。ただし計算に数分から数十分かかるので\code{ctest}には含めていない。濡れ広がり（\cref{sec:verification:spreading}）は線形曲率でしか測っていない。傾きが1程度になると、曲率によらず潤滑近似そのものが限界に近づく。
   \item \textbf{固定アームは局所モデルである。}その体積力とスピンオフの吸い込みは検証している（閉じた形の薄化、製造解、\val{"CZ"}と\val{"WM"}の比較）。しかし、アームを固定することによる誤差、つまり有限の大きさのパッチと、軸のまわりの膜の上の同じパッチとの差は測っていない。
 \end{itemize}
 

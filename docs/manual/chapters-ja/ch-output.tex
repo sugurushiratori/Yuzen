@@ -228,7 +228,8 @@ The run is stopped: its output could not be written into run (full disk, ...
 \code{maxH}, \code{minH}   & 膜厚の極値 \\
 \code{maxC}, \code{minC}   & 濃度の極値 \\
 \code{SuppliedVol}    & ノズルが供給した累積体積 \\
-\code{SuppliedResin}  & 同時に流入した累積溶質。濃度は\key{Physics.Source.ConcType}による（最終列） \\
+\code{SuppliedResin}  & 同時に流入した累積溶質。濃度は\key{Physics.Source.ConcType}による \\
+\code{maxHdelta}      & \key{Physics.Centrifugal.Coriolis}のときだけ。液膜の$h/\delta$の最大値。$\delta = \sqrt{\mu_0/(\rho|\omega|)}$はその時刻の回転数でのエクマン深さ（\cref{sec:terms:coriolis}）。最終列で、ほかの列の位置はCoriolisなしのときと同じ \\
 \end{yzntable}
 
 \key{Output.Dimensioned}を\val{true}にすると、時刻の列は\si{\second}単位となるが、長さと体積は\si{\metre}と\si{\metre\cubed}単位であり、場ファイルのような\si{\micro\metre}では\emph{ない}。\file{ProbeNN.dat}は場ファイルと同じ単位に従う。どの出力処理がどのスケーリングを適用するかは\cref{sec:ref-bcout:output}に示す。1次元の液膜は、$y$方向に幅\SI{1}{\metre}の帯として扱う。体積は幅1メートルあたりの値$\sum h\,\Delta x$であり、ヘッダーには単位\si{\metre\cubed\per\metre}が示される。この幅は、1次元では使わない\key{Grid.Ymin}と\key{Grid.Ymax}にも、長さスケールにも依存しない。二つの濃度モデルは、同じ液膜に対して同じ体積を書く。\key{Output.Dimensioned}を\val{false}にすると、体積は\cref{sec:governing:scales}のスケールで無次元化され、1次元で$\sum h\,\Delta x$、2次元で$\sum h\,\Delta x\,\Delta y$となる。

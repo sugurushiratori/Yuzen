@@ -75,6 +75,10 @@ bit-identical output (the shipped cases compared file by file).
   manufactured solutions (`wm_cor_*`; without the turned parts the orders
   fall to 0.15 or below), by the Jacobian of every term against finite differences for
   both senses of rotation, and by a restart chain, bit for bit.
+  `History.dat` writes the largest h/delta of the film as a last column
+  (`maxHdelta`, only with the Coriolis force); `Warnings.txt` reports once
+  the step on which it first passes 1, and the largest over the run goes to
+  the run log and `JobInfo.txt`.
 
 - **A generalized Newtonian viscosity** (`[Fluid.Rheology]`, well-mixed
   model, 1-D and 2-D): Ellis (`HalfStress`, `Alpha`) or Carreau
@@ -147,6 +151,21 @@ bit-identical output (the shipped cases compared file by file).
   quadrature of the factors (with the nodes graded toward the smallest
   stress, within 2e-6 for Ellis and 1.1e-4 for Carreau at worst; 7e-5 and
   1.1e-3 ungraded).
+- **A comparison with published results** (`tools/literature.py`,
+  validation.md §9.3, the manual's chapter on verification). The tool
+  covers three papers:
+  - Carreau films spun off a disk (Jenekhe and Schuldt 1984), against the
+    characteristics of the film equation: 4e-5 on uniform and Gaussian
+    films, 4.6e-3 at worst on a sinusoidal one, order 1.1 to 1.9;
+  - a power-law film (Acrivos, Shah and Petersen 1960), against their
+    closed form: 5.4e-5 away from the axis;
+  - an Ellis film down a vertical wall (Weidner and Schwartz 1994).
+    Their contact-line front is reproduced by shooting. Yuzen runs from
+    the travelling wave of its own precursor model and keeps it: ridge
+    height to 1e-4, speed to 2e-4.
+
+  Each reference is checked against the paper. The tool prints numbers
+  only and does not reproduce the papers' figures.
 
 ### Changed
 

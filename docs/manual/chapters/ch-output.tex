@@ -466,7 +466,8 @@ column and then:
 \code{maxH}, \code{minH}   & extrema of the film thickness \\
 \code{maxC}, \code{minC}   & extrema of the concentration \\
 \code{SuppliedVol}    & cumulative volume the nozzle supplied \\
-\code{SuppliedResin}  & cumulative solute that came with it, at the concentration \key{Physics.Source.ConcType} gives it (last column) \\
+\code{SuppliedResin}  & cumulative solute that came with it, at the concentration \key{Physics.Source.ConcType} gives it \\
+\code{maxHdelta}      & with \key{Physics.Centrifugal.Coriolis} only: the largest $h/\delta$ of the film, $\delta = \sqrt{\mu_0/(\rho|\omega|)}$ the Ekman depth at the rate of the moment (\cref{sec:terms:coriolis}); the last column, after \code{SuppliedResin} as without it \\
 \end{yzntable}
 
 With \key{Output.Dimensioned} set to \val{true} the time column is in

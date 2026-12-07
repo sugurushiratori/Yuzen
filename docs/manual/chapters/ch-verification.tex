@@ -564,6 +564,7 @@ $1.5\hstar$, in the linear range (the unstable one grows 1.85 times).
 \code{spin\_sched\_cz} & \val{"CZ"} in a spinning closed box with the schedule, against a run at a quarter of the step, $\Delta t$ = 4 and \SI{2}{\milli\second} & order 2.03 in $\Delta t$ \\
 \code{spin\_cor\_1d} & \key{Physics.Centrifugal.Coriolis}: a flat periodic water film of \SI{160}{\micro\metre} on a frozen arm at \SI{100}{\radian\per\second}, $h_0/\delta = 1.6$: the sink $2\rho\omega^2h^3\operatorname{Re}\varphi/(3\mu)$ against the ODE of the uniform film over \SI{4}{\milli\second}, $\Delta t$ = 0.1 and \SI{0.05}{\milli\second}; the reference without the factors misses by 0.61 of the change & order 2.00 in $\Delta t$ ($6.5\times10^{-7}$) \\
 \code{spin\_cor\_sched\_1d} & the same under a schedule up from rest in \SI{1}{\milli\second}, held, and reversed through rest to \SI{-60}{\radian\per\second}: the Euler force turned outwards by $\operatorname{Im}\varphi$ thickens the film 2.7 times while the rate rises; without the factors the reference misses by 7.5 & order 2.04 in $\Delta t$ \\
+\code{spin\_cor\_hdelta} & the column \code{maxHdelta} of \file{History.dat} on the run of \code{spin\_cor\_1d} ($\Delta t = \SI{0.1}{\milli\second}$), against \code{maxH}$/\delta$ of the same rows; the passing of 1 reported in \file{Warnings.txt} & $2.2\times10^{-16}$ \\
 \code{spin\_cor\_radial\_*} & the strip from the axis (\val{"Symmetry"}) to an \val{"Outlet"} at \SI{5}{\milli\metre}, fed over $r < \SI{1}{\milli\metre}$, no capillary pressure, run to the steady state $r q = S\min(r,R)^2/2$ with the Coriolis factors: uniform under the nozzle; beyond $1.5R$ first order in $\Delta x$ (the supply's edge is a kink the upwinding carries downstream); without the factors the reference misses by 0.23 & $1.6\times10^{-15}$ under the nozzle; order 1.02 (100, 200 cells) \\
 \code{spin\_cor\_radial\_2d\_*} & the same in 2-D on the square $[-5, 5]^2$~\si{\milli\metre} about the axis, \val{"Outlet"} edges, $40\times40$ cells: the film also flows round the axis (the centrifugal force turned by $\operatorname{Im}\varphi$), a flux whose divergence vanishes; without the factors the reference misses by 0.23 & $1.1\times10^{-15}$ under the nozzle; $9.0\times10^{-3}$ between $1.5R$ and $4$~\si{\milli\metre} \\
 \code{spin\_rheo\_ellis\_1d}, \code{\_2d} & \key{Fluid.Rheology} Ellis ($\tau_{1/2} = \SI{300}{\pascal}$, $\alpha = 2.5$), a flat periodic film on a frozen arm, the wall stress twice $\tau_{1/2}$ at the start: $h' = -\frac{2\rho\omega^2h^3}{3\mu_0}\big[1 + \frac{3(\alpha+1)}{2(\alpha+2)}(\tau_w/\tau_{1/2})^{\alpha-1}\big]$, $\Delta t$ = 10 and \SI{5}{\milli\second}; in 2-D the arm along 0.7~rad; the Newtonian thinning misses by 2.05 of the change & order 2.00 in $\Delta t$ ($1.8\times10^{-4}$) \\
@@ -586,6 +587,7 @@ $1.5\hstar$, in the linear range (the unstable one grows 1.85 times).
 \code{leveling\_adaptive}, \code{\_cz} & leveling with an adaptive step: the decay at the reported times, and the clock against the sum of the steps solved & $5\times10^{-4}$ ($2.9\times10^{-4}$ at \key{Criterion} $=10^{-5}$); $10^{-12}$ \\
 \code{inlet\_outlet} & a bump carried out through an \val{"Outlet"}, the film fed through a \val{"FreshInlet"}, 100 cells: $\max|\code{VolErr}|$, $|\code{ResinVolErr}|$ & $\le 10^{-12}$ ($1.3\times10^{-15}$) \\
 \code{inlet\_outlet\_left} & the same: the film uniform again after the bump left & $3\times10^{-5}$ \\
+\code{inlet\_steps} & the same film with a wave \SI{0.25}{\milli\metre} long instead of the bump, under the step control from a first step of \SI{0.1}{\micro\second}, 200 cells: the spread of the upstream half, $\max|h - h_1|/h_\mathrm{inlet}$, after the waves left. Before the correction of 1.1.0 the extrapolated start of each step let the inlet face's boundary rows drift, and the capillary flux through the face grew with time ($2\times10^{-6}$ here) & $\le 10^{-9}$ ($1.3\times10^{-12}$) \\
 \code{solute\_balance} & the same film drying, UTOPIA, Koren, an adaptive step, and without the concentration: $\max|\code{VolErr}|$, $|\code{ResinVolErr}|$ & $\le 10^{-12}$ ($2.2\times10^{-15}$) \\
 \code{solute\_balance\_2d} & the same in 2-D, uniform in $y$ (UTOPIA, Koren) and open on all four sides with every kind of open corner & $\le 10^{-12}$ ($1.1\times10^{-14}$) \\
 \code{evap\_threshold} & one step of a flat film losing $E\Delta t = 0.3, 0.45, 0.75\,h_0$: the cap from $E\Delta t > h/2$ at either end of the step, in the film and the concentration & $10^{-7}$ \\
@@ -822,7 +824,7 @@ $K = \mu_0\lambda^{n-1}$ --- a limit, not the same model: the crest, where the
 shear vanishes, keeps a Newtonian core, smaller for the larger $\lambda$.
 
 \paragraph{The drop at rest (\code{-{}-long}).} A quarter drop at
-\SI{60}{\degree} and \SI{80}{\degree} under the full curvature and the
+\ang{60} and \ang{80} under the full curvature and the
 disjoining pressure (the setup of \code{curv\_drop\_1d}, on
 $[0, \SI{0.1}{\milli\metre}]^2$) against the axisymmetric equilibrium of the same
 model, $K = \lambda - B_s\Pi(F)$, shot from the apex in arclength
@@ -858,6 +860,94 @@ current's front, $h \sim (x_f - x)^{1/3}$, is vertical, and the order over the
 finer pair falls to 1.5; the power-law front, $(1 - \xi^{1.5})^{0.4}$, is less
 steep, and the Carreau run is closer to its limit at 400 cells than the
 Newtonian run to its own solution.
+
+\section{Comparison with published results}
+\label{sec:verification:literature}
+
+\file{tools/literature.py} (numpy and scipy; not in \code{ctest}; about two
+hours on two cores) sets up three problems from the literature. For each it
+builds a reference apart from the solver, checks that reference against the
+paper, and compares Yuzen with it. The tool prints numbers only and does not
+reproduce the papers' figures.
+
+\paragraph{Spin-off of a Carreau film.} Jenekhe and Schuldt
+(Ind.\ Eng.\ Chem.\ Fundam.\ 23 (1984) 432, Figs 1--3): $\mathrm{De} = 10$,
+$n = 0.95$, 0.6 and 0.2, no capillary pressure, from a uniform, a Gaussian and
+a sinusoidal film ($1 + 0.15\cos(9\pi R/2)$), at $T = 0.05$, 0.2, 0.8 and 3.2 of
+their time scale. The reference follows the film along its characteristics,
+$\mathrm{d}r/\mathrm{d}t = h\dot\gamma_w$ and
+$\mathrm{d}h/\mathrm{d}t = -(\rho\omega^2\partial q/\partial G + q/r)$, with
+the Carreau flux $q$ of the forcing $G = \rho\omega^2 r$, and takes Emslie's
+Newtonian thinning on the axis. It lies on the paper's curves to the accuracy
+of reading them, with two exceptions, both errors of the paper's own
+numerical solution:
+\begin{itemize}
+  \item on the axis at $T = 3.2$, the paper's value is 2--3\,\% below Emslie's;
+  \item for the sinusoidal film at $n = 0.2$ and $T = 0.2$, the paper's crest
+  beyond $R = 0.6$ is displaced.
+\end{itemize}
+Yuzen solves a quarter of the disk (\val{"Symmetry"} on the axes,
+\val{"Outlet"} beyond), $96\times96$ cells. It starts from the same film,
+including the precursor of $0.001\,h_0$: the precursor thins with the film,
+and subtracted afterwards it would leave an error of $10^{-3}$.
+\Cref{tab:lit-jenekhe} gives the largest $|H - H_\mathrm{ref}|$ over
+$R \le 1$ ($R \le 0.95$ for the shaped films). On the sinusoidal film the
+order of the largest error, from 64 to 96 cells, is 1.1 to 1.9. It is lowest
+where the crests steepen: at $T = 0.2$, 1.1 for $n = 0.95$ and 1.3 for
+$n = 0.6$.
+
+\begin{yzntable}{Spin-off of a Carreau film against its characteristics, $\mathrm{De} = 10$, $96\times96$ cells: largest $|H - H_\mathrm{ref}|$\label{tab:lit-jenekhe}}{@{}L{0.17\textwidth} L{0.15\textwidth} L{0.12\textwidth} L{0.12\textwidth} L{0.12\textwidth} L{0.12\textwidth}@{}}
+\textsf{\bfseries Film} & \textsf{\bfseries $n$} & \textsf{\bfseries $T = 0.05$} & \textsf{\bfseries 0.2} & \textsf{\bfseries 0.8} & \textsf{\bfseries 3.2} \\ \midrule
+uniform    & 0.95, 0.6, 0.2 & $\le 9.5\times10^{-6}$ & $\le 2.5\times10^{-5}$ & $\le 2.8\times10^{-5}$ & $\le 1.1\times10^{-5}$ \\
+Gaussian   & 0.95, 0.6, 0.2 & $\le 3.6\times10^{-5}$ & $\le 4.1\times10^{-5}$ & $\le 3.0\times10^{-5}$ & $\le 1.2\times10^{-5}$ \\
+sinusoidal & 0.95 & $1.3\times10^{-3}$ & $4.4\times10^{-3}$ & $2.4\times10^{-4}$ & $1.9\times10^{-5}$ \\
+sinusoidal & 0.6  & $1.1\times10^{-3}$ & $4.6\times10^{-3}$ & $2.0\times10^{-4}$ & $4.2\times10^{-5}$ \\
+sinusoidal & 0.2  & $7.8\times10^{-4}$ & $1.9\times10^{-3}$ & $4.5\times10^{-4}$ & $9.0\times10^{-5}$ \\
+\end{yzntable}
+
+\paragraph{An initially uniform power-law film.} Acrivos, Shah and Petersen
+(J.\ Appl.\ Phys.\ 31 (1960) 963, Figs 2, 3). In the variables of Jenekhe and
+Schuldt their closed form reads
+$T R^{(1-n)/n} = \frac{n}{3n+1}\big[H^{-(n+1)/n} - H^{-(2n+1)(1-n)/(n(n+1))}\big]$.
+It gives the paper's values at its abscissae ($n = 1/2$: $H = 0.736$ at
+$x = 1$ and 0.424 at $x = 10$). Yuzen runs Carreau at $\mathrm{De} = 1000$,
+which tends to the power law except near the axis, for $n = 0.5$ and 0.9 at
+$T = 0.2$ and 2. Over $0.5 \le R \le 1$ it differs from the closed form by at
+most $5.4\times10^{-5}$. Nearer the axis the shear rate falls to the Newtonian
+plateau, and the difference reaches $5.5\times10^{-4}$ at $R = 0.1$.
+
+\paragraph{An Ellis film down a vertical wall.} Weidner and Schwartz
+(Phys.\ Fluids 6 (1994) 3535), with $B = 0.01$, $\alpha = 2$ and
+$\tan\hat\theta_c = 1$ in their variables, $\hat h = h/h_1$ and
+$\hat x = x/(\sigma h_1/\rho g)^{1/3}$.
+\begin{itemize}
+  \item \emph{Their contact-line front.} Their eq.~(8), solved by shooting
+  from their upstream linearization, gives ridge heights 2.243, 2.027 and
+  1.596 for $B = 0.001$, 0.01 and 10. The paper gives about 2.26, 2.03 and
+  1.60.
+  \item \emph{Yuzen's model of the front.} Yuzen replaces the contact line
+  by a precursor and the disjoining pressure ($n = 3$, $m = 2$), and that
+  model has a travelling wave of its own. Solved the same way with
+  $h^*/h_1 = 0.02$, its ridge is 1.6211 high. As $h^*$ falls, the ridge rises
+  toward the contact-line value: 1.988 at $h^*/h_1 = 7.8\times10^{-5}$, 2.039
+  extrapolated to $h^* = 0$.
+  \item \emph{Yuzen against that wave.} Yuzen starts from the wave, with its
+  \val{"FreshInlet"} 14 capillary lengths upstream and an \val{"Outlet"} 7
+  downstream, and runs it for 4 capillary lengths. On 5250 cells
+  ($\Delta\hat x = 0.004$) the ridge stays 1.62097 high, it runs at 1.00014
+  times the speed $U$ of the wave, its shape is the wave's to
+  $1.1\times10^{-4}$, and the last two outputs agree to $2.4\times10^{-5}$. On
+  10500 cells: 1.62093, $1.00014\,U$, $1.6\times10^{-4}$ and
+  $2.6\times10^{-5}$.
+\end{itemize}
+The two grids agree with each other (to $4\times10^{-5}$) more closely than
+with the wave (to $10^{-4}$), so what remains is not the error of the
+spatial discretization. It comes from the tolerance of the step control
+($10^{-4}$), or from the wave's tail, cut at the inlet ($3\times10^{-4}$).
+This comparison is how the fault in the \val{"FreshInlet"} corrected in
+1.1.0 was found (\code{inlet\_steps}, \cref{sec:verification:analytic}).
+Before the correction, the inflow grew with time and the film behind the
+ridge thickened from the inlet; on another grid it drained.
 
 \section{Manufactured solutions}
 \label{sec:verification:mms}
@@ -2770,3 +2860,14 @@ correction>} lines of \file{resid.txt} into time steps at each iteration number
 0, and count on what fraction of lines the concentration correction exceeded
 the thickness correction. The \file{stress\_*} cases of
 \cref{tab:couplingstress} use their inputs exactly as they stand.
+
+\subsection{Published results}
+
+\begin{shell}
+python3 tools/literature.py --exe build/bin/yuzen --workdir /tmp/lit
+\end{shell}
+
+prints every number of \cref{sec:verification:literature}. \code{--only}
+selects \code{jenekhe}, \code{acrivos} or \code{weidner}, and \code{--nx 64}
+gives the second grid of the spin-off. The 10500-cell row of the wall is the
+same run with \code{nx=10500} in \code{check\_weidner}.

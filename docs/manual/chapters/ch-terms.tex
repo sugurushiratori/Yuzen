@@ -338,6 +338,11 @@ with the film but saturates at the Ekman transport (its largest value,
 1.09 times that, is at $h = 1.57\,\delta$). A film fed faster than that can carry
 off, near the axis of a spin coater say, has no steady state. The rate is
 that of the moment ($\delta$ follows a schedule; at rest the factors are 1).
+\file{History.dat} then writes the largest $h/\delta$ of the film in its last
+column, \code{maxHdelta}. The first step on which it passes 1 is reported once
+in \file{Warnings.txt} (there $\operatorname{Re}\varphi = 0.61$ and
+$\operatorname{Im}\varphi = -0.48$), and the largest over the run goes to the run
+log and to \file{JobInfo.txt}.
 
 Set \key{Physics.Centrifugal.Coriolis} (\cref{sec:ref-physics:centrifugal}).
 Every mobility then carries the real parts: $H^3\operatorname{Re}\varphi$ for the

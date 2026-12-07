@@ -237,6 +237,18 @@ protected:
 	bool      _warnedAdd;
 	/** @brief Report the solute moved and cut at c = 1, and moved and made up at c = 0 (end of the run). */
 	void ReportExcess();
+	//  With the Coriolis force (Physics.Centrifugal.Coriolis): the largest
+	//  h/delta of the film, delta = sqrt(mu0/(rho |w|)) the Ekman depth of
+	//  the rate of the moment, as History.dat writes it (maxHdelta, the last
+	//  column), the largest over the committed steps of the run, and whether
+	//  its passing 1 has been reported
+	bool      _ekmanOut;
+	double    _maxHDeltaRun;
+	bool      _warnedEkman;
+	/** @brief Check h/delta of the committed step against 1 (with the Coriolis force). */
+	void CheckEkman(double dtStep);
+	/** @brief Report the largest h/delta of the run (end of the run). */
+	void ReportEkman();
 	ConcEq   _concEq;
 	bool _swConcField;
 
@@ -349,6 +361,7 @@ WellMixed_ModelBase<T>::WellMixed_ModelBase()
 	  _nSteps(0), _sumNKIter(0), _sumBCGIter(0), _loopSeconds(0), _sumStepDt(0), _loopStartTime(0),
 	  _excessMoved(0), _excessTrimmed(0), _excessSteps(0), _warnedTrim(false),
 	  _deficitMoved(0), _deficitAdded(0), _deficitSteps(0), _warnedAdd(false),
+	  _ekmanOut(false), _maxHDeltaRun(0), _warnedEkman(false),
 	  _swConcField(false), _continuing(false), _vol0(0), _resin0(0), _steadyCount(0),
 	  _diverged(false)
 {}
@@ -542,6 +555,9 @@ void WellMixed_ModelBase<T>::Build(Input& inp)
 	//  Last, so that the columns before it keep their places
 	histLabels.push_back(std::string("SuppliedVol") + uV);
 	histLabels.push_back(std::string("SuppliedResin") + uV);
+	//  With the Coriolis force, the largest h/delta of the film after them
+	_ekmanOut = _inputParam->Physics.Centrifugal.Enable && _inputParam->Physics.Centrifugal.Coriolis;
+	if(_ekmanOut) histLabels.push_back("maxHdelta [-]");
 
 	calcLabels.push_back("NK_iter");	calcLabels.push_back("NK_resid");
 	calcLabels.push_back("BCG_iter");	calcLabels.push_back("BCG_resid");
@@ -796,6 +812,7 @@ void WellMixed_ModelBase<T>::FreqOutput(bool atEnd)
 		oss<<"\t"<<_fieldInfo.MaxH() * heightScale<<"\t"<<_fieldInfo.MinH() * heightScale;
 		oss<<"\t"<<_fieldInfo.MaxC()<<"\t"<<_fieldInfo.MinC();
 		oss<<"\t"<< _suppliedVolume * volScale << "\t" << _suppliedResin * volScale;
+		if(_ekmanOut) oss<<"\t"<< _NonDim.EkmanE() * _fieldInfo.MaxH();
 		if(!_outputHistory.Write(oss)) StopOnOutputError();
 		if(_energyOn)
 		{
@@ -1365,6 +1382,7 @@ void WellMixed_ModelBase<T>::Run()
 		_evaporatedVolume += CalEvaporatedVolume() * dtStep;
 		_suppliedVolume   += _heightEq.SuppliedVolume(CellMeasure(_field.GetGridPtr()));
 		_suppliedResin    += _heightEq.SuppliedResin(CellMeasure(_field.GetGridPtr()));
+		CheckEkman(dtStep);
 		//  The solute the commit moved from above c = 1, and what it cut;
 		//  a cut beyond rounding is reported as it happens, once
 		{
@@ -1464,6 +1482,7 @@ void WellMixed_ModelBase<T>::Run()
 	_courantConc.Report("conc");
 	_courantHeight.Report("height");
 	ReportExcess();
+	ReportEkman();
 	//  The sum of the steps the equations were solved with, and the times
 	//  the clock went from and to, on the time scale of the outputs and to
 	//  every digit: the clock is the sum of the steps solved, to rounding
@@ -1493,6 +1512,39 @@ void WellMixed_ModelBase<T>::Run()
 //  over- or undershooting at a sharp front moves solute; nothing else does
 //  beyond rounding (the evaporation is limited to the solvent there is).
 //------------------------------------------------------------------
+template<class T>
+void WellMixed_ModelBase<T>::CheckEkman(double dtStep)
+{
+	if(!_ekmanOut) return;
+	//  E = h0/delta at the rate of the moment, the film of the step just
+	//  committed (_fieldInfo, taken above)
+	const double x = _NonDim.EkmanE() * _fieldInfo.MaxH();
+	if(x > _maxHDeltaRun) _maxHDeltaRun = x;
+	if(x > 1.0 && !_warnedEkman)
+	{
+		std::ostringstream m;
+		m<<std::setprecision(3)<<"The film became thicker than the Ekman depth at step "<<_nSteps<<" (t = "
+		 <<(_timeStep.NowTime() + dtStep) * _NonDim.TimeScale()<<" s): h/delta = "<<x
+		 <<". At h/delta = 1 the Coriolis force carries 0.61 of the lubrication flux along the forcing"
+		 <<" and turns 0.48 of it across; beyond 1.57 the flux along the forcing falls as the film"
+		 <<" thickens (h^3 Re phi is at most 0.82 delta^3 there), and a film fed more than that carries"
+		 <<" has no steady state."
+		 <<" Reported once; the largest h/delta of the run is given at the end (maxHdelta in History.dat).";
+		Global::Warning<<m.str()<<nl;
+		_warnedEkman = true;
+	}
+}
+
+template<class T>
+void WellMixed_ModelBase<T>::ReportEkman()
+{
+	if(!_ekmanOut) return;
+	std::ostringstream v;
+	v<<std::setprecision(3)<<_maxHDeltaRun;
+	Info<<"Largest h/delta (Ekman depth) over the run: "<<v.str()<<nl;
+	JobInfo.Add("MaxHOverDelta", _maxHDeltaRun, "Largest h/delta over the run [-]");
+}
+
 template<class T>
 void WellMixed_ModelBase<T>::ReportExcess()
 {

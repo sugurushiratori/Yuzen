@@ -1876,6 +1876,28 @@ def check_spin_cor(workdir, exe, dt=1e-4, steps=40, sched=False, ctrl=False):
     return worst / change, None
 
 
+def check_cor_hdelta(workdir, exe):
+    """The column maxHdelta of History.dat on the run of check_spin_cor
+    (constant rate, dt 1e-4): against h/delta of the film, h from maxH of
+    the same rows and delta = sqrt(mu/(rho w)), and the passing of 1 (the
+    film starts at 1.6 Ekman depths) reported in Warnings.txt. Returns the
+    largest relative difference, or inf without the warning or the column."""
+    v, err = check_spin_cor(workdir, exe, dt=1e-4, steps=40)
+    if v is None:
+        return None, err
+    d = os.path.join(workdir, "spin_cor_const_0.0001", "a")
+    with open(os.path.join(d, "History.dat")) as f:
+        head = f.readline().split("\t")
+        rows = [list(map(float, l.split())) for l in f if l.strip()]
+    if not head[-1].startswith("maxHdelta"):
+        return float("inf"), None
+    imax = [i for i, c in enumerate(head) if c.startswith("maxH ")][0]
+    delta = math.sqrt(COR_MU / (RHO * COR_W))
+    worst = max(abs(r[-1] / (r[imax] / delta) - 1.0) for r in rows)
+    warned = "thicker than the Ekman depth" in open(os.path.join(d, "Warnings.txt")).read()
+    return (worst if warned else float("inf")), None
+
+
 RAD_R, RAD_L, RAD_S = 1e-3, 5e-3, 4.5e-3    # nozzle radius, domain, supply (m, m, m/s)
 _RADIAL_RUNS = {}       # the runs of the radial checks, by directory (each check reads one run twice)
 
@@ -3087,6 +3109,8 @@ def plan():
          sch(False, True), 1.9, 2.1),
         ("spin_cor_1d", "Coriolis factors, frozen arm, 160-um water film at h0/delta = 1.6: sink 2 rho w^2 h^3 Re phi/3mu against the ODE, order in dt",
          cor(False), 1.9, 2.1),
+        ("spin_cor_hdelta", "... History.dat column maxHdelta against maxH/delta; passing 1 reported",
+         lambda: check_cor_hdelta(W, X)[0], 0.0, 1e-12),
         ("spin_cor_1d_ctrl", "... the reference without the Coriolis factors must miss it (error relative to the change)",
          lambda: check_spin_cor(W, X, dt=5e-5, steps=80, ctrl=True)[0], 0.1, float("inf")),
         ("spin_cor_sched_1d", "the same under a schedule up from rest and reversed through rest: the Euler force turned outwards by Im phi, order in dt",

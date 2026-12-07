@@ -444,6 +444,9 @@ mean height; the derivative along the face from the central differences of
 its two cells: 21-point rows), and likewise for the Marangoni flux; each
 face's flux formed once. `WM` only; refused with `CZ`, with slip and with a
 viscosity that follows the concentration.
+`History.dat` writes the largest $`h/\delta`$ of the film as its last column
+(`maxHdelta`); the first step on which it passes 1 is reported once in
+`Warnings.txt`, and the largest over the run goes to the log and `JobInfo.txt`.
 
 ### 3.6 Solutal capillarity (Marangoni)
 

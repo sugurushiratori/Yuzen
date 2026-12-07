@@ -706,6 +706,7 @@ wavelength (0.25 mm) long. Selected results (the manual lists every check):
 | `spin_sched_1d`, `_2d`, `spin_sched_evap_1d` | a rotation schedule (up from rest, held, down): $`1/h^2 = 1/h_0^2 + (4\rho/3\mu)\int\omega^2\,dt`$; with drying against the ODE | order 2.00 in Δt (6.0e-4, 4.8e-5 at 5 ms) |
 | `spin_sched_cz` | ConcZ in a spinning closed box with the schedule | order 2.03 in Δt |
 | `spin_cor_1d`, `spin_cor_sched_1d` | the Coriolis factors, a frozen-arm water film of 1.6 Ekman depths: the sink with $`\mathrm{Re}\,\varphi`$, and under a schedule reversed through rest the Euler force turned by $`\mathrm{Im}\,\varphi`$, against the ODE; the reference without the factors misses by 0.61 and 7.5 | order 2.00 and 2.04 in Δt |
+| `spin_cor_hdelta` | the column `maxHdelta` of `History.dat` on that run, against `maxH`/δ of the same rows; the passing of 1 reported in `Warnings.txt` | 2.2e-16 |
 | `spin_cor_radial_*` | the Coriolis factors, a steady film fed over r < 1 mm from the axis, no capillary pressure: $`r q = S\min(r,R)^2/2`$; without the factors the reference misses by 0.23 | 1.6e-15 under the nozzle; order 1.02 in Δx beyond |
 | `spin_rheo_*` | a generalized Newtonian viscosity (Ellis, Carreau), the uniform film on the frozen arm against $`q/r_0 + \rho\omega^2\,dq/dG`$ integrated by the script, with and without the schedule, 1-D and 2-D; the Newtonian thinning misses by 2.05 | order 2.00–2.01 in Δt |
 | `curv_drop_1d` | the full curvature, a ridge at 60° on a 1 µm precursor relaxed to rest against the exact equilibrium of its area with the disjoining pressure: apex, half-width, steepest slope (the linear curvature's drop of that area would be 19 % less steep) | 2.3e-4, 2.2e-4, 4e-6 |
@@ -819,6 +820,78 @@ Carreau's inversion itself is good to rounding: φ, φ′, φ″ and the shear r
 within a few units of rounding times the conditioning d ln γ̇/d ln y over 26
 decades of Wi y (`yuzen_tests`, "Carreau's inversion against a long-double
 reference": φ 5e-14, φ″ 3e-13 at worst).
+
+### 9.3 Comparison with published results
+
+`tools/literature.py` (numpy, scipy; not in `ctest`; about two hours on two
+cores) sets up three problems from the literature, builds a reference for
+each apart from the solver, checks that reference against the paper, and
+compares Yuzen with it. The papers' figures are not reproduced; the numbers
+are.
+
+**Spin-off of a Carreau film** (Jenekhe and Schuldt, Ind. Eng. Chem.
+Fundam. 23 (1984) 432, Figs 1–3). De = 10, n = 0.95, 0.6, 0.2, no capillary
+pressure, from a uniform, a Gaussian and a sinusoidal film
+(1 + 0.15 cos(9πR/2)), at T = 0.05, 0.2, 0.8 and 3.2 of their time scale.
+The reference is the film along its characteristics, dr/dt = h γ̇_w and
+dh/dt = −(ρω² ∂q/∂G + q/r) with the Carreau flux q of the forcing G = ρω²r,
+and Emslie's Newtonian thinning on the axis (rtol 1e-10). It lies on the
+paper's curves to the accuracy of reading them, except at T = 3.2 on the
+axis, where the paper's value is 2–3 % below Emslie's, and for n = 0.2,
+T = 0.2, beyond R = 0.6 on the sinusoidal film, where the paper's crest is
+displaced. Both are errors of the paper's own numerical solution. Yuzen
+solves a quarter of the disk (`Symmetry` on the axes, `Outlet` beyond),
+96 × 96 cells, from the same film, including its precursor of 0.001 h0. The
+precursor thins with the film, so subtracting it afterwards would leave an
+error of 1e-3. Largest |H − H_ref| over R ≤ 1 (R ≤ 0.95 for the shaped
+films):
+
+| Film | n | T = 0.05 | 0.2 | 0.8 | 3.2 |
+|---|---|---|---|---|---|
+| uniform | 0.95 / 0.6 / 0.2 | ≤ 9.5e-6 | ≤ 2.5e-5 | ≤ 2.8e-5 | ≤ 1.1e-5 |
+| Gaussian | 0.95 / 0.6 / 0.2 | ≤ 3.6e-5 | ≤ 4.1e-5 | ≤ 3.0e-5 | ≤ 1.2e-5 |
+| sinusoidal | 0.95 | 1.3e-3 | 4.4e-3 | 2.4e-4 | 1.9e-5 |
+| sinusoidal | 0.6 | 1.1e-3 | 4.6e-3 | 2.0e-4 | 4.2e-5 |
+| sinusoidal | 0.2 | 7.8e-4 | 1.9e-3 | 4.5e-4 | 9.0e-5 |
+
+On the sinusoidal film the order from 64 to 96 cells is 1.1 to 1.9 in the
+largest error. It is lowest at T = 0.2 for n = 0.95 and 0.6 (1.1 and 1.3),
+where the crests steepen.
+
+**An initially uniform power-law film** (Acrivos, Shah and Petersen, J.
+Appl. Phys. 31 (1960) 963, Figs 2, 3). Their closed form, in the variables
+of Jenekhe and Schuldt
+T R^((1−n)/n) = n/(3n+1) [H^(−(n+1)/n) − H^(−(2n+1)(1−n)/(n(n+1)))],
+gives the paper's values at its abscissae (n = 1/2: H = 0.736 at x = 1,
+0.424 at x = 10). Yuzen with Carreau at De = 1000, which tends to the power
+law except near the axis, differs from it by at most 5.4e-5 over
+0.5 ≤ R ≤ 1 (n = 0.5 and 0.9, T = 0.2 and 2). Nearer the axis the shear rate
+falls to the Newtonian plateau, and the difference reaches 5.5e-4 at R = 0.1.
+
+**An Ellis film down a vertical wall** (Weidner and Schwartz, Phys. Fluids
+6 (1994) 3535). B = 0.01, α = 2, tan θ̂_c = 1 in their variables
+(ĥ = h/h1, x̂ = x/(σh1/ρg)^(1/3)). Their eq (8), a front with a contact line,
+solved by shooting from their upstream linearization, gives ridge heights
+2.243, 2.027 and 1.596 for B = 0.001, 0.01 and 10 (the paper: about 2.26,
+2.03, 1.60). Yuzen models the contact line instead by a precursor and the
+disjoining pressure, and that model has a travelling wave of its own. Solved
+likewise, with h*/h1 = 0.02 and n = 3, m = 2, its ridge is 1.6211 high. As
+h* falls the ridge rises toward the contact-line value: 1.988 at
+h*/h1 = 7.8e-5, and 2.039 extrapolated. Yuzen starts from that wave, its
+`FreshInlet` 14 capillary lengths upstream and an `Outlet` 7 downstream, and
+runs it 4 capillary lengths:
+
+| Cells (Δx̂) | Ridge height | Speed / U | Shape against the wave | Last two outputs |
+|---|---|---|---|---|
+| 5250 (0.004) | 1.62097 | 1.00014 | 1.1e-4 | 2.4e-5 |
+| 10500 (0.002) | 1.62093 | 1.00014 | 1.6e-4 | 2.6e-5 |
+
+The two grids agree with each other more closely (4e-5) than with the wave
+(1e-4), so what is left is not the spatial error. It is the tolerance of the
+step control (1e-4), or the wave's tail cut at the inlet (3e-4). This
+comparison found the fault in the `FreshInlet` corrected in 1.1.0
+(`inlet_steps`, §9): the inflow grew with time, and the film behind the
+ridge thickened from the inlet, or on another grid drained.
 
 ---
 
@@ -1317,6 +1390,12 @@ case.toml` with `Numerics.MaxSteps` set small; build with `clang++
 -fsanitize=thread` against `libomp` and run with `OMP_TOOL_LIBRARIES` pointing
 at `libarcher.so` (without Archer, TSan reports the OpenMP runtime's own
 synchronization as races).
+
+### 15.7 Published results (§9.3)
+
+`python3 tools/literature.py --exe build/bin/yuzen --workdir /tmp/lit` prints every number of
+§9.3 (`--only jenekhe|acrivos|weidner`; `--nx 64` gives the second grid of the spin-off). The
+10500-cell row of the wall is the same run with `nx=10500` in `check_weidner`.
 
 ---
 

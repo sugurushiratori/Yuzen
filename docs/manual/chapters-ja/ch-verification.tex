@@ -489,6 +489,7 @@ $\omega = -\tfrac13 H_0^3k^2\bigl(k^2 + \Bo - \Dpn\,\Pihat'(H_0)\bigr)$と書け
 \code{spin\_sched\_cz} & スケジュールに従って回転する閉じた箱の\val{"CZ"}。刻みを四分の一にした実行と比較。$\Delta t$ = 4と\SI{2}{\milli\second} & $\Delta t$について次数 2.03 \\
 \code{spin\_cor\_1d} & \key{Physics.Centrifugal.Coriolis}。固定アーム上の\SI{160}{\micro\metre}の平坦な周期水膜を\SI{100}{\radian\per\second}で回す（$h_0/\delta = 1.6$）。吸い込み$2\rho\omega^2h^3\operatorname{Re}\varphi/(3\mu)$を一様な膜の常微分方程式と\SI{4}{\milli\second}にわたって比較。$\Delta t$ = 0.1と\SI{0.05}{\milli\second}。因子を除いた参照解は変化量の0.61だけずれる & $\Delta t$について次数 2.00（$6.5\times10^{-7}$） \\
 \code{spin\_cor\_sched\_1d} & 同上で、回転数を静止から\SI{1}{\milli\second}で上げ、保ち、静止を通って\SI{-60}{\radian\per\second}まで反転させる。$\operatorname{Im}\varphi$で外向きに曲げられたオイラー力により、回転数が上がる間に膜は2.7倍に厚くなる。因子を除いた参照解は7.5ずれる & $\Delta t$について次数 2.04 \\
+\code{spin\_cor\_hdelta} & \code{spin\_cor\_1d}の計算（$\Delta t = \SI{0.1}{\milli\second}$）での\file{History.dat}の列\code{maxHdelta}を、同じ行の\code{maxH}$/\delta$と比べる。1を超えたことが\file{Warnings.txt}に報告されること & $2.2\times10^{-16}$ \\
 \code{spin\_cor\_radial\_*} & 軸（\val{"Symmetry"}）から\SI{5}{\milli\metre}の\val{"Outlet"}までの帯に$r < \SI{1}{\milli\metre}$で給液し、毛管圧なし、コリオリ因子ありで定常$r q = S\min(r,R)^2/2$まで解く。ノズルの下では一様。$1.5R$より外では$\Delta x$について1次（給液の縁の折れ目を風上化が下流へ運ぶ）。因子を除いた参照解は0.23ずれる & ノズルの下で$1.6\times10^{-15}$。次数 1.02（100、200セル） \\
 \code{spin\_cor\_radial\_2d\_*} & 同じことを2次元で、軸のまわりの正方形$[-5, 5]^2$~\si{\milli\metre}、\val{"Outlet"}の辺、$40\times40$セルで行う。膜は軸のまわりにも流れる（$\operatorname{Im}\varphi$で曲げられた遠心力）。この流束の発散は0である。因子を除いた参照解は0.23ずれる & ノズルの下で$1.1\times10^{-15}$。$1.5R$から$4$~\si{\milli\metre}の間で$9.0\times10^{-3}$ \\
 \code{spin\_rheo\_ellis\_1d}、\code{\_2d} & \key{Fluid.Rheology}のEllis（$\tau_{1/2} = \SI{300}{\pascal}$、$\alpha = 2.5$）。固定アーム上の平坦な周期膜で、壁面応力は最初$\tau_{1/2}$の2倍。$h' = -\frac{2\rho\omega^2h^3}{3\mu_0}\big[1 + \frac{3(\alpha+1)}{2(\alpha+2)}(\tau_w/\tau_{1/2})^{\alpha-1}\big]$と比較。$\Delta t$ = 10と\SI{5}{\milli\second}。2次元ではアームを0.7~radの向きにする。ニュートン流体の薄化は変化量の2.05ずれる & $\Delta t$について次数 2.00（$1.8\times10^{-4}$） \\
@@ -511,6 +512,7 @@ $\omega = -\tfrac13 H_0^3k^2\bigl(k^2 + \Bo - \Dpn\,\Pihat'(H_0)\bigr)$と書け
 \code{leveling\_adaptive}、\code{\_cz} & 適応刻みでのレベリング。報告された時刻での減衰と、時計と求解した刻みの和との比較 & $5\times10^{-4}$（\key{Criterion} $=10^{-5}$で$2.9\times10^{-4}$）。$10^{-12}$ \\
 \code{inlet\_outlet} & \val{"Outlet"}から運び出される隆起と、\val{"FreshInlet"}から供給される膜。100セル。$\max|\code{VolErr}|$、$|\code{ResinVolErr}|$ & $\le 10^{-12}$（$1.3\times10^{-15}$） \\
 \code{inlet\_outlet\_left} & 同上。隆起が去った後に膜が再び一様になること & $3\times10^{-5}$ \\
+\code{inlet\_steps} & 同じ膜で、隆起の代わりに波長\SI{0.25}{\milli\metre}の波を置き、最初の時間刻み\SI{0.1}{\micro\second}から時間刻み制御で解く。200セル。波が去った後の上流側半分のばらつき$\max|h - h_1|/h_\mathrm{inlet}$。1.1.0で修正する前は、各ステップの外挿した初期値によって流入面の境界行がずれていき、流入面を通る毛管流束が時間とともに増えていた（ここでは$2\times10^{-6}$） & $\le 10^{-9}$（$1.3\times10^{-12}$） \\
 \code{solute\_balance} & 同じ膜を乾燥させる。UTOPIA、Koren、適応刻み、濃度なし。$\max|\code{VolErr}|$、$|\code{ResinVolErr}|$ & $\le 10^{-12}$（$2.2\times10^{-15}$） \\
 \code{solute\_balance\_2d} & 同上を 2次元で。$y$方向に一様な場合（UTOPIA、Koren）と、四辺がすべて開いてあらゆる種類の開いた角をもつ場合 & $\le 10^{-12}$（$1.1\times10^{-14}$） \\
 \code{evap\_threshold} & $E\Delta t = 0.3, 0.45, 0.75\,h_0$を失う平坦な膜の 1ステップ。ステップのいずれかの端で$E\Delta t > h/2$となる場合の上限を、膜と濃度について確認 & $10^{-7}$ \\
@@ -713,7 +715,7 @@ $n = 1$ではHuppertの解になる。ニュートン流体の計算はこれと
 極限である。せん断がゼロになる頂部にはニュートン流体の芯が残り、$\lambda$が大きいほど
 小さい。
 
-\paragraph{静止液滴（\code{-{}-long}）}接触角\SI{60}{\degree}と\SI{80}{\degree}の 1/4液滴を、
+\paragraph{静止液滴（\code{-{}-long}）}接触角\ang{60}と\ang{80}の 1/4液滴を、
 完全な曲率と分離圧のもとで（\code{curv\_drop\_1d}の設定、
 $[0, \SI{0.1}{\milli\metre}]^2$）、同じモデルの軸対称平衡形状
 $K = \lambda - B_s\Pi(F)$と比べる。平衡形状は頂点から弧長でシューティングし
@@ -748,6 +750,80 @@ Korenリミッターが働くためである。ニュートン流体の重力流
 鉛直で、細かい格子の組での次数は 1.5に下がる。べき乗則の前縁$(1 - \xi^{1.5})^{0.4}$は
 それほど急ではなく、400セルでのCarreauの計算とその極限との差は、ニュートン流体の計算と
 その解との差より小さい。
+
+\section{文献値との比較}
+\label{sec:verification:literature}
+
+\file{tools/literature.py}（numpy、scipy。\code{ctest}には含めない。2コアで約2時間）は、
+文献の三つの問題を扱う。問題ごとにソルバーとは別に参照解を作り、その参照解が論文と合うことを
+確かめたうえで、Yuzenと比べる。出力は数値だけで、論文の図は再現しない。
+
+\paragraph{Carreau流体の膜のスピンオフ}Jenekhe and Schuldt
+（Ind.\ Eng.\ Chem.\ Fundam.\ 23 (1984) 432、Fig.~1--3）の問題である。
+$\mathrm{De} = 10$、$n = 0.95$、0.6、0.2、毛管圧なしで、一様、ガウス型、正弦波型
+（$1 + 0.15\cos(9\pi R/2)$）の初期膜から、論文の時間スケールで$T = 0.05$、0.2、0.8、3.2の
+膜厚を比べる。参照解は特性曲線に沿って膜を追う。特性曲線は
+$\mathrm{d}r/\mathrm{d}t = h\dot\gamma_w$、
+$\mathrm{d}h/\mathrm{d}t = -(\rho\omega^2\partial q/\partial G + q/r)$で、
+$q$は駆動力$G = \rho\omega^2 r$によるCarreau流体の流束である。軸上ではEmslieの
+ニュートン流体の薄化を用いる。この参照解は、図から読み取れる精度で論文の曲線と一致する。
+例外は次の2点で、いずれも論文自身の数値解の誤差である。
+\begin{itemize}
+  \item 軸上の$T = 3.2$で、論文の値はEmslieの値より2〜3\,\%低い。
+  \item 正弦波型の$n = 0.2$、$T = 0.2$で、$R = 0.6$より外側にある論文の山の位置がずれている。
+\end{itemize}
+Yuzenは円板の1/4（軸上は\val{"Symmetry"}、外側は\val{"Outlet"}）を$96\times96$セルで解く。
+初期膜は参照解と同じもので、$0.001\,h_0$の前駆膜も含める。前駆膜は膜と一緒に薄くなるので、
+あとから差し引くと$10^{-3}$の誤差が残る。$R \le 1$（形のある膜では$R \le 0.95$）での
+$|H - H_\mathrm{ref}|$の最大値を\cref{tab:lit-jenekhe}に示す。正弦波型の膜で、64セルから
+96セルへの最大誤差の次数は1.1〜1.9である。山が急峻になる途中の$T = 0.2$で最も低く、
+$n = 0.95$で1.1、$n = 0.6$で1.3である。
+
+\begin{yzntable}{Carreau流体の膜のスピンオフと特性曲線による参照解の差、$\mathrm{De} = 10$、$96\times96$セル。$|H - H_\mathrm{ref}|$の最大値\label{tab:lit-jenekhe}}{@{}L{0.17\textwidth} L{0.15\textwidth} L{0.12\textwidth} L{0.12\textwidth} L{0.12\textwidth} L{0.12\textwidth}@{}}
+\textsf{\bfseries 初期膜} & \textsf{\bfseries $n$} & \textsf{\bfseries $T = 0.05$} & \textsf{\bfseries 0.2} & \textsf{\bfseries 0.8} & \textsf{\bfseries 3.2} \\ \midrule
+一様     & 0.95、0.6、0.2 & $\le 9.5\times10^{-6}$ & $\le 2.5\times10^{-5}$ & $\le 2.8\times10^{-5}$ & $\le 1.1\times10^{-5}$ \\
+ガウス型 & 0.95、0.6、0.2 & $\le 3.6\times10^{-5}$ & $\le 4.1\times10^{-5}$ & $\le 3.0\times10^{-5}$ & $\le 1.2\times10^{-5}$ \\
+正弦波型 & 0.95 & $1.3\times10^{-3}$ & $4.4\times10^{-3}$ & $2.4\times10^{-4}$ & $1.9\times10^{-5}$ \\
+正弦波型 & 0.6  & $1.1\times10^{-3}$ & $4.6\times10^{-3}$ & $2.0\times10^{-4}$ & $4.2\times10^{-5}$ \\
+正弦波型 & 0.2  & $7.8\times10^{-4}$ & $1.9\times10^{-3}$ & $4.5\times10^{-4}$ & $9.0\times10^{-5}$ \\
+\end{yzntable}
+
+\paragraph{一様な初期膜のべき乗則流体}Acrivos, Shah and Petersen
+（J.\ Appl.\ Phys.\ 31 (1960) 963、Fig.~2、3）の問題である。Jenekhe and Schuldtの変数で
+書くと、その閉じた形の解は
+$T R^{(1-n)/n} = \frac{n}{3n+1}\big[H^{-(n+1)/n} - H^{-(2n+1)(1-n)/(n(n+1))}\big]$となる。
+この式は、論文の横軸の値で論文の値を与える（$n = 1/2$で、$x = 1$のとき$H = 0.736$、
+$x = 10$のとき0.424）。Yuzenでは$\mathrm{De} = 1000$のCarreau流体を用いる。これは軸の近く
+を除けばべき乗則に近づく。$n = 0.5$と0.9、$T = 0.2$と2で、$0.5 \le R \le 1$での閉じた形の
+解との差は$5.4\times10^{-5}$以下である。軸に近づくとせん断速度がニュートン流体の領域まで
+下がるので、差は$R = 0.1$で$5.5\times10^{-4}$になる。
+
+\paragraph{鉛直な壁を流れ落ちるEllis流体の膜}Weidner and Schwartz
+（Phys.\ Fluids 6 (1994) 3535）の問題である。論文の変数$\hat h = h/h_1$、
+$\hat x = x/(\sigma h_1/\rho g)^{1/3}$で、$B = 0.01$、$\alpha = 2$、
+$\tan\hat\theta_c = 1$とする。
+\begin{itemize}
+  \item \emph{論文の接触線モデルの前縁}：論文の式(8)を、上流の線形化解からのシューティングで
+  解くと、リッジの高さは$B = 0.001$、0.01、10で2.243、2.027、1.596となる。論文の値は
+  およそ2.26、2.03、1.60である。
+  \item \emph{Yuzenのモデルの前縁}：Yuzenは接触線の代わりに前駆膜と分離圧（$n = 3$、
+  $m = 2$）を用いる。このモデルにはそれ自身の進行波解がある。同じ方法で
+  $h^*/h_1 = 0.02$として解くと、リッジの高さは1.6211である。$h^*$を小さくすると、
+  リッジは接触線モデルの値に近づく。$h^*/h_1 = 7.8\times10^{-5}$で1.988、$h^* = 0$への
+  外挿値は2.039である。
+  \item \emph{その進行波とYuzenの比較}：Yuzenはこの進行波から出発する。上流14毛管長に
+  \val{"FreshInlet"}、下流7毛管長に\val{"Outlet"}を置き、4毛管長進める。5250セル
+  （$\Delta\hat x = 0.004$）では、リッジの高さは1.62097に保たれ、速度は進行波の速度$U$の
+  1.00014倍、形状は進行波と$1.1\times10^{-4}$まで一致し、最後の二つの出力の差は
+  $2.4\times10^{-5}$である。10500セルでは、それぞれ1.62093、$1.00014\,U$、
+  $1.6\times10^{-4}$、$2.6\times10^{-5}$である。
+\end{itemize}
+二つの格子どうしの一致（$4\times10^{-5}$）は、進行波との一致（$10^{-4}$）より良い。
+したがって残る差は空間の離散化誤差ではない。時間刻み制御の許容値（$10^{-4}$）か、
+流入口で進行波の尾（$3\times10^{-4}$）を切ったことによる。1.1.0で修正した
+\val{"FreshInlet"}の不具合は、この比較で見つかった（\code{inlet\_steps}、
+\cref{sec:verification:analytic}）。修正前は流入量が時間とともに増え、リッジの後ろの膜が
+流入口から厚くなっていた。格子によっては逆に薄くなっていた。
 
 \section{製造解}
 \label{sec:verification:mms}
@@ -2393,3 +2469,14 @@ YUZEN_DEBUG_RESIDUAL=1 ./build/bin/yuzen case.toml 2> resid.txt
 correction>}の行を、反復番号が 0になるたびに区切って時間ステップごとに分け、濃度の修正量が膜厚の
 修正量を上回った行の割合を数える。\cref{tab:couplingstress}の\file{stress\_*}
 ケースは、入力ファイルをそのまま用いる。
+
+\subsection{文献値との比較}
+
+\begin{shell}
+python3 tools/literature.py --exe build/bin/yuzen --workdir /tmp/lit
+\end{shell}
+
+で\cref{sec:verification:literature}の数値がすべて出力される。\code{--only}で
+\code{jenekhe}、\code{acrivos}、\code{weidner}を選べる。\code{--nx 64}でスピンオフの
+二つめの格子の結果が得られる。壁の10500セルの行は、\code{check\_weidner}で\code{nx=10500}
+とした同じ計算である。

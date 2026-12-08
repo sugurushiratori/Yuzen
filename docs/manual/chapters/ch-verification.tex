@@ -564,7 +564,7 @@ $1.5\hstar$, in the linear range (the unstable one grows 1.85 times).
 \code{spin\_sched\_cz} & \val{"CZ"} in a spinning closed box with the schedule, against a run at a quarter of the step, $\Delta t$ = 4 and \SI{2}{\milli\second} & order 2.03 in $\Delta t$ \\
 \code{spin\_cor\_1d} & \key{Physics.Centrifugal.Coriolis}: a flat periodic water film of \SI{160}{\micro\metre} on a frozen arm at \SI{100}{\radian\per\second}, $h_0/\delta = 1.6$: the sink $2\rho\omega^2h^3\operatorname{Re}\varphi/(3\mu)$ against the ODE of the uniform film over \SI{4}{\milli\second}, $\Delta t$ = 0.1 and \SI{0.05}{\milli\second}; the reference without the factors misses by 0.61 of the change & order 2.00 in $\Delta t$ ($6.5\times10^{-7}$) \\
 \code{spin\_cor\_sched\_1d} & the same under a schedule up from rest in \SI{1}{\milli\second}, held, and reversed through rest to \SI{-60}{\radian\per\second}: the Euler force turned outwards by $\operatorname{Im}\varphi$ thickens the film 2.7 times while the rate rises; without the factors the reference misses by 7.5 & order 2.04 in $\Delta t$ \\
-\code{spin\_cor\_hdelta} & the column \code{maxHdelta} of \file{History.dat} on the run of \code{spin\_cor\_1d} ($\Delta t = \SI{0.1}{\milli\second}$), against \code{maxH}$/\delta$ of the same rows; the passing of 1 reported in \file{Warnings.txt} & $2.2\times10^{-16}$ \\
+\code{spin\_cor\_hdelta} & the column \code{maxHdelta} of \file{History.dat} on the run of \code{spin\_cor\_1d} ($\Delta t = \SI{0.1}{\milli\second}$) and on the radial film of \code{spin\_cor\_radial\_*}, thickest under the nozzle, against \code{maxH}$/\delta$ of the same rows; the passing of 1 reported in \file{Warnings.txt} & $2.2\times10^{-16}$ \\
 \code{spin\_cor\_radial\_*} & the strip from the axis (\val{"Symmetry"}) to an \val{"Outlet"} at \SI{5}{\milli\metre}, fed over $r < \SI{1}{\milli\metre}$, no capillary pressure, run to the steady state $r q = S\min(r,R)^2/2$ with the Coriolis factors: uniform under the nozzle; beyond $1.5R$ first order in $\Delta x$ (the supply's edge is a kink the upwinding carries downstream); without the factors the reference misses by 0.23 & $1.6\times10^{-15}$ under the nozzle; order 1.02 (100, 200 cells) \\
 \code{spin\_cor\_radial\_2d\_*} & the same in 2-D on the square $[-5, 5]^2$~\si{\milli\metre} about the axis, \val{"Outlet"} edges, $40\times40$ cells: the film also flows round the axis (the centrifugal force turned by $\operatorname{Im}\varphi$), a flux whose divergence vanishes; without the factors the reference misses by 0.23 & $1.1\times10^{-15}$ under the nozzle; $9.0\times10^{-3}$ between $1.5R$ and $4$~\si{\milli\metre} \\
 \code{spin\_rheo\_ellis\_1d}, \code{\_2d} & \key{Fluid.Rheology} Ellis ($\tau_{1/2} = \SI{300}{\pascal}$, $\alpha = 2.5$), a flat periodic film on a frozen arm, the wall stress twice $\tau_{1/2}$ at the start: $h' = -\frac{2\rho\omega^2h^3}{3\mu_0}\big[1 + \frac{3(\alpha+1)}{2(\alpha+2)}(\tau_w/\tau_{1/2})^{\alpha-1}\big]$, $\Delta t$ = 10 and \SI{5}{\milli\second}; in 2-D the arm along 0.7~rad; the Newtonian thinning misses by 2.05 of the change & order 2.00 in $\Delta t$ ($1.8\times10^{-4}$) \\
@@ -908,7 +908,9 @@ sinusoidal & 0.2  & $7.8\times10^{-4}$ & $1.9\times10^{-3}$ & $4.5\times10^{-4}$
 \paragraph{An initially uniform power-law film.} Acrivos, Shah and Petersen
 (J.\ Appl.\ Phys.\ 31 (1960) 963, Figs 2, 3). In the variables of Jenekhe and
 Schuldt their closed form reads
-$T R^{(1-n)/n} = \frac{n}{3n+1}\big[H^{-(n+1)/n} - H^{-(2n+1)(1-n)/(n(n+1))}\big]$.
+\[
+  T R^{(1-n)/n} = \frac{n}{3n+1}\Big[H^{-(n+1)/n} - H^{-(2n+1)(1-n)/(n(n+1))}\Big]
+\]
 It gives the paper's values at its abscissae ($n = 1/2$: $H = 0.736$ at
 $x = 1$ and 0.424 at $x = 10$). Yuzen runs Carreau at $\mathrm{De} = 1000$,
 which tends to the power law except near the axis, for $n = 0.5$ and 0.9 at

@@ -1895,25 +1895,35 @@ def check_spin_cor(workdir, exe, dt=1e-4, steps=40, sched=False, ctrl=False):
 
 
 def check_cor_hdelta(workdir, exe):
-    """The column maxHdelta of History.dat on the run of check_spin_cor
-    (constant rate, dt 1e-4): against h/delta of the film, h from maxH of
-    the same rows and delta = sqrt(mu/(rho w)), and the passing of 1 (the
-    film starts at 1.6 Ekman depths) reported in Warnings.txt. Returns the
-    largest relative difference, or inf without the warning or the column."""
+    """The column maxHdelta of History.dat on the runs of check_spin_cor
+    (constant rate, dt 1e-4; a uniform film of 1.6 Ekman depths) and of
+    check_spin_cor_radial (100 cells; a film thickest under the nozzle, past
+    one Ekman depth there): against h/delta of the film, h from maxH of the
+    same rows and delta = sqrt(mu/(rho w)), and the passing of 1 reported in
+    Warnings.txt. Returns the largest relative difference, or inf without
+    the warning or the column."""
     v, err = check_spin_cor(workdir, exe, dt=1e-4, steps=40)
     if v is None:
         return None, err
-    d = os.path.join(workdir, "spin_cor_const_0.0001", "a")
-    with open(os.path.join(d, "History.dat")) as f:
-        head = f.readline().split("\t")
-        rows = [list(map(float, l.split())) for l in f if l.strip()]
-    if not head[-1].startswith("maxHdelta"):
-        return float("inf"), None
-    imax = [i for i, c in enumerate(head) if c.startswith("maxH ")][0]
+    v, err = check_spin_cor_radial(workdir, exe, nx=100)
+    if v is None:
+        return None, err
     delta = math.sqrt(COR_MU / (RHO * COR_W))
-    worst = max(abs(r[-1] / (r[imax] / delta) - 1.0) for r in rows)
-    warned = "thicker than the Ekman depth" in open(os.path.join(d, "Warnings.txt")).read()
-    return (worst if warned else float("inf")), None
+    worst = 0.0
+    #  the uniform film, and the radial film, thickest under the nozzle and
+    #  thinning outward (where maxH and minH differ)
+    for run in ("spin_cor_const_0.0001", "spin_cor_radial_100_1"):
+        d = os.path.join(workdir, run, "a")
+        with open(os.path.join(d, "History.dat")) as f:
+            head = f.readline().split("\t")
+            rows = [list(map(float, l.split())) for l in f if l.strip()]
+        if not head[-1].startswith("maxHdelta"):
+            return float("inf"), None
+        imax = [i for i, c in enumerate(head) if c.startswith("maxH ")][0]
+        worst = max([worst] + [abs(r[-1] / (r[imax] / delta) - 1.0) for r in rows])
+        if "thicker than the Ekman depth" not in open(os.path.join(d, "Warnings.txt")).read():
+            return float("inf"), None
+    return worst, None
 
 
 RAD_R, RAD_L, RAD_S = 1e-3, 5e-3, 4.5e-3    # nozzle radius, domain, supply (m, m, m/s)

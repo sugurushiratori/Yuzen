@@ -48,8 +48,9 @@ ctest --test-dir build
 ```
 
 `ctest` registers **eighteen entries** (seventeen where SymPy is not installed;
-all but the three test-binary entries need Python), and a nineteenth,
-`backend_agreement`, on a build with AMGCL.
+two fewer without OpenMP, which has no thread count to vary; all but the three
+test-binary entries need Python), and a nineteenth, `backend_agreement`, on a
+build with AMGCL.
 
 | Entry | What it requires |
 |---|---|

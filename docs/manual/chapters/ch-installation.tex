@@ -121,7 +121,8 @@ ctest --test-dir build
 \end{shell}
 
 \code{ctest} registers eighteen entries (seventeen where SymPy is not
-installed), and a nineteenth, \code{backend\_agreement}, on a build with
+installed, and two fewer in a build without OpenMP, which has no thread count
+to vary), and a nineteenth, \code{backend\_agreement}, on a build with
 AMGCL. Three run the test binary in separate
 processes: once with whatever thread count the environment gives, once with
 \env{OMP\_NUM\_THREADS=1} and once with \env{OMP\_NUM\_THREADS=4}. That is not

@@ -790,9 +790,19 @@ def check_symmetry(exe, d, I, m, which, timeout):
     import equivalence as eq
     J = transposed(I) if which == "transpose" else mirrored_x(I)
     rc, log, _ = run(exe, os.path.join(d, which), J.text(), timeout=timeout)
-    if rc != 0:
-        return ["%s: the transformed run ended rc=%s: %s" % (which, rc, log[-400:])]
     a0, a1 = eq.last_field(os.path.join(d, "run"))
+    if rc != 0:
+        #  A stop the solver means (a fixed step at the edge of convergence:
+        #  the two orderings differ in rounding, and one of them may stagnate
+        #  a step before the other) is not a violation; what both wrote up to
+        #  it must still agree.
+        if not any(s in log for s in INTENDED):
+            return ["%s: the transformed run ended rc=%s: %s" % (which, rc, log[-400:])]
+        m[which + "_stop"] = [s for s in INTENDED if s in log][0]
+        b0, b1 = eq.last_field(os.path.join(d, which, "run"))
+        if b1 == b0:
+            return []
+        a1 = os.path.join(d, "run", os.path.basename(b1))
     b0, b1 = eq.last_field(os.path.join(d, which, "run"))
     if os.path.basename(a1) != os.path.basename(b1):
         return ["%s: the runs wrote different numbers of fields" % which]

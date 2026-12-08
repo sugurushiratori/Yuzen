@@ -68,7 +68,9 @@ python3 tools/compare.py <runA> <runB> [--job <JobName>]
 \code{BCG\_resid}はこの値から除き、四列の中での「差を列のスケールで割った値」の最大値として
 別に報告する。この値は反復回数の合計ではなく、合否判定にも含めない。
 一致するはずの二つの計算では、結果はちょうど\code{0.000e+00}になる
-（\cref{sec:verification:linalg}を参照）。
+（\cref{sec:verification:linalg}を参照）。列は名前で対応させる。一方の計算だけが書いたファイル、
+列、行（たとえば\key{Physics.Centrifugal.Coriolis}を使った計算の\code{maxHdelta}列）があれば、
+その名前を示したうえで共通の列を比較し、数値によらず比較は不合格（終了コード1）とする。
 
 \subsection{\file{tools/make\_equilibrium\_1d.py}}
 

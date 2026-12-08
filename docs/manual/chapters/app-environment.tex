@@ -75,7 +75,11 @@ and \code{BCG\_resid} are excluded from that figure and reported separately,
 as the largest difference-over-column-scale among them --- it is not a total
 iteration count, and it is not part of the pass criterion. For two runs that
 should be identical the answer is \code{0.000e+00} exactly --- see
-\cref{sec:verification:linalg}.
+\cref{sec:verification:linalg}. Columns are matched by name. A file, a
+column or rows that one run wrote and the other did not (the
+\code{maxHdelta} column of a run with \key{Physics.Centrifugal.Coriolis},
+say) are named, the shared columns are compared, and the comparison fails
+(exit code 1) whatever the numbers.
 
 \subsection{\file{tools/make\_equilibrium\_1d.py}}
 

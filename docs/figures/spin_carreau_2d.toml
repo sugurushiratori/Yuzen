@@ -1,0 +1,179 @@
+#  spin_carreau_2d -- A shear-thinning film spun off a disk (the README figure
+#  spin-carreau). A uniform 10 um film of a Carreau liquid (zero-shear
+#  viscosity 0.1 Pa s, lambda = 80 ms, n = 0.5) on a disk turning at 500 rad/s
+#  (about 4800 rpm), out to r = 6 mm on the quarter disk: Symmetry on the two
+#  axes, Outlet beyond. A Newtonian film of the same viscosity stays uniform
+#  as it thins (Emslie, Bonner and Peck); this one does not, since the shear
+#  rate at the wall grows with r and the viscosity falls with it, so the film
+#  thins faster away from the axis and becomes a dome (Jenekhe and Schuldt;
+#  tools/literature.py compares this problem with them). make_examples.py
+#  runs it, and the same input without [Fluid.Rheology] for the Newtonian film.
+#  Not one of the cases in cases/: about a minute each on two cores.
+SolverName = "Yuzen-1.1"
+InputFormatVersion = "1.0"
+JobName = "spin_carreau_2d"
+
+[Grid]
+Dimension = "xyh"
+Xmin = 0.0
+Xmax = 6.0e-3
+Ymin = 0.0
+Ymax = 6.0e-3
+Nx = 64
+Ny = 64
+Nz = 1
+
+[Initial]
+
+[Initial.Concentration]
+Type = "uniform"
+Value = 0.5
+
+#  a uniform film: one flat layer of the full height
+[Initial.SurfaceShape]
+TotalHeight = 10.0e-6
+PrecursorRatio = 0.001
+
+[[Initial.SurfaceShape.PeriodicWave]]
+Order = 1
+CreateType = "stack"
+Base = 1.0
+Amplitude = 0.0
+Phase = [0.0, 0.0]
+Wavelength = [1.0, 1.0]
+
+[Substrate]
+TotalHeight = 0.0
+
+[Fluid]
+Name = "shear-thinning"
+
+[Fluid.Density]
+Value = 1000.0
+
+[Fluid.SurfaceTension]
+BaseValue = 30.0e-3
+BaseConc = 0.5
+Coef = 0.0
+
+[Fluid.Viscosity]
+BaseValue = 0.1
+BaseConc = 0.5
+Exponent = 0.0
+
+[Fluid.Diffusivity]
+BaseValue = 1.0e-9
+BaseConc = 0.5
+Exponent = 0.0
+
+[Fluid.MolarMass]
+Solvent = 100
+Resin = 2000
+
+#  the viscosity falls from 0.1 Pa s as (lambda * shear rate)^(n - 1)
+[Fluid.Rheology]
+Model = "Carreau"
+TimeConstant = 0.08
+PowerIndex = 0.5
+
+[Physics]
+
+[Physics.ConcField]
+Model = "None"
+
+[Physics.LaplacePressure]
+Enable = true
+
+[Physics.SolutoCapillarity]
+Enable = false
+
+[Physics.VerticalGravity]
+Enable = false
+
+[Physics.HorizontalGravity]
+Enable = false
+
+[Physics.Centrifugal]
+Enable = true
+RotationRate = 500.0
+RotationAxis = [0.0, 0.0]
+
+[Physics.Evaporation]
+Enable = false
+
+[Physics.Source]
+Enable = false
+
+[Boundary]
+
+[Boundary.XminBC]
+Type = "Symmetry"
+
+[Boundary.XmaxBC]
+Type = "Outlet"
+
+[Boundary.YminBC]
+Type = "Symmetry"
+
+[Boundary.YmaxBC]
+Type = "Outlet"
+
+[Output]
+Dimensioned = true
+Overwrite = true
+
+#  the field at times spaced evenly in log t, from 0.02 s to 5 s, each landed
+#  on exactly (the dome forms early, as the film thins most then)
+[Output.FieldData]
+NeutralFile = true
+VTKFile = true
+
+[Output.FieldData.LogSchedule]
+Start = 0.02
+End = 5.0
+PerDecade = 16
+ExactTimes = true
+
+[Output.GeneralHistory]
+TimeInterval = 0.025
+
+[Output.CalcInfo]
+TimeInterval = 0.025
+
+[Output.ProbeList]
+TimeInterval = 0.025
+
+[Numerics]
+SteadyStateCriterion = -1.0
+InitialDt = 1e-5
+MaxSteps = 100000000
+EndTime = 5.0
+
+[Numerics.TimeStepControl]
+Enable = true
+MaxDtFactor = 1.0e10
+MinDt = 1.0e-15
+Criterion = 1e-4
+KeepSteps = 50
+ChangeFactor = 0.75
+
+[Numerics.HeightEquation]
+NewtonMaxIterations = 50
+NewtonEpsilon = 1e-12
+
+[Numerics.HeightEquation.LinearSolver]
+MaxIterations = 8000
+Epsilon = 1e-13
+RowScaling = true
+PreconditionType = "ILU"
+
+[Numerics.ConcEquation]
+
+[Numerics.ConcEquation.LinearSolver]
+MaxIterations = 5000
+Epsilon = 1e-13
+RowScaling = true
+PreconditionType = "ILU"
+
+[Restart]
+Enable = false

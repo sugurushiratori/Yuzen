@@ -22,10 +22,13 @@ Writes, next to itself:
     leveling-2d.gif             the same as an animation
     wetting.{png,pdf,svg}        a droplet relaxing to its contact angle
     concz.{png,pdf,svg}          concentration through the film thickness
+    spin-carreau.{png,pdf,svg}  a shear-thinning film spun off a disk, next to
+                                a Newtonian one of the same viscosity
+    spin-carreau.gif            the same as an animation
 
 The four forms have one consumer each: .png for the repository README, .pdf
 for the LaTeX manual, .svg for the HTML manual, which inlines it, and .gif for
-the two cases worth animating.
+the cases worth animating.
 
 Copyright 2017-2026 Suguru Shiratori, Tokyo City University
 SPDX-License-Identifier: Apache-2.0
@@ -162,6 +165,48 @@ PLAN = [("allphys_2d_reg", "6e-3"),
         ("wet_static", None)]
 
 
+def solver():
+    """The solver built in build/."""
+    exe = os.path.join(ROOT, "build", "bin", "yuzen")
+    if not os.path.isfile(exe):
+        exe = os.path.join(ROOT, "build", "bin", "Release", "yuzen.exe")
+    if not os.path.isfile(exe):
+        sys.exit("make_examples.py: build/bin/yuzen not found; build it first.")
+    return exe
+
+
+#  The spin-off of a shear-thinning film: its input lives here, next to this
+#  script, as it is not one of the cases in cases/. The Newtonian film is the
+#  same input without [Fluid.Rheology], with a JobName of its own.
+SPIN = "spin_carreau_2d"
+SPIN_NEWTONIAN = "spin_newtonian_2d"
+
+
+def spin_inputs():
+    """{JobName: input text} of the two spin-off runs."""
+    src = open(os.path.join(HERE, SPIN + ".toml"), encoding="utf-8").read()
+    newt, n = re.subn(r"(?:#[^\n]*\n)*\[Fluid\.Rheology\]\n(?:[^\[\n][^\n]*\n)*\n?", "", src)
+    newt, m = re.subn(r'^JobName = "%s"' % SPIN, 'JobName = "%s"' % SPIN_NEWTONIAN, newt,
+                      flags=re.M)
+    if n != 1 or m != 1:
+        sys.exit("make_examples.py: could not derive the Newtonian input from %s.toml" % SPIN)
+    newt = ("#  (make_examples.py: the Newtonian film -- %s.toml without [Fluid.Rheology])\n"
+            % SPIN) + newt
+    return {SPIN: src, SPIN_NEWTONIAN: newt}
+
+
+def run_spin(workdir):
+    """Run the two spin-off films into workdir (a few minutes each)."""
+    exe = solver()
+    for job, src in spin_inputs().items():
+        open(os.path.join(workdir, job + ".toml"), "w", encoding="utf-8").write(src)
+        print("  running %s ..." % job, flush=True)
+        r = subprocess.run([exe, job + ".toml"], cwd=workdir,
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if r.returncode != 0:
+            sys.exit("make_examples.py: %s failed:\n%s" % (job, r.stdout[-2000:]))
+
+
 def run_cases(workdir, plan=None):
     """Run the cases the figures are drawn from, into workdir.
 
@@ -169,12 +214,7 @@ def run_cases(workdir, plan=None):
     puts its results in `workdir/<JobName>` -- and every case sets `JobName`
     to its own file name, which is where the figures look for them.
     """
-    exe = os.path.join(ROOT, "build", "bin", "yuzen")
-    if not os.path.isfile(exe):
-        exe = os.path.join(ROOT, "build", "bin", "Release", "yuzen.exe")
-    if not os.path.isfile(exe):
-        sys.exit("make_examples.py: build/bin/yuzen not found; build it first.")
-
+    exe = solver()
     for case, interval in (plan or PLAN):
         src = open(os.path.join(CASES, case + ".toml"), encoding="utf-8").read()
         if interval:
@@ -497,6 +537,122 @@ def fig_wetting(work):
 
 # ---------------------------------------------------------------------------
 
+SPIN_R = 5.0                    # the disk shown, mm (the domain goes on to 6)
+
+
+def spin_disk(f):
+    """The film of the quarter disk mirrored onto the whole of it: (X, Y, H)."""
+    xs, ys, z = grid2d(f, "HH")
+    X = np.concatenate([-xs[::-1], xs])
+    Y = np.concatenate([-ys[::-1], ys])
+    Z = np.block([[z[::-1, ::-1], z[::-1, :]], [z[:, ::-1], z]])
+    return X, Y, Z
+
+
+def spin_profile(f):
+    """h along the row of cells next to the x axis, out to SPIN_R: (r, h)."""
+    xs, ys, z = grid2d(f, "HH")
+    r = np.hypot(xs, ys[0])
+    sel = r <= SPIN_R
+    return r[sel], z[0, sel]
+
+
+def spin_plan(ax, fn, fc, lo, hi):
+    """The disk, the Newtonian film on its left half and the Carreau film on
+    its right; returns the mappable."""
+    X, Y, Zn = spin_disk(fn)
+    _, _, Zc = spin_disk(fc)
+    XX, YY = np.meshgrid(X, Y)
+    Z = np.ma.masked_where(np.hypot(XX, YY) > SPIN_R, np.where(XX < 0, Zn, Zc))
+    m = ax.pcolormesh(X, Y, Z, cmap=GLAZE, vmin=lo, vmax=hi, shading="gouraud",
+                      rasterized=True)
+    ax.contour(X, Y, Z, levels=np.arange(np.ceil(lo * 2) / 2, hi, 0.5),
+               colors=INK, linewidths=0.3, alpha=0.5)
+    ax.plot([0, 0], [-SPIN_R, SPIN_R], color="white", lw=1.0)
+    th = np.linspace(0, 2 * np.pi, 361)
+    ax.plot(SPIN_R * np.cos(th), SPIN_R * np.sin(th), color=INK, lw=0.9)
+    ax.text(-0.5 * SPIN_R, 1.08 * SPIN_R, "Newtonian", ha="center", va="bottom")
+    ax.text(0.5 * SPIN_R, 1.08 * SPIN_R, "shear-thinning", ha="center", va="bottom")
+    ax.set_aspect("equal")
+    ax.set_xlim(-1.02 * SPIN_R, 1.02 * SPIN_R)
+    ax.set_ylim(-1.02 * SPIN_R, 1.25 * SPIN_R)
+    ax.axis("off")
+    return m
+
+
+SPIN_LABELS = (r"Newtonian, $\mu = 0.1$ Pa s",
+               r"Carreau, $\mu_0 = 0.1$ Pa s, $n = 0.5$, $\lambda = 80$ ms")
+
+
+def spin_runs(work):
+    """The field files and their times of the two spin-off runs."""
+    dn, dc = os.path.join(work, SPIN_NEWTONIAN), os.path.join(work, SPIN)
+    fn, fc = fields(dn), fields(dc)
+    if len(fn) != len(fc):
+        sys.exit("make_examples.py: the two spin-off runs wrote %d and %d fields"
+                 % (len(fn), len(fc)))
+    return fn, fc, times(dc)
+
+
+def fig_spin_carreau(work):
+    """The two films at the end (plan) and their profiles at a few times."""
+    fn, fc, t = spin_runs(work)
+    lo = min(read(p)["HH"].min() for p in (fn[-1], fc[-1]))
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(6.4, 2.6),
+                                 gridspec_kw={"width_ratios": [1, 1.25]})
+    m = spin_plan(ax, read(fn[-1]), read(fc[-1]), np.floor(lo), 10.0)
+    cb = fig.colorbar(m, ax=ax, fraction=0.046, pad=0.02, shrink=0.8)
+    cb.set_label(r"$h$ [$\mu$m] at " + label_time(t[-1]).replace("$t = ", "$"))
+    pick = [0] + [int(np.argmin(np.abs(t - s))) for s in (0.2, 2.0, t[-1])]
+    for k, i in enumerate(pick):
+        c = GLAZE(0.3 + 0.65 * k / (len(pick) - 1))
+        r, h = spin_profile(read(fn[i]))
+        bx.plot(r, h, color=c, lw=1.0, ls="--")
+        r, h = spin_profile(read(fc[i]))
+        bx.plot(r, h, color=c, lw=1.4)
+        if i:
+            bx.text(SPIN_R * 1.01, h[-1], label_time(t[i]), va="center", fontsize=6.5)
+    bx.plot([], [], color=INK, lw=1.0, ls="--", label=SPIN_LABELS[0])
+    bx.plot([], [], color=INK, lw=1.4, label=SPIN_LABELS[1])
+    bx.set_xlim(0, SPIN_R)
+    bx.set_ylim(0, 11.5)
+    bx.set_xlabel("$r$ [mm]")
+    bx.set_ylabel(r"$h$ [$\mu$m]")
+    bx.set_title(r"spin-off at $\omega = 500$ rad/s, from a uniform 10 $\mu$m film")
+    bx.legend(loc="lower left")
+    fig.tight_layout()
+    save(fig, "spin-carreau")
+
+
+def gif_spin_carreau(work):
+    """The two films spinning off, as an animation."""
+    fn, fc, t = spin_runs(work)
+    lo = np.floor(min(read(p)["HH"].min() for p in (fn[-1], fc[-1])))
+    frames = []
+    for i in range(len(fn)):
+        a, b = read(fn[i]), read(fc[i])
+        fig, (ax, bx) = plt.subplots(1, 2, figsize=(6.0, 2.6), dpi=125,
+                                     gridspec_kw={"width_ratios": [1, 1.25]})
+        m = spin_plan(ax, a, b, lo, 10.0)
+        cb = fig.colorbar(m, ax=ax, fraction=0.046, pad=0.02, shrink=0.8)
+        cb.set_label(r"$h$ [$\mu$m]")
+        bx.axhline(10.0, color=GRAY, lw=0.8, ls=":")
+        for f, c, lab in ((a, AMBER, SPIN_LABELS[0]), (b, CELADON, SPIN_LABELS[1])):
+            r, h = spin_profile(f)
+            bx.plot(r, h, color=c, lw=1.6, label=lab)
+        bx.set_xlim(0, SPIN_R)
+        bx.set_ylim(0, 11.5)
+        bx.set_xlabel("$r$ [mm]")
+        bx.set_ylabel(r"$h$ [$\mu$m]")
+        bx.set_title(r"$t = %.2f$ s,  $\omega = 500$ rad/s" % t[i])
+        bx.legend(loc="lower left", fontsize=6.5)
+        fig.tight_layout()
+        frames.append(render(fig))
+        plt.close(fig)
+    #  8 frames a second, not 12: the log-spaced outputs crowd the start
+    save_gif(frames, "spin-carreau", fps=8)
+
+
 def main():
     ap = argparse.ArgumentParser(
         description=__doc__,
@@ -512,6 +668,7 @@ def main():
         os.makedirs(work, exist_ok=True)
         print("running the cases into %s" % work)
         run_cases(work)
+        run_spin(work)
 
     print("drawing:")
     fig_leveling_2d(work)
@@ -520,6 +677,8 @@ def main():
     gif_leveling_1d(work)
     fig_concz(work)
     fig_wetting(work)
+    fig_spin_carreau(work)
+    gif_spin_carreau(work)
     return 0
 
 

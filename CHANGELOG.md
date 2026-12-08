@@ -184,6 +184,11 @@ A state file written by 1.0.2 continues in 1.1.
 
   Each reference is checked against the paper. The tool prints numbers
   only and does not reproduce the papers' figures.
+- **A README figure of a shear-thinning film on a spinning disk**
+  (`docs/figures/spin-carreau`, drawn by `make_examples.py` from
+  `docs/figures/spin_carreau_2d.toml`). From the same uniform film, a
+  Newtonian film stays uniform as it thins and a Carreau film of the same
+  zero-shear viscosity becomes a dome.
 
 ### Changed
 
@@ -258,6 +263,12 @@ A state file written by 1.0.2 continues in 1.1.
   `Energy.dat`, the probe files and the `.pvd` with their header alone,
   since 1.0.0. They are now left as the earlier run wrote them. A run that
   goes on writes the same files as in 1.0.2, bit for bit.
+
+- **`Output.FieldData.ExactTimes` with a `LogSchedule` is refused** instead
+  of being ignored: the `LogSchedule`'s own `ExactTimes` (false unless
+  given) took its place without a word, and the fields were written at the
+  steps closest to the listed times. The message points to
+  `[Output.FieldData.LogSchedule]`, where the key belongs.
 
 ## [1.0.2]
 

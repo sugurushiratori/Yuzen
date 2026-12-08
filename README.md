@@ -45,12 +45,25 @@ and wetting/dewetting problems.
 
 Everything below was drawn from output the solver actually wrote, by
 [`docs/figures/make_examples.py`](docs/figures/make_examples.py), from the
-cases in [`cases/`](cases/). Run those cases and you get these pictures back.
+cases in [`cases/`](cases/) (and, for the spinning disk, the input beside the
+script). Run those inputs and you get these pictures back.
 
 | | |
 |---|---|
 | ![capillary leveling in 1-D](docs/figures/leveling-1d.gif) | ![capillary leveling in plan view](docs/figures/leveling-2d.gif) |
 | A film draped over a substrate step (`leveling_1d_reg`). It does not simply flatten: liquid leaves the convex shoulder for the concave foot, so a dip opens below the step and a rim builds above it. | The same physics in plan view with every term on, including gravity in the plane and the centrifugal term (`allphys_2d_reg`). The initial edge crosses the domain obliquely, so nothing about the answer is aligned with a grid direction. |
+
+![a shear-thinning film spun off a disk, next to a Newtonian one](docs/figures/spin-carreau.gif)
+
+A shear-thinning liquid on a spinning disk (new in 1.1, `[Fluid.Rheology]`;
+input [`docs/figures/spin_carreau_2d.toml`](docs/figures/spin_carreau_2d.toml)).
+Both films start uniform, 10 µm thick, at 500 rad/s, with the same zero-shear
+viscosity. The Newtonian film (left half, orange) stays uniform as it thins.
+The Carreau film (right half, green) does not: the shear rate at the wall grows
+with the radius, the viscosity falls with it, and the film thins faster away
+from the axis into a dome. On this 64 × 64 grid the run stays within 0.12 % of
+the initial thickness of the solution along characteristics (Jenekhe and
+Schuldt, 1984), which `tools/literature.py` compares at finer grids.
 
 <img src="docs/figures/wetting.png" alt="a droplet relaxing to its equilibrium contact angle" width="480">
 

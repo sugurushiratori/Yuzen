@@ -45,6 +45,8 @@ films that are not Newtonian, and it corrects the \val{"FreshInlet"}.
   add: cases/spin_patch_1d.toml, a pattern on a spinning wafer dried out.
   add: tools/independent.py (ctest: independent), tools/literature.py,
        tools/rheology_quadrature.py; proptest draws the terms of 1.1.
+  add: README figure spin-carreau: a Carreau film spun off a disk becomes a
+       dome where a Newtonian one stays uniform (docs/figures).
   fix: a FreshInlet lets in the film it holds at its face. The Newton
        start extrapolated from the last two steps (opt extrap) let the
        boundary rows of an open or pinned edge drift with every
@@ -59,6 +61,8 @@ films that are not Newtonian, and it corrects the \val{"FreshInlet"}.
   fix: a restart that stopped on its restart file no longer empties the
        History, CalcInfo, Energy, probe and .pvd files of the run in its
        result directory (since 1.0.0).
+  fix: Output.FieldData.ExactTimes with a LogSchedule is refused (it was
+       ignored); ExactTimes goes in [Output.FieldData.LogSchedule].
   change: SolverName = "Yuzen-1.1" accepted; "Yuzen-1.0" still accepted.
   change: after a breakdown of AMGCL's BiCGStab the system is solved with
        eigen, and amgcl skipped for a while; no step is cut.

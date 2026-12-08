@@ -251,7 +251,7 @@ numbers.
 \key{VTKFile} & bool & \val{true} & Write the binary \file{.vts} files and maintain the \file{.pvd} index for ParaView. \\
 \key{WritePotential} & bool & \val{false} & Write the driving potential $\varphi$ as one more column \code{PHI} of \file{field*.dat} and one more array \code{Potential} of the \file{.vts} (\cref{sec:output:potential}). Well-mixed model only. \\
 \key{Times} & array & \val{[]} & The times to write the field at instead of every \key{TimeInterval}, in seconds: ascending, positive. Those after \key{Numerics.EndTime} are dropped; at least one must remain, and an empty list is refused. \\
-\key{ExactTimes} & bool & \val{false} & With \key{Times}: land a step on each listed time (\cref{sec:ref-output:listed}). Refused without \key{Times}. \\
+\key{ExactTimes} & bool & \val{false} & With \key{Times}: land a step on each listed time (\cref{sec:ref-output:listed}). Refused without \key{Times}; with a \key{LogSchedule} it goes in that block. \\
 \end{keytable}
 
 \subsubsection{Output at listed times}

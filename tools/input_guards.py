@@ -400,6 +400,10 @@ def plan():
          False, "give Times or a LogSchedule, not both"),
         ("exact_without_list", sub(lv, r"^\[Output\.FieldData\]$", "[Output.FieldData]\nExactTimes = true"), False,
          "Output.FieldData.ExactTimes = 1: applies to Output.FieldData.Times only"),
+        #  ExactTimes of [Output.FieldData] with a LogSchedule was taken over
+        #  by the LogSchedule's (false unless given) without a word
+        ("exact_with_log", listed(lv, "ExactTimes = true\n\n[Output.FieldData.LogSchedule]\nStart = 1e-3\nEnd = 0.1\nPerDecade = 5"),
+         False, "Output.FieldData.ExactTimes is given with a LogSchedule: give ExactTimes in [Output.FieldData.LogSchedule] instead"),
         ("log_start_zero", listed(lv, "\n[Output.FieldData.LogSchedule]\nStart = 0\nEnd = 0.1\nPerDecade = 5"), False,
          "Output.FieldData.LogSchedule.Start must be positive"),
         ("potential_concz", sub(few_steps(case("concz_1d_reg")), r"^\[Output\.FieldData\]$",

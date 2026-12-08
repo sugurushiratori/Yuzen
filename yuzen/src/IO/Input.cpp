@@ -2044,6 +2044,10 @@ void Input::ReadOutput()
 					Error("Output.FieldData.LogSchedule.PerDecade must be 1 or more (given " + std::to_string(Output.FieldData.LogSchedule.PerDecade) + ").");
 				if(!Output.FieldData.Times.empty())
 					Error("Output.FieldData: give Times or a LogSchedule, not both.");
+				//  ExactTimes of the LogSchedule decides: one in [Output.FieldData]
+				//  as well would be taken over without a word
+				if(sb->has("ExactTimes"))
+					Error("Output.FieldData.ExactTimes is given with a LogSchedule: give ExactTimes in [Output.FieldData.LogSchedule] instead.");
 				//  Start 10^(i / PerDecade), i = 0, 1, ...: each from i, not by
 				//  repeated multiplication, so that the times do not drift;
 				//  End itself is kept when it falls on one to 1e-9

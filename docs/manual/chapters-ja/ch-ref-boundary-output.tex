@@ -210,7 +210,7 @@ $T_0$で割る。どの間隔も時間刻みの上限として働く。ステッ
 \key{VTKFile} & bool & \val{true} & バイナリの\file{.vts}ファイルを書き、ParaView用の\file{.pvd}インデックスを更新する。 \\
 \key{WritePotential} & bool & \val{false} & 駆動ポテンシャル$\varphi$を書く。\file{field*.dat}には列\code{PHI}を、\file{.vts}には配列\code{Potential}を追加する（\cref{sec:output:potential}）。鉛直一様モデルのみ。 \\
 \key{Times} & array & \val{[]} & \key{TimeInterval}ごとではなく、指定した時刻（秒）に場を書く。昇順の正の値。\key{Numerics.EndTime}より後の時刻は捨てる。少なくとも一つは残る必要があり、空のリストは受け付けない。 \\
-\key{ExactTimes} & bool & \val{false} & \key{Times}と併用し、列挙した各時刻にステップを一致させる（\cref{sec:ref-output:listed}）。\key{Times}がなければ受け付けない。 \\
+\key{ExactTimes} & bool & \val{false} & \key{Times}と併用し、列挙した各時刻にステップを一致させる（\cref{sec:ref-output:listed}）。\key{Times}がなければ受け付けない。\key{LogSchedule}を使う場合は、そのブロックに書く。 \\
 \end{keytable}
 
 \subsubsection{列挙した時刻での出力}

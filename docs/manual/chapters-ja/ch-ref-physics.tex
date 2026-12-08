@@ -102,6 +102,8 @@
 
 \key{Coriolis}を与えると、回転座標系のコリオリ力を、$h/\delta$（$\delta = \sqrt{\mu_0/(\rho|\omega|)}$）のエクマン因子として移動度に入れる（\cref{sec:terms:coriolis}）。膜厚がエクマン層の厚さ程度以上になると、駆動力方向の流束は回転のない場合より小さくなり、その一部は駆動力と直交する向きに曲がる。\val{"WM"}モデルで、1次元でも2次元でも使える。\val{"CZ"}、\key{Physics.Slip}との併用、\key{Fluid.Viscosity.Exponent}が0以外の場合（エクマン層の厚さは基準粘度で決める）は指定できない。与えなければ、結果はビット単位で従来と変わらない。
 
+\key{Enable}がfalseのときは、\key{Arm}、\key{Coriolis}、\key{Physics.Centrifugal.Schedule}ブロックは使われない。それぞれ警告に名前を出し、計算はこの項なしで続ける。
+
 \begin{keytable}{\key{Physics.Centrifugal}のキー\label{tab:physics-centrifugal-keys}}\key{Enable} & bool & \val{false} & 遠心力（スピンコーティング）項を有効にする。falseのとき$\Spn$は0に固定される。 \\
 \key{RotationRate} & double & \val{0} & 基板の角速度$\omega$。単位は\si{\radian\per\second}、値に制限はない。$\Spn = \rho\omega^2 L_0^4/(\sigma_0 h_0)$。 \\
 \key{RotationAxis} & array & \val{[0, 0]} & 回転軸の面内位置$(x,y)$。単位はメートル。長さはちょうど~2とする。\key{Arm}を与えたときは使わない。 \\

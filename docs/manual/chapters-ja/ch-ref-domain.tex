@@ -459,7 +459,7 @@ $0.1\,L_i$のロジスティック階段関数である。\textbf{通常は$\mat
 \subsection{\key{Fluid.Rheology}}
 \label{sec:ref-domain:rheology}
 
-省略できる。書かなければ液体はニュートン流体で、結果はビット単位で従来と変わらない。書くと粘度がせん断に応じて変わる（\cref{sec:terms:rheology}）。ゼロせん断粘度は\key{Fluid.Viscosity}の$\mu_0(c)$である。\val{"WM"}モデルで、1次元でも2次元でも使える。\val{"CZ"}、\key{Physics.Slip}、\key{Physics.Centrifugal.Coriolis}との併用は指定できない。
+省略できる。書かなければ液体はニュートン流体で、結果はビット単位で従来と変わらない。書くと粘度がせん断に応じて変わる（\cref{sec:terms:rheology}）。ゼロせん断粘度は\key{Fluid.Viscosity}の$\mu_0(c)$である。\val{"WM"}モデルで、1次元でも2次元でも使える。\val{"CZ"}、\key{Physics.Slip}、\key{Physics.Centrifugal.Coriolis}との併用は指定できない。もう一方の粘度則のキー（\val{"Newtonian"}ならどちらのキーも）は読み込んで値を確認するが使わず、警告に名前を出す。
 
 \begin{keytable}{\key{Fluid.Rheology}のキー\label{tab:fluid-rheology-keys}}\key{Model} & string & \val{"Newtonian"} & \val{"Newtonian"}、\val{"Ellis"}、\val{"Carreau"}のいずれか。 \\
 \key{HalfStress} & double & \val{1} & Ellis：粘度が$\mu_0(c)$の半分になるせん断応力$\tau_{1/2}$。単位は\si{\pascal}、正。 \\

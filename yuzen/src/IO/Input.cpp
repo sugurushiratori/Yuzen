@@ -1959,6 +1959,14 @@ void Input::ReadFluid()
 			//  other cross-key conditions, CheckParameters)
 			if(!(Fluid.Rheology.InfiniteViscosity >= 0 && std::isfinite(Fluid.Rheology.InfiniteViscosity)))
 				Error("Invalid value. Fluid.Rheology.InfiniteViscosity must be a non-negative finite viscosity in Pa s. ");
+
+			//  Keys of a law other than Model are read (and checked) but not
+			//  used: named for a warning (CheckParameters)
+			const bool ellis = Fluid.Rheology.Model == "Ellis", carreau = Fluid.Rheology.Model == "Carreau";
+			for(const char *k : {"HalfStress", "Alpha"})
+				if(!ellis && sb->has(k)) Fluid.Rheology.Unused.push_back(k);
+			for(const char *k : {"TimeConstant", "PowerIndex", "InfiniteViscosity"})
+				if(!carreau && sb->has(k)) Fluid.Rheology.Unused.push_back(k);
 		}
 		// ####### END: block [Rheology] #####
 	// ####### END: block [Fluid] #####

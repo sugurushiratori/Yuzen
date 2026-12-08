@@ -226,6 +226,12 @@ def plan():
          "needs Fluid.Viscosity.Exponent = 0"),
         ("coriolis_no_spin", arm(mu_const(lv), "Coriolis = true"), True,
          "the frame does not rotate and the Coriolis factors are not used"),
+        #  The arm and a schedule without the centrifugal term: warned about,
+        #  and the run goes on.
+        ("arm_no_spin", arm(lv, "Arm = 0.03"), True,
+         "the centrifugal term is off and the arm is not used"),
+        ("schedule_no_spin", sched(zero_rate(lv), "[0.0, 0.01]", "[0.0, 50.0]"), True,
+         "the centrifugal term is off and the schedule is not used"),
         #  [Fluid.Rheology]: Ellis and Carreau run, in 1-D and 2-D; CZ, slip
         #  and the Coriolis factors are refused, and so are values outside
         #  the laws' range.
@@ -239,6 +245,12 @@ def plan():
          "other than \"Newtonian\" cannot be combined with Physics.Slip"),
         ("rheology_coriolis", arm(spin(mu_const(lv)), "Coriolis = true") + rheo('Model = "Carreau"'), False,
          "other than \"Newtonian\" cannot be combined with Physics.Centrifugal.Coriolis"),
+        #  A key of the other law (or of either, with "Newtonian"): warned
+        #  about, and the run goes on with the law named by Model.
+        ("rheology_other_law", lv + rheo('Model = "Ellis"\nHalfStress = 50.0\nTimeConstant = 1e-3'), True,
+         "Fluid.Rheology.TimeConstant is given with Fluid.Rheology.Model = \"Ellis\": it is a key of the Carreau law and is not used"),
+        ("rheology_newtonian_keys", lv + rheo('Model = "Newtonian"\nAlpha = 3.0'), True,
+         "Fluid.Rheology.Alpha is given with Fluid.Rheology.Model = \"Newtonian\": it is a key of the Ellis law and is not used"),
         ("rheology_model", lv + rheo('Model = "Bingham"'), False,
          "Fluid.Rheology.Model must be one of"),
         ("rheology_halfstress", lv + rheo('Model = "Ellis"\nHalfStress = 0.0'), False,

@@ -281,12 +281,17 @@ static bool CheckMeaningful(Input &inp)
 			Global::Warning<<"Physics.Centrifugal.Coriolis = true with Physics.Centrifugal.Enable = false: the frame does not rotate and the Coriolis factors are not used."<<nl;
 		if(cf.ArmSet && !cf.Enable)
 			Global::Warning<<"Physics.Centrifugal.Arm is given with Physics.Centrifugal.Enable = false: the centrifugal term is off and the arm is not used."<<nl;
+		if(cf.Schedule.Present && !cf.Enable)
+			Global::Warning<<"[Physics.Centrifugal.Schedule] is given with Physics.Centrifugal.Enable = false: the centrifugal term is off and the schedule is not used."<<nl;
 	}
 	//  A generalized Newtonian viscosity ([Fluid.Rheology]; Rheology.h,
 	//  RheologyKernel.h): the well-mixed model only (CZ resolves its own
 	//  profile across the film with a Newtonian viscosity), and neither with
 	//  slip nor with the Coriolis factors, whose profiles are those of a
 	//  Newtonian liquid.
+	for(const std::string &k : inp.Fluid.Rheology.Unused)
+		Global::Warning<<"Fluid.Rheology."<<k<<" is given with Fluid.Rheology.Model = \""<<inp.Fluid.Rheology.Model
+		               <<"\": it is a key of the "<<((k == "HalfStress" || k == "Alpha") ? "Ellis" : "Carreau")<<" law and is not used."<<nl;
 	if(inp.Fluid.Rheology.Model.compare("Newtonian") != 0)
 	{
 		const char *k = "Fluid.Rheology.Model";

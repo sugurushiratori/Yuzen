@@ -195,6 +195,10 @@ of it turns across the forcing. The \val{"WM"} model takes it, in 1-D and
 0 (the Ekman depth is that of the base viscosity). Without it nothing
 changes, bit for bit.
 
+With \key{Enable} false, an \key{Arm}, \key{Coriolis} and a
+\key{Physics.Centrifugal.Schedule} block are not used: each is named in a
+warning, and the run goes on without the term.
+
 \begin{keytable}{Keys of \key{Physics.Centrifugal}\label{tab:physics-centrifugal-keys}}\key{Enable} & bool & \val{false} & Switch on the centrifugal (spin-coating) term. When false, $\Spn$ is forced to 0. \\
 \key{RotationRate} & double & \val{0} & Angular velocity $\omega$ of the substrate in \si{\radian\per\second}, any value; $\Spn = \rho\omega^2 L_0^4/(\sigma_0 h_0)$. \\
 \key{RotationAxis} & array & \val{[0, 0]} & In-plane position $(x,y)$ of the rotation axis, in meters. Length must be exactly~2. Not used with \key{Arm}. \\

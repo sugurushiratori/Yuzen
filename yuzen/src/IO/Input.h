@@ -528,6 +528,7 @@ public:
 			double TimeConstant = 0.0;		// Carreau: lambda [s], >= 0
 			double PowerIndex = 1.0;		// Carreau: n, > 0
 			double InfiniteViscosity = 0.0;	// Carreau: mu_inf [Pa s] at BaseConc, in [0, BaseValue)
+			std::vector<std::string> Unused;	// keys given of a law other than Model (warned of, CheckParameters)
 		};
 		I_Rheology Rheology;
 	};

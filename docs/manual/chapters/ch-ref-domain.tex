@@ -504,6 +504,8 @@ bit. With it the viscosity follows the shear (\cref{sec:terms:rheology}), the
 zero-shear viscosity being $\mu_0(c)$ of \key{Fluid.Viscosity}. The
 \val{"WM"} model takes it, in 1-D and 2-D; it is refused with \val{"CZ"},
 with \key{Physics.Slip} and with \key{Physics.Centrifugal.Coriolis}.
+A key of the other law (or of either, with \val{"Newtonian"}) is read and
+checked but not used, and is named in a warning.
 
 \begin{keytable}{Keys of \key{Fluid.Rheology}\label{tab:fluid-rheology-keys}}\key{Model} & string & \val{"Newtonian"} & \val{"Newtonian"}, \val{"Ellis"} or \val{"Carreau"}. \\
 \key{HalfStress} & double & \val{1} & Ellis: the shear stress $\tau_{1/2}$ at which the viscosity is half of $\mu_0(c)$, in \si{\pascal}, positive. \\

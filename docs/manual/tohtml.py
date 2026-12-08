@@ -1081,6 +1081,28 @@ def strip_comments(text):
     return text
 
 
+CJK = "\u3000-\u30ff\u3400-\u9fff\uff00-\uffef"
+
+
+def join_cjk(text):
+    """Japanese edition: a line break next to a Japanese character is not a
+    space (LaTeX drops it; a browser would show it). Lines are joined where
+    the character before the break or the one after it is Japanese, unless
+    the next line starts a command; code environments are left alone."""
+    holes = []
+
+    def hide(m):
+        holes.append(m.group(0))
+        return "\x04%d\x04" % (len(holes) - 1)
+    for name in ENV_CODE:
+        text = re.sub(r"\\begin\{%s\}.*?\\end\{%s\}" % (name, name),
+                      hide, text, flags=re.S)
+    text = re.sub(r"(?<=[%s])[ \t]*\n[ \t]*(?=[^\s\\])" % CJK, "", text)
+    text = re.sub(r"(?<=[^\s\\\x04])[ \t]*\n[ \t]*(?=[%s])" % CJK, "", text)
+    text = re.sub(r"\x04(\d+)\x04", lambda m: holes[int(m.group(1))], text)
+    return text
+
+
 def strip_verbatim(text):
     """Blank out code environments so their contents cannot be mistaken for
     markup during the numbering pass."""
@@ -1605,6 +1627,8 @@ def main():
     for n, it in enumerate(order):
         src = open(os.path.join(CH, it["file"] + ".tex"), encoding="utf-8").read()
         src = strip_comments(src)
+        if LANG == "ja":
+            src = join_cjk(src)
         m = re.search(r"\\chapter\*?\s*\{", src)
         _, j = take_group(src, m.end() - 1)
         rest = src[j:]

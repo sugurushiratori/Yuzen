@@ -56,7 +56,7 @@ keywords:
   - computational fluid dynamics
 license: Apache-2.0
 version: 1.1.0
-date-released: 2026-12-08
+date-released: 2026-12-09
 preferred-citation:
   type: article
   title: "Yuzen: A finite-difference solver for thin liquid films of evaporating binary solutions in the lubrication approximation"

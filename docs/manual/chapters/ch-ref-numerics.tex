@@ -368,7 +368,9 @@ should be the file number plus one. \file{History.dat}, \file{CalcInfo.dat},
 the probes and the \file{.pvd} continue in the existing files when the
 restart writes into the same directory (\key{Overwrite = true}); their rows
 after the restart time are dropped, and so is a last row without its
-newline, left by a run killed while writing it. The field file stays
+newline, left by a run killed while writing it. A restart that stops
+before it starts (a restart file it cannot read, say) leaves these files
+as the earlier run wrote them. The field file stays
 authoritative: if it was edited, it is used as it stands and a warning says
 so. A damaged or inconsistent state file is ignored with a warning, on the
 terminal and in \file{Warnings.txt} (\code{... is damaged and is not used}),

@@ -251,6 +251,14 @@ A state file written by 1.0.2 continues in 1.1.
   input's with a fixed step. A continuation without such a cut is the same
   to the bit as in 1.0.2.
 
+- **A restart that stops before it starts no longer empties the files of
+  the run it was to continue.** A restart into the result directory of
+  the earlier run that stopped on its restart file (a `field*.dat` read
+  without `Restart.ASCII`, say) left `History.dat`, `CalcInfo.dat`,
+  `Energy.dat`, the probe files and the `.pvd` with their header alone,
+  since 1.0.0. They are now left as the earlier run wrote them. A run that
+  goes on writes the same files as in 1.0.2, bit for bit.
+
 ## [1.0.2]
 
 A patch release. A run with the AMGCL linear solver no longer stops when

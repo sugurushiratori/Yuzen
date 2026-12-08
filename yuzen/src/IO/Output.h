@@ -149,10 +149,11 @@ public:
 	/**
 	 * @brief Continue the collection of the run a restart continues.
 	 *
-	 * Build() starts the file afresh. When a run is continued exactly (from
-	 * a field*.state) into the result directory it was written in, the
-	 * entries that file already held up to the time restarted from are put
-	 * back, so that the .pvd goes on listing the whole run. Entries after
+	 * Build() keeps the entries the file held, until Resume() or Fresh().
+	 * When a run is continued exactly (from a field*.state) into the result
+	 * directory it was written in, the entries that file already held up to
+	 * the time restarted from are kept, so that the .pvd goes on listing the
+	 * whole run. Entries after
 	 * it belong to the part of the earlier run that is being done again,
 	 * and are dropped. Which is which is told by the field file an entry
 	 * points at, kept when numbered below the one set by SetFNum() (call
@@ -161,6 +162,8 @@ public:
 	 * @param tmax  the latest time stamp kept, on the scale of the file
 	 */
 	bool Resume(double tmax);
+	/** @brief Start the collection afresh: the entries an earlier run left dropped (see OutputTimeline::Fresh). */
+	bool Fresh();
 	/**
 	 * @brief Sets the sequence number the next entry refers to.
 	 *
@@ -341,8 +344,12 @@ public:
 	/**
 	 * @brief Creates the file and writes the column header line.
 	 *
-	 * An existing file of the same name is truncated, so Build is called once
-	 * per run and not per output.
+	 * The rows of an existing file of the same name are kept under the new
+	 * header until the run knows whether it continues that file: Resume()
+	 * keeps those up to the time restarted from, Fresh() drops them all. A
+	 * run that stops before either (a restart file it cannot read) leaves
+	 * the rows of the earlier run in place. Build is called once per run
+	 * and not per output.
 	 *
 	 * @param tt       time-step object the output times are taken from
 	 * @param nd       non-dimensional numbers, used to convert back to dimensional values
@@ -370,22 +377,30 @@ public:
 	/**
 	 * @brief Continue the file of the run a restart continues.
 	 *
-	 * Build() truncates the file. When a run is continued exactly (from a
-	 * field*.state) into the result directory it was written in, the rows
-	 * the file held up to the time restarted from are put back under the
-	 * new header; rows after it belong to the part of the earlier run that
-	 * is being done again, and are dropped.
+	 * When a run is continued exactly (from a field*.state) into the result
+	 * directory it was written in, the rows the file held up to the time
+	 * restarted from are kept under the new header; rows after it belong to
+	 * the part of the earlier run that is being done again, and are dropped.
 	 * A last row without its newline -- the one being written when the
 	 * earlier run was killed or ran out of space -- is dropped.
 	 * @param tmax  the latest time kept, on the scale of the time column
 	 */
 	bool Resume(double tmax);
+	/**
+	 * @brief Start the file afresh: the header alone, the rows an earlier
+	 *        run left in it dropped. For a run that does not continue the
+	 *        file (called where Resume() would be, before the first row).
+	 */
+	bool Fresh();
 
 private:
+	//  The header (and the line above it), then the rows given
+	bool WriteWith(const std::vector<std::string> &rows);
 	int _num_vals;
 	std::vector<std::string> _labels;
 	FilePath _fpath;
-	std::vector<std::string> _previous;	// the lines the file held before Build()
+	std::string _headText;	// the header lines, newlines included
+	std::vector<std::string> _previous;	// the rows the file held before Build()
 
 	OutputTimeline(const OutputTimeline&);
 	void operator=(const OutputTimeline&);

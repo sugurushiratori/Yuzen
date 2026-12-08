@@ -1087,9 +1087,14 @@ wave decays.
   and the same under step control (cut and retried), a concentration read
   outside [0, 1] or a film read below zero (stops the run as diverged), a nozzle concentration `Physics.Source.Conc` outside [0, 1]
   with `ConcType = "supplied"` (and an unknown `ConcType`), the grid-size limit $`(N_x+4)(N_y+4)(N_z+4) \le 5\times10^{7}`$,
-  and an unterminated `.inp` string are refused with the reason.
+  and an unterminated `.inp` string are refused with the reason. A key of the
+  viscosity law that `Fluid.Rheology.Model` does not name, and an `Arm`, a
+  `Coriolis` or a schedule with the centrifugal term off, are named in a
+  warning and the run goes on.
 * **`error_paths`**: a wrong command line, input file or result directory, a
-  missing or truncated restart file, a file size limit or a full device,
+  missing or truncated restart file (one refused in the directory of the run it
+  was to continue leaves that run's History.dat, CalcInfo.dat and .pvd as they
+  were), a file size limit or a full device,
   `SIGINT`, `SIGTERM` or `SIGKILL` in the middle of a run, and paths with spaces
   and Japanese characters must stop the run with the path and the reason and
   leave no file cut short. Every field, state and `.pvd` file is written under a

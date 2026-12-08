@@ -52,6 +52,9 @@
   fix: a fixed-step run continued from its state file after a step cut
        short (ExactTimes, a schedule breakpoint) is again the run straight
        through, to the bit.
+  fix: a restart that stopped on its restart file no longer empties the
+       History, CalcInfo, Energy, probe and .pvd files of the run in its
+       result directory (since 1.0.0).
   change: SolverName = "Yuzen-1.1" accepted; "Yuzen-1.0" still accepted.
   change: after a breakdown of AMGCL's BiCGStab the system is solved with
        eigen, and amgcl skipped for a while; no step is cut.

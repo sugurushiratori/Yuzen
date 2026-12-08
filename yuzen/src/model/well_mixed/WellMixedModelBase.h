@@ -1316,6 +1316,17 @@ void WellMixed_ModelBase<T>::Run()
 		if(!_pvdFile.Resume(tmax)) StopOnOutputError();
 		_rstate.Clear();
 	}
+	else
+	{
+		//  Not a continuation of the files here: what an earlier run left
+		//  in them goes (kept until now, so that a restart that stopped
+		//  before this point did not take it with it)
+		if(!_outputHistory.Fresh()) StopOnOutputError();
+		if(!_outputCalcInfo.Fresh()) StopOnOutputError();
+		if(_energyOn && !_outputEnergy.Fresh()) StopOnOutputError();
+		for(size_t k = 0; k < _probeOut.size(); k++) if(!_probeOut[k]->Fresh()) StopOnOutputError();
+		if(!_pvdFile.Fresh()) StopOnOutputError();
+	}
 
 	//  The Courant numbers of the limited schemes: watched and reported,
 	//  never acted on (CourantCheck.h)

@@ -25,7 +25,9 @@ ConcZ .pvd was never closed.
               a JobName with missing parents is made, its .pvd inside it
   restart     Restart.FileName missing: refused before the result directory
               is made, noted by --check-input; a truncated .vts or .dat
-              refused; a truncated .state not continued from, with a warning
+              refused; a truncated .state not continued from, with a warning;
+              a refused restart into the directory of the run it was to
+              continue leaves that run's History, CalcInfo and .pvd as they were
   diskfull    a file size limit (RLIMIT_FSIZE, as ulimit -f, with SIGXFSZ
               ignored by the solver) that the first .vts exceeds, and a
               History.dat on /dev/full: exit code 1, the file and the reason
@@ -251,6 +253,18 @@ def case_restart(exe, wd):
     warn = open(os.path.join(wd, "u", "Warnings.txt"), encoding="utf-8").read() if os.path.isdir(os.path.join(wd, "u")) else ""
     c.expect(rc == 0 and "continuing exactly" not in out and "is damaged" in out and "is damaged" in warn,
              "truncated .state: rc=%d %s / %s" % (rc, short(out[-400:]), short(warn)))
+
+    #  a restart into the source run's own directory that stops on its
+    #  restart file (a truncated one) leaves that run's timelines and .pvd as
+    #  they were (until 1.1.0 they were left with their header alone)
+    keep = ["History.dat", "CalcInfo.dat", "src.pvd"]
+    before = {n: open(os.path.join(wd, "src", n), "rb").read() for n in keep}
+    write(os.path.join(wd, "s.toml"), restart_input("src", "cut/field.vts"))
+    rc, out, err = run(exe, ["s.toml"], wd)
+    c.expect(rc == 1 and "cut/field.vts" in err, "truncated .vts into its own directory: rc=%d %s" % (rc, short(err)))
+    for n in keep:
+        c.expect(open(os.path.join(wd, "src", n), "rb").read() == before[n],
+                 "a restart that stopped on its file changed %s of the run in its directory" % n)
     return c
 
 

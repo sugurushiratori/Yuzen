@@ -278,6 +278,9 @@ bool C_PVD_File::Rewrite()
 	//  output, so a flush per entry (std::endl) made a run with N outputs
 	//  cost N^2/2 system calls -- 20 ms per output after 30,000 of them.
 	std::string text = "<VTKFile type=\"Collection\">\n  <Collection>\n";
+	//  The entries of the file a run left here, until Resume() or Fresh()
+	//  says what becomes of them, then this run's
+	for(size_t k = 0; k < _previous.size(); k++) { text += _previous[k]; text += '\n'; }
 	for(size_t k = 0; k < _entries.size(); k++) { text += _entries[k]; text += '\n'; }
 	text += "  </Collection>\n</VTKFile>\n";
 	fout.write(text.data(), static_cast<std::streamsize>(text.size()));
@@ -340,6 +343,14 @@ bool C_PVD_File::Resume(double tmax)
 	}
 	_previous.clear();
 	_entries.insert(_entries.begin(), kept.begin(), kept.end());
+	return Rewrite();
+}
+
+bool C_PVD_File::Fresh()
+{
+	if(!_constructed) return false;
+	if(_previous.empty()) return true;
+	_previous.clear();
 	return Rewrite();
 }
 
@@ -1064,46 +1075,59 @@ void OutputTimeline::Build(C_TimeSteps &tt, NonDimensionalNumbers &nd, bool dime
 	_fpath =  resultDir / _head;
 	_fpath += _ext;
 
-	_previous = ReadLines(_fpath.c_str());
-
-	errno = 0;
-	ofstream fout(_fpath.c_str());
-	if(!fout.good())
+	//  The rows of the file a run left here are kept (under the new header)
+	//  until Resume() or Fresh() says what becomes of them
+	_previous.clear();
 	{
-		WriteFailed(_fpath, System::LastIOError());
-		StopOnOutputError();
-		return;
+		const std::vector<std::string> old = ReadLines(_fpath.c_str());
+		double t;
+		for(size_t k = 0; k < old.size(); k++)
+			if(RowTime(old[k], t)) _previous.push_back(old[k]);
 	}
 
+	std::ostringstream head;
 	if(!pre_str.empty())
-		fout<<pre_str<<nl;
-
-	fout<<"Time ";
-	if(_dimensioned) fout<<"[s]";
+		head<<pre_str<<nl;
+	head<<"Time ";
+	if(_dimensioned) head<<"[s]";
 	for(int ii = 0; ii < _num_vals; ii++)
 	{
-		fout<<"\t"<<_labels[ii];
+		head<<"\t"<<_labels[ii];
 	}
-	fout<<nl;
+	head<<nl;
+	_headText = head.str();
+
+	if(!WriteWith(_previous)) StopOnOutputError();
+}
+//  The whole file: the header, then rows
+bool OutputTimeline::WriteWith(const std::vector<std::string> &rows)
+{
+	errno = 0;
+	ofstream fout(_fpath.c_str());
+	if(!fout.good()) return WriteFailed(_fpath, System::LastIOError());
+	std::string text = _headText;
+	for(size_t k = 0; k < rows.size(); k++) { text += rows[k]; text += '\n'; }
+	fout.write(text.data(), static_cast<std::streamsize>(text.size()));
 	fout.close();
-	if(fout.fail())
-	{
-		WriteFailed(_fpath, System::LastIOError());
-		StopOnOutputError();
-	}
+	if(fout.fail()) return WriteFailed(_fpath, System::LastIOError());
+	return true;
 }
 bool OutputTimeline::Resume(double tmax)
 {
 	if(!_constructed) return false;
-	errno = 0;
-	ofstream fout(_fpath.c_str(), ios::app);
+	std::vector<std::string> kept;
 	double t;
 	for(size_t k = 0; k < _previous.size(); k++)
-		if(RowTime(_previous[k], t) && t <= tmax) fout<<_previous[k]<<nl;
+		if(RowTime(_previous[k], t) && t <= tmax) kept.push_back(_previous[k]);
 	_previous.clear();
-	fout.close();
-	if(fout.fail()) return WriteFailed(_fpath, System::LastIOError());
-	return true;
+	return WriteWith(kept);
+}
+bool OutputTimeline::Fresh()
+{
+	if(!_constructed) return false;
+	if(_previous.empty()) return true;
+	_previous.clear();
+	return WriteWith(_previous);
 }
 
 //  One row, appended. The file is opened and closed for every row, so that

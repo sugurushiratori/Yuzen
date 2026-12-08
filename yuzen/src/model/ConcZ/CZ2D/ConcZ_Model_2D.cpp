@@ -750,6 +750,13 @@ void ConcZ_Model_2D::Run()
 		_vol0   = _fieldInfoIni.FluidVol();
 		_resin0 = _fieldInfoIni.ResinVol();
 		_evaporatedVolume = _outflowedVolume = _outflowedResin = 0;
+		//  Not a continuation of the files here: what an earlier run left
+		//  in them goes (kept until now, so that a restart that stopped
+		//  before this point did not take it with it)
+		if(!_outputHistory.Fresh()) StopOnOutputError();
+		if(!_outputCalcInfo.Fresh()) StopOnOutputError();
+		for(size_t k = 0; k < _probeOut.size(); k++) if(!_probeOut[k]->Fresh()) StopOnOutputError();
+		if(!_pvdFile.Fresh()) StopOnOutputError();
 	}
 
 	//  The Courant number of a limited concentration scheme: watched and

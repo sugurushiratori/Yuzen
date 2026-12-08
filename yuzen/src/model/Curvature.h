@@ -57,8 +57,14 @@ inline double FaceFlux(double gn, double gt, double e2, double *dgn, double *dgt
  *        and, if dK is given, its derivatives by each value of the block
  *        (written over, not added to); if Kw is given, the five-point
  *        weights w_f/dn^2 of the faces as they stand, sum Kw v = K.
+ * @param v      the values of f = h + s on the 3 x 3 block about the cell
+ * @param dx     cell width in x
+ * @param dy     cell width in y (not read when nAxis is 1)
  * @param nAxis  1: only the middle row v[.][1] is used, with no
  *               tangential derivative; 2: the whole block
+ * @param e2     eps^2 = 1/As, the square of the slope scale
+ * @param dK     if not null, receives dK/dv for each value of the block
+ * @param Kw     if not null, receives the five-point weights w_f/dn^2
  */
 inline double At(const double v[3][3], double dx, double dy, int nAxis, double e2, double dK[3][3],
                  double Kw[3][3] = nullptr)

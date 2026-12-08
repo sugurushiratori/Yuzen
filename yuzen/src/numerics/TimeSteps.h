@@ -94,6 +94,7 @@ public:
 	/**
 	 * @brief Set the kind of output to a list of times instead of an
 	 *        interval (Output.FieldData.Times or LogSchedule).
+	 * @param key        the kind of output, as Add_OutputItem names it
 	 * @param times      the times, ascending, all after startTime
 	 *                   (dimensionless)
 	 * @param exact      land a step on each of them (ExactTimes) rather
@@ -431,6 +432,7 @@ public:
 	void Add_OutputItem(const std::string& key, double interval);
 	/**
 	 * @brief Register a kind of output written at listed times.
+	 * @param key    "Field" (the only kind written at listed times)
 	 * @param times  ascending, after the start time (dimensionless)
 	 * @param exact  land a step on each (ApplyListedTimes)
 	 */

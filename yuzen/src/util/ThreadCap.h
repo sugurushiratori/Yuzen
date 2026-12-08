@@ -59,8 +59,12 @@ const int kCellsPerThread = 1000;	// cells each thread above kMinThreads must ha
 
 /**
  * @brief The thread limit of a run of `cells` grid cells.
+ * @param cells          grid cells of the run
  * @param cellsPerThread cells per thread; 0 or less means no cap
  * @param socketCores    physical cores of one socket; 0 or less: unknown
+ * @param sizeTerm       false: the socket bound alone (the cores of one
+ *                       socket, or no cap when they are unknown), without the
+ *                       term in the cell count
  * @return the limit T of the formula at the top of this file, or 0 when
  *         the cap is off
  */

@@ -250,7 +250,22 @@ public:
 					Site lo = T::Adj(G, st, T::Dir(2*a));
 					if(G->CheckGhost(lo) != Grid::Inside) { FaceGetD(lo, a, field); FluxGet(lo, a, field, svec); }
 				}
-				if(sink) CellGet(st, field);
+			}
+			//  Then the side sinks, from the faces just filled: a cell reads
+			//  the face below it, which the cell below owns, and in the loop
+			//  above it read it while another thread was writing it
+			//  (ThreadSanitizer, a frozen arm with a viscosity law in 2-D)
+			if(sink)
+			{
+#if defined(_OPENMP) || defined(OMP)
+#pragma omp for
+#endif
+				for(int ii = G->imin(); ii <= G->imax(); ii++)
+				{
+					Site st = G->template Of<Site>(ii);
+					if(G->CheckGhost(st) != Grid::Inside) continue;
+					CellGet(st, field);
+				}
 			}
 #if defined(_OPENMP) || defined(OMP)
 		}

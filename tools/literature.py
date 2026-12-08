@@ -57,6 +57,12 @@ PROFILES = {"uniform": lambda R: 1.0 + 0 * R,
             "sine": lambda R: 1.0 + 0.15 * np.cos(9 * np.pi * R / 2)}
 
 
+
+def toml_path(p):
+    """p for a TOML basic string: "/" whatever the OS, as the backslash of a
+    Windows path would start an escape ("\\a" is refused)."""
+    return p.replace("\\", "/")
+
 def spin_params(n, De):
     """(lambda, t0): De^n = lambda gN, gN the Newtonian wall shear rate at
     R = H = 1 (their eq 19); t0 the time scale of their eq 20."""
@@ -173,7 +179,7 @@ def spin_run(exe, workdir, n, De, prof, nx, times):
                           "Output.GeneralHistory": {"TimeInterval": repr(tt[-1] / 400)},
                           "Output.CalcInfo": {"TimeInterval": repr(tt[-1] / 400)},
                           "Output.ProbeList": {"TimeInterval": repr(tt[-1] / 400)},
-                          "Restart": {"Enable": "true", "FileName": '"%s"' % init, "ASCII": "true",
+                          "Restart": {"Enable": "true", "FileName": '"%s"' % toml_path(init), "ASCII": "true",
                                       "RestartTime": "0.0"}})
     s = "\n".join(l for l in s.split("\n") if "__DEL__" not in l)
     rc, log = run(exe, d, "a", s, 14400)
@@ -452,7 +458,7 @@ def wall_run(exe, workdir, B, al, ratio, nx, xt, ht, travel=4.0, Lx=21.0, x0=14.
                           "Output.GeneralHistory": {"TimeInterval": repr(tend / 100)},
                           "Output.CalcInfo": {"TimeInterval": repr(tend / 100)},
                           "Output.ProbeList": {"TimeInterval": repr(tend / 100)},
-                          "Restart": {"Enable": "true", "FileName": '"%s"' % init, "ASCII": "true",
+                          "Restart": {"Enable": "true", "FileName": '"%s"' % toml_path(init), "ASCII": "true",
                                       "RestartTime": "0.0"}})
     rc, log = run(exe, d, "a", s, 14400)
     if rc != 0:

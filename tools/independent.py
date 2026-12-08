@@ -77,6 +77,12 @@ SO_PAR = {"Ellis": {"HalfStress": 3.0, "Alpha": 2.5},
           "Newtonian": {}}
 
 
+
+def toml_path(p):
+    """p for a TOML basic string: "/" whatever the OS, as the backslash of a
+    Windows path would start an escape ("\\a" is refused)."""
+    return p.replace("\\", "/")
+
 def _gl(n):
     return A._gl(n)
 
@@ -373,7 +379,7 @@ def check_gravity(workdir, exe, nx, newton, lam=None, smooth=0.0, crit=1e-3):
     s = fixed_steps(gc_base(nx, rheo), (t1 - t0) * 1e-6, 10 ** 7, t1 - t0)
     s = edit_toml(s, {}, {"Numerics": {"EndTime": repr(t1)},
                           "Numerics.TimeStepControl": {"Enable": "true", "Criterion": repr(crit)},
-                          "Restart": {"Enable": "true", "FileName": '"%s"' % init,
+                          "Restart": {"Enable": "true", "FileName": '"%s"' % toml_path(init),
                                       "ASCII": "true", "RestartTime": repr(t0)}})
     rc, log = run(exe, d, "a", s, 3600)
     if rc != 0:

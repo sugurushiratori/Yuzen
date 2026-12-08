@@ -9,6 +9,61 @@
 \textbf{最初の公開リリースはバージョン 1.0 であり}、番号はここから始まる。同じ項目はリポジトリ最上位の
 \file{CHANGELOG.md}にも記録しており、そのバージョンごとの節が GitHub 上の各リリースの本文になる。
 
+\section{バージョン 1.1.0}
+\label{sec:rev:1-1-0}
+
+\textbf{リリース日：}\code{v1.1.0}タグの日付。
+
+マイナーリリースである。回転する基板上の膜とニュートン流体でない膜のための項を加え、
+\val{"FreshInlet"}を修正した。
+\begin{itemize}
+  \item 1.0の入力ファイルはすべてそのまま動く。\key{SolverName}は\val{"Yuzen-1.0"}のままでよく、
+  新しいブロックはすべて既定で無効である。
+  \item 同梱ケースの出力はビット単位で同じである。
+  \item \val{"FreshInlet"}、\val{"Outlet"}、\val{"Pinning"}の辺をもつ計算は、下の修正の分だけ1.0.2と異なる。
+\end{itemize}
+
+\begin{plain}
+1.1.0
+  add: Physics.Centrifugal.Arm (and ArmDirection in 2-D): the arm of the
+       centrifugal force frozen at r0, the local model of a patch far from
+       the axis; Periodic edges allowed with it; WM and CZ.
+  add: [Physics.Centrifugal.Schedule]: the rotation rate piecewise linear
+       in time, with the Euler force in 2-D; steps land on the times.
+  add: Physics.Centrifugal.Coriolis: the Coriolis force of the rotating
+       frame in the mobilities (the Ekman factors of h/delta); WM only.
+       History.dat writes the largest h/delta (maxHdelta, last column);
+       Warnings.txt reports once when it passes 1.
+  add: [Fluid.Rheology]: Ellis and Carreau viscosities about mu0(c); WM
+       only, not with slip or the Coriolis force.
+  add: Physics.LaplacePressure.Curvature = "full": the curvature of the
+       free surface itself; WM only.
+  add: cases/spin_patch_1d.toml, a pattern on a spinning wafer dried out.
+  add: tools/independent.py (ctest: independent), tools/literature.py,
+       tools/rheology_quadrature.py; proptest draws the terms of 1.1.
+  fix: a FreshInlet lets in the film it holds at its face. The Newton
+       start extrapolated from the last two steps (opt extrap) let the
+       boundary rows of an open or pinned edge drift with every
+       lengthening of the step; the capillary flux through an inlet face
+       grew with time (a film down a wall: the inflow up by half over
+       four capillary lengths). Changes every run with a FreshInlet, an
+       Outlet or a Pinning edge: 1e-12 on the restart-chain case
+       wm1d_open; much more where the step grows over decades.
+  fix: a fixed-step run continued from its state file after a step cut
+       short (ExactTimes, a schedule breakpoint) is again the run straight
+       through, to the bit.
+  change: SolverName = "Yuzen-1.1" accepted; "Yuzen-1.0" still accepted.
+  change: after a breakdown of AMGCL's BiCGStab the system is solved with
+       eigen, and amgcl skipped for a while; no step is cut.
+  change: ctest about 17 minutes on two cores, 8 with -j 2.
+  doc: the comparison with published results
+       (sec:verification:literature); the FreshInlet holds its initial
+       thickness, as the code always has (the manual said it followed the
+       film).
+  no shipped case changed: the 25 cases are byte for byte those of 1.0.2;
+       a state file of 1.0.2 continues in 1.1 to the bit.
+\end{plain}
+
 \section{バージョン 1.0.2}
 \label{sec:rev:1-0-2}
 

@@ -2,7 +2,7 @@
 \chapter{Versions and updates}
 \label{ch:policy}
 
-Yuzen is at version 1.0. This chapter says what the version number means, what
+Yuzen is at version 1.1. This chapter says what the version number means, what
 you may rely on between one release and the next, and --- the part that matters
 most in a solver --- what happens when a change moves a number. It is a
 statement of policy rather than a description of machinery, so where the code
@@ -46,8 +46,8 @@ Then there is the rule the code actually implements.
 \code{C\_Yuzen::VersionSeries()} returns \code{MAJOR.MINOR} only, and
 \code{Input::ReadRoot()} in \file{yuzen/src/IO/Input.cpp} checks
 \key{SolverName} against a list of accepted series. So \key{SolverName} in an input file names
-\code{MAJOR.MINOR} and never the patch level: at version 1.0.0 the list holds
-the single entry \val{"Yuzen-1.0"}, and anything else ends the run with
+\code{MAJOR.MINOR} and never the patch level: at version 1.1.0 the list holds
+\val{"Yuzen-1.1"} and \val{"Yuzen-1.0"}, and anything else ends the run with
 \code{Invalid value. SolverName must be one of [...]}, the list itself printed in
 the message.
 
@@ -56,11 +56,12 @@ is the point of the rule.
 
 \begin{note}[How a minor release keeps older input files working]
   The check is against a \emph{list} of accepted series, built in
-  \code{Input::ReadRoot()}, which at 1.0 holds the single entry
+  \code{Input::ReadRoot()}, which at 1.0 held the single entry
   \val{"Yuzen-1.0"}. A minor release that does not change how any key is
   interpreted \textbf{adds} its new series to that list and leaves the old
   entries in place, so input files written for 1.0 keep running on 1.1
-  untouched. The list is pruned only when the interpretation of a key really
+  untouched: 1.1 reads every key of 1.0 as 1.0 did, and accepts both
+  \val{"Yuzen-1.1"} and \val{"Yuzen-1.0"}. The list is pruned only when the interpretation of a key really
   has changed --- a renamed key, a changed default, a changed meaning. Dropping
   a series is therefore a deliberate act, it makes older input files fail
   loudly rather than silently produce a different answer, and every such

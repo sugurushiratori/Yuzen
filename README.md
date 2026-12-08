@@ -24,9 +24,13 @@ Physical processes it can include, each switched on by its own input block:
 - capillary (Laplace) pressure
 - disjoining pressure: wetting, dewetting and a moving contact line on a precursor film
 - vertical gravity over a flat or shaped substrate; in-plane gravity
-- centrifugal force (spin coating)
+- centrifugal force (spin coating), with a rotation rate that changes in
+  time (and its Euler force), the Coriolis force of the rotating frame, and
+  a frozen arm for a small patch far from the axis
 - solutal Marangoni stress
 - Navier slip at the substrate
+- a generalized Newtonian viscosity (Ellis or Carreau)
+- the full curvature of the free surface, for slopes that are not small
 - solvent evaporation
 - liquid supplied by a fixed or moving nozzle
 - solute transport, well mixed or resolved through the thickness, with
@@ -336,6 +340,13 @@ also lists what has *not* been verified.
   file or result directory, a full disk and a run interrupted by a signal must
   stop with the path and the reason and leave no file cut short
   ([`tools/error_paths.py`](tools/error_paths.py)).
+* Problems whose solution has structure in space are compared with references
+  built apart from the solver — the spin-off of Ellis and Carreau films
+  against characteristics, gravity currents against similarity solutions
+  ([`tools/independent.py`](tools/independent.py)) — and with published
+  results: Jenekhe and Schuldt's spin-off of Carreau films, Acrivos, Shah and
+  Petersen's power-law film, and Weidner and Schwartz's Ellis film down a
+  wall ([`tools/literature.py`](tools/literature.py), validation.md §9.3).
 
 ## Repository layout
 

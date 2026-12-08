@@ -8,14 +8,28 @@ moved a number, the case and the size of the difference) is set out there.
 The section of a release is used as the text of its GitHub release, so it is
 written for someone deciding whether to download it.
 
-## [Unreleased]
+## [1.1.0]
 
-Toward 1.1. Every input that 1.0.2 accepts runs unchanged. The output of
-the shipped cases is bit-identical (compared file by file). Runs with a
-`FreshInlet`, an `Outlet` or a `Pinning` edge differ, by the correction of
-the inlet under Fixed. So do a fixed-step run continued from its state file
-after a shortened step (Fixed), and a run on which AMGCL's BiCGStab broke
-down (Changed).
+A minor release for films on a spinning substrate and for films that are not
+Newtonian:
+- a frozen arm for a small patch far from the axis;
+- a rotation rate that changes in time, with the Euler force;
+- the Coriolis force of the rotating frame;
+- Ellis and Carreau viscosities;
+- the full curvature of the free surface.
+
+It also corrects the `FreshInlet`, whose inflow grew with time in 1.0.x.
+
+Every input file of 1.0 runs unchanged. `SolverName` may stay `"Yuzen-1.0"`;
+`"Yuzen-1.1"` is accepted too. Every new block is off by default, and the
+shipped cases give bit-identical output, compared file by file. The runs
+that differ from 1.0.2 are:
+- runs with a `FreshInlet`, an `Outlet` or a `Pinning` edge (Fixed);
+- a fixed-step run continued from its state file after a shortened step
+  (Fixed);
+- a run on which AMGCL's BiCGStab broke down (Changed).
+
+A state file written by 1.0.2 continues in 1.1.
 
 ### Added
 
@@ -173,6 +187,8 @@ down (Changed).
 
 ### Changed
 
+- **`SolverName = "Yuzen-1.1"` is accepted, and `"Yuzen-1.0"` still is**:
+  1.1 reads every key of 1.0 as 1.0 did.
 - **After a breakdown of AMGCL's BiCGStab the system is solved with the
   eigen backend.** In 1.0.2 such a solve counted as not converged and the
   step was cut and solved again. Now the same system goes to `eigen` from

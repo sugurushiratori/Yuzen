@@ -28,7 +28,7 @@ together with \key{Grid.Dimension}. \key{JobName} names the result directory
 created next to the run; the input file is copied into it and the ParaView
 index file is named after it.
 
-\begin{keytable}{Keys at root level\label{tab:root-keys}}\key{SolverName} & string & \reqd & Solver and input-format stamp. Must be exactly \val{"Yuzen-1.0"}; any other string aborts the run. It names the \code{MAJOR.MINOR} series only, so a patch release does not change it (\cref{ch:policy}). \\
+\begin{keytable}{Keys at root level\label{tab:root-keys}}\key{SolverName} & string & \reqd & Solver and input-format stamp. Must be exactly \val{"Yuzen-1.1"} or \val{"Yuzen-1.0"} (1.1 reads the keys of 1.0 as 1.0 did); any other string aborts the run. It names the \code{MAJOR.MINOR} series only, so a patch release does not change it (\cref{ch:policy}). \\
 \key{JobName} & string & \reqd & Name of the result directory. Any string. \\
 \key{LengthScaleType} & string & \val{"capillary"} & How the horizontal length scale $L_0$ is chosen. \val{"capillary"} gives $L_0=\sqrt{\sigma_0/(\rho g)}$; \val{"custom"} takes $L_0$ from \key{LengthScale}. \\
 \key{LengthScale} & double & \val{1.0} & Horizontal length scale in meters, read unconditionally but used only when \key{LengthScaleType} is \val{"custom"}. Positive in practice. \\

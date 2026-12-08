@@ -184,7 +184,7 @@ sb->getin("SolverName",  SolverName);
 //------------------------------------------------------------------
 cand.clear();
 cand.push_back("Yuzen-" + C_Yuzen::VersionSeries());	// the current series
-// cand.push_back("Yuzen-1.0");	// <- when MINOR is raised, keep the past series in this form
+cand.push_back("Yuzen-1.0");	// 1.1 reads every key as 1.0 did (the past series kept in this form)
  if(CheckCandidates(SolverName,  cand) == false)
  {
 	 std::string msg = "Invalid value. SolverName must be one of [";

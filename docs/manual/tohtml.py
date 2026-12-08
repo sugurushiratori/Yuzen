@@ -38,7 +38,7 @@ MAIN_TEX = "yuzen-manual-ja.tex" if LANG == "ja" else "yuzen-manual.tex"
 OUT_HTML = "yuzen-manual-ja.html" if LANG == "ja" else "yuzen-manual.html"
 CH = os.path.join(HERE, "chapters-ja" if LANG == "ja" else "chapters")
 WORDS = {
-    "en": dict(lang="en", title="Yuzen User Manual", sub="User Manual &middot; Version 1.0",
+    "en": dict(lang="en", title="Yuzen User Manual", sub="User Manual &middot; Version 1.1",
                desc="Yuzen: a thin liquid film flow solver based on the lubrication approximation. "
                     "Full manual: input reference, theory, numerical method and verification.",
                search="Search the manual…  (press /)", hint="Full text, offline. Esc clears.",
@@ -47,7 +47,7 @@ WORDS = {
                warn="Warning", note="Note", tip="Rule of thumb", required="required",
                khead=["Key", "Type", "Default", "Meaning, units, range"],
                other="日本語版", other_href="yuzen-manual-ja.html"),
-    "ja": dict(lang="ja", title="Yuzen ユーザーマニュアル", sub="ユーザーマニュアル &middot; Version 1.0",
+    "ja": dict(lang="ja", title="Yuzen ユーザーマニュアル", sub="ユーザーマニュアル &middot; Version 1.1",
                desc="Yuzen: 潤滑近似に基づく液膜流れソルバー。入力リファレンス、理論、数値解法、検証を含む完全版マニュアル。",
                search="マニュアルを検索…  (/ キー)", hint="全文検索、オフラインで動作。Esc で消去。",
                none="見つかりませんでした。", dark="ダーク", light="ライト", prev="前へ", next="次へ",

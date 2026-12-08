@@ -24,7 +24,7 @@
 \key{JobName}は、実行した場所に作る結果ディレクトリの名前である。入力ファイルは
 そこへコピーされ、ParaViewのインデックスファイルにもこの名前が付く。
 
-\begin{keytable}{ルートレベルのキー\label{tab:root-keys}}\key{SolverName} & string & \reqd & ソルバーと入力形式の識別子。\val{"Yuzen-1.0"}と完全に一致しなければならず、ほかの文字列では計算を中止する。\code{MAJOR.MINOR}の系列だけを表すので、パッチリリースでは変わらない（\cref{ch:policy}）。 \\
+\begin{keytable}{ルートレベルのキー\label{tab:root-keys}}\key{SolverName} & string & \reqd & ソルバーと入力形式の識別子。\val{"Yuzen-1.1"}か\val{"Yuzen-1.0"}と完全に一致しなければならず（1.1は1.0のキーを1.0と同じに解釈する）、ほかの文字列では計算を中止する。\code{MAJOR.MINOR}の系列だけを表すので、パッチリリースでは変わらない（\cref{ch:policy}）。 \\
 \key{JobName} & string & \reqd & 結果ディレクトリの名前。任意の文字列。 \\
 \key{LengthScaleType} & string & \val{"capillary"} & 水平方向の長さスケール$L_0$の決め方。\val{"capillary"}なら$L_0=\sqrt{\sigma_0/(\rho g)}$、\val{"custom"}なら\key{LengthScale}の値を$L_0$とする。 \\
 \key{LengthScale} & double & \val{1.0} & 水平方向の長さスケール（メートル）。常に読み込むが、使うのは\key{LengthScaleType}が\val{"custom"}のときだけである。実用上は正。 \\
